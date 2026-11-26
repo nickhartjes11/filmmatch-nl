@@ -105,16 +105,16 @@ function matchesDiscoveryFilters(
 
 const FIVE_PLATFORMS: StreamingPlatform[] = [
   { name: 'Netflix', logo_path: '/pbpMk2JmcoNnQwx5JGpXngfoWtp.jpg', id: 8, mark: 'N', color: '#e50914' },
-  { name: 'Prime Video', logo_path: '/pvsKGltTBD6bJk1n5Q2p57T77o6.jpg', id: 119, mark: 'P', color: '#1769aa' },
-  { name: 'Disney+', logo_path: '/97yvRBw1GzX7fXprcF80919jwCS.jpg', id: 337, mark: 'D+', color: '#172b73' },
-  { name: 'HBO Max', logo_path: '/Ajqyt5Gh8fqGaSlXMj9310wI75x.jpg', id: 1899, mark: 'H', color: '#5428a8' },
-  { name: 'Videoland', logo_path: '/9A1DaAYi4SYahE4a9fl0Z4qVwZ6.jpg', id: 72, mark: 'V', color: '#e30a64' },
+  { name: 'Prime Video', logo_path: '/gMZdpavHmxFNnLpMHwVxfqeux2g.png', id: 119, mark: 'P', color: '#1769aa' },
+  { name: 'Disney+', logo_path: '/5eZ872CghnHFLB1j8grszbrx0dx.png', id: 337, mark: 'D+', color: '#172b73' },
+  { name: 'HBO Max', logo_path: '/skypuy7SXuugIQeYg0IglmzoKaS.png', id: 1899, mark: 'H', color: '#5428a8' },
+  { name: 'Videoland', logo_path: '/3IdfSLRjSoDoo9lrpvX4oxZmnVi.png', id: 72, mark: 'V', color: '#e30a64' },
 ];
 
 const ONBOARDING_FAVORITES = ONBOARDING_MOVIES;
 
 function FilmMatchApp() {
-  const [currentView, setCurrentView] = useState<AppView>('login');
+  const [currentView, setCurrentView] = useState<AppView>('landing');
   const [watchTogetherFriendId, setWatchTogetherFriendId] = useState('');
   const [viewHistory, setViewHistory] = useState<AppView[]>([]);
   const navigateToView = (view: AppView) => {
@@ -671,7 +671,7 @@ function FilmMatchApp() {
     const supabase = createSupabaseBrowserClient();
     if (!supabase) {
       resetAuthenticatedState();
-      setCurrentView('login');
+      setCurrentView('landing');
       setAuthReady(true);
       return;
     }
@@ -686,7 +686,7 @@ function FilmMatchApp() {
         if (!active || revision !== authRevision.current) return;
         if (error || !data.user) {
           resetAuthenticatedState();
-          setCurrentView((view) => view === 'register' ? view : 'login');
+          setCurrentView((view) => view === 'register' || view === 'login' ? view : 'landing');
           return;
         }
         if (authUserRef.current === data.user.id && onboardingDraftRef.current) return;
@@ -699,7 +699,7 @@ function FilmMatchApp() {
       } catch {
         if (!active || revision !== authRevision.current) return;
         resetAuthenticatedState();
-        setCurrentView((view) => view === 'register' ? view : 'login');
+        setCurrentView((view) => view === 'register' || view === 'login' ? view : 'landing');
       } finally {
         if (active && revision === authRevision.current) setAuthReady(true);
       }
@@ -935,7 +935,7 @@ function FilmMatchApp() {
   }
 
   if (currentView === 'landing') {
-    return <LandingView platforms={FIVE_PLATFORMS} onOpenDashboard={() => setCurrentView('dashboard')} onOpenRegister={() => { setRegisterStep(1); setCurrentView('register'); }} onOpenLogin={() => setCurrentView('login')} />;
+    return <LandingView platforms={FIVE_PLATFORMS} onOpenRegister={() => { setRegisterStep(1); setCurrentView('register'); }} onOpenLogin={() => setCurrentView('login')} />;
   }
 
   if (currentView === 'register') {
@@ -1016,6 +1016,7 @@ function FilmMatchApp() {
         onCancelRegistration={() => setCurrentView('login')}
         onOpenLogin={() => setCurrentView('login')}
         onOpenRegister={() => { setRegisterStep(1); setCurrentView('register'); }}
+        onOpenLanding={() => setCurrentView('landing')}
       />
     );
   }

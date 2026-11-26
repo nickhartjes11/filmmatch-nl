@@ -3,6 +3,8 @@
 import { useId, useState, type FormEvent } from 'react';
 import Image from 'next/image';
 import StreamingLogo from './StreamingLogo';
+import SiteFooter from './SiteFooter';
+import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import type { StreamingPlatform } from './types';
 
 type RegistrationStep = 1 | 2 | 3 | 4 | 5;
@@ -51,6 +53,7 @@ interface AuthPageProps {
   onCancelRegistration: () => void;
   onOpenLogin: () => void;
   onOpenRegister: () => void;
+  onOpenLanding?: () => void;
 }
 
 function CinemaBackdrop() {
@@ -114,8 +117,43 @@ export default function AuthPage({
   onCancelRegistration,
   onOpenLogin,
   onOpenRegister,
+  onOpenLanding,
 }: AuthPageProps) {
   const [showLoginPassword, setShowLoginPassword] = useState(false);
+  const [resetMode, setResetMode] = useState(false);
+  const [resetEmail, setResetEmail] = useState('');
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
+  const [resetError, setResetError] = useState('');
+  const resetEmailId = useId();
+
+  const openResetMode = () => {
+    setResetEmail(loginEmail);
+    setResetSent(false);
+    setResetError('');
+    setResetMode(true);
+  };
+
+  const handlePasswordReset = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) {
+      setResetError('Wachtwoord herstellen is tijdelijk niet beschikbaar. Probeer het later opnieuw.');
+      return;
+    }
+    setResetLoading(true);
+    setResetError('');
+    const { error } = await supabase.auth.resetPasswordForEmail(resetEmail.trim(), {
+      redirectTo: `${window.location.origin}/auth/callback?next=/wachtwoord-herstellen`,
+    });
+    setResetLoading(false);
+    // Toon altijd dezelfde melding, zodat niet te achterhalen is welke e-mailadressen een account hebben.
+    if (error && error.status === 429) {
+      setResetError('Je hebt dit net al aangevraagd. Wacht even en probeer het dan opnieuw.');
+      return;
+    }
+    setResetSent(true);
+  };
   const emailId = useId();
   const passwordId = useId();
   const welcomeMovies = favoriteFilms.filter((film) => selectedFavorites.includes(film.id)).slice(0, 5);
@@ -126,17 +164,54 @@ export default function AuthPage({
         <CinemaBackdrop />
         <main className="relative z-10 mx-auto flex min-h-[100svh] w-full max-w-6xl flex-col items-center justify-center px-4 pb-24 pt-10 sm:px-8 sm:pb-28 sm:pt-12">
           <header className="mb-6 w-full max-w-[440px] text-center sm:mb-7">
-            <div className="flex items-center justify-center gap-2.5 sm:gap-3">
+            <button type="button" onClick={onOpenLanding} disabled={!onOpenLanding} aria-label="FilmMatch.nl, naar de startpagina"
+              className="mx-auto flex items-center justify-center gap-2.5 rounded-xl px-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-300 disabled:cursor-default sm:gap-3">
               <span className="text-[38px] leading-none sm:text-5xl" aria-hidden="true">🍿</span>
-              <h1 className="whitespace-nowrap text-[clamp(1.5rem,6vw,2.125rem)] font-black leading-none tracking-tight text-white">FILM<span className="text-rose-400">MATCH</span>NL</h1>
-            </div>
+              <span className="whitespace-nowrap text-[clamp(1.5rem,6vw,2.125rem)] font-black leading-none tracking-tight text-white">Film<span className="text-rose-400">Match</span>.nl</span>
+            </button>
             <p className="mt-2 text-xs font-medium text-sky-100 sm:text-sm">De juiste film voor vanavond</p>
             <svg viewBox="0 0 140 14" className="mx-auto mt-2 h-3 w-28 text-rose-400" fill="none" aria-hidden="true"><path d="M4 10Q70-4 136 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
           </header>
 
           <section aria-labelledby="fm-login-title" className="fm-auth-card w-full max-w-[440px] rounded-[24px] border border-sky-200/25 bg-[#244d6d]/75 p-5 shadow-[0_20px_70px_rgba(5,24,42,.3)] backdrop-blur-md sm:p-8">
+            {resetMode ? (
+              <div>
+                <div className="mb-6 text-center">
+                  <h1 id="fm-login-title" className="text-[1.75rem] font-black leading-tight tracking-tight text-white sm:text-3xl">Wachtwoord vergeten</h1>
+                  <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-sky-100">Vul je e-mailadres in. Je krijgt een link om een nieuw wachtwoord in te stellen.</p>
+                </div>
+                {resetSent ? (
+                  <p role="status" className="rounded-xl border border-emerald-200/30 bg-emerald-950/45 px-3 py-3 text-sm leading-relaxed text-emerald-100">
+                    Als er een account bij <strong>{resetEmail.trim()}</strong> hoort, staat er binnen een paar minuten een e-mail in je inbox. Kijk ook even in je spam.
+                  </p>
+                ) : (
+                  <form onSubmit={handlePasswordReset} aria-busy={resetLoading} className="space-y-4">
+                    {resetError && <p role="alert" className="rounded-xl border border-rose-200/35 bg-rose-950/50 px-3 py-2.5 text-sm text-rose-100">{resetError}</p>}
+                    <div>
+                      <label htmlFor={resetEmailId} className="sr-only">E-mailadres</label>
+                      <div className="relative">
+                        <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sky-100/80"><AuthFieldIcon kind="email" /></span>
+                        <input id={resetEmailId} type="email" name="email" autoComplete="email" required value={resetEmail}
+                          onChange={(event) => setResetEmail(event.target.value)} placeholder="E-mailadres"
+                          className="fm-auth-input min-h-12 w-full rounded-xl border border-sky-200/35 bg-[#133650]/80 py-3 pl-11 pr-4 text-base text-white shadow-inner outline-none transition placeholder:text-sky-100/70 focus:border-rose-300 focus:ring-2 focus:ring-rose-300/25" />
+                      </div>
+                    </div>
+                    <button type="submit" disabled={resetLoading}
+                      className="flex min-h-12 w-full items-center justify-center rounded-full bg-rose-500 px-5 py-3 text-base font-bold text-white shadow-lg shadow-rose-950/20 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-200 disabled:cursor-wait disabled:opacity-60">
+                      {resetLoading ? 'Bezig met versturen…' : 'Stuur herstellink'}
+                    </button>
+                  </form>
+                )}
+                <div className="mt-5 text-center">
+                  <button type="button" onClick={() => setResetMode(false)} className="min-h-11 rounded-full px-4 text-sm font-semibold text-sky-50 underline underline-offset-4 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300">
+                    ← Terug naar inloggen
+                  </button>
+                </div>
+              </div>
+            ) : (
+            <>
             <div className="mb-6 text-center">
-              <h2 id="fm-login-title" className="text-[1.875rem] font-black leading-tight tracking-tight text-white sm:text-4xl">Welkom terug</h2>
+              <h1 id="fm-login-title" className="text-[1.875rem] font-black leading-tight tracking-tight text-white sm:text-4xl">Inloggen</h1>
               <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-sky-100">Log in en ontdek welke film bij je past.</p>
             </div>
 
@@ -169,6 +244,11 @@ export default function AuthPage({
                   </button>
                 </div>
               </div>
+              <div className="-mt-1 text-right">
+                <button type="button" onClick={openResetMode} className="rounded text-sm text-sky-100 underline-offset-4 transition hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300">
+                  Wachtwoord vergeten?
+                </button>
+              </div>
               <button type="submit" disabled={authLoading}
                 className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-rose-500 px-5 py-3 text-base font-bold text-white shadow-lg shadow-rose-950/20 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-200 disabled:cursor-wait disabled:opacity-60">
                 <span>{authLoading ? 'Bezig met inloggen…' : 'Inloggen'}</span>
@@ -184,7 +264,7 @@ export default function AuthPage({
             {!supabaseConfigured && <p role="status" className="mt-4 text-center text-xs leading-relaxed text-amber-100">Inloggen is tijdelijk niet beschikbaar. Probeer het later opnieuw.</p>}
 
             <aside className="mt-6" aria-label="Streamingdiensten">
-              <div className="mb-4 flex items-center gap-3" aria-hidden="true"><span className="h-px flex-1 bg-sky-200/25" /><span className="text-[9px] font-semibold uppercase tracking-[0.15em] text-sky-100">Jouw streamingdiensten</span><span className="h-px flex-1 bg-sky-200/25" /></div>
+              <div className="mb-4 flex items-center gap-3" aria-hidden="true"><span className="h-px flex-1 bg-sky-200/25" /><span className="text-[10px] font-semibold uppercase tracking-[0.15em] text-sky-100">Werkt met</span><span className="h-px flex-1 bg-sky-200/25" /></div>
               <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
                 {platforms.map((platform) => (
                   <span key={platform.name} title={platform.name}>
@@ -193,9 +273,12 @@ export default function AuthPage({
                 ))}
               </div>
             </aside>
+            </>
+            )}
           </section>
-          <p className="mt-5 text-center text-[11px] font-medium text-sky-100/75">Jouw smaak. Jouw filmavond.</p>
+          <p className="mt-5 text-center text-xs font-medium text-sky-100">Jouw smaak. Jouw filmavond.</p>
         </main>
+        <SiteFooter className="-mt-20 sm:-mt-24" />
         <style jsx>{`
           .fm-auth-input:-webkit-autofill,
           .fm-auth-input:-webkit-autofill:hover,

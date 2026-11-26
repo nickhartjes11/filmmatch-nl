@@ -32,22 +32,22 @@ const STREAMING_BRAND_ASSETS: Record<string, { logo: string; fallbackBg: string;
     textMark: 'N',
   },
   'Prime Video': {
-    logo: 'https://image.tmdb.org/t/p/w92/pvsKGltTBD6bJk1n5Q2p57T77o6.jpg',
+    logo: 'https://image.tmdb.org/t/p/w92/gMZdpavHmxFNnLpMHwVxfqeux2g.png',
     fallbackBg: '#00A8E1',
     textMark: 'P',
   },
   'Disney+': {
-    logo: 'https://image.tmdb.org/t/p/w92/97yvRBw1GzX7fXprcF80919jwCS.jpg',
+    logo: 'https://image.tmdb.org/t/p/w92/5eZ872CghnHFLB1j8grszbrx0dx.png',
     fallbackBg: '#113CCF',
     textMark: 'D+',
   },
   'HBO Max': {
-    logo: 'https://image.tmdb.org/t/p/w92/Ajqyt5Gh8fqGaSlXMj9310wI75x.jpg',
+    logo: 'https://image.tmdb.org/t/p/w92/skypuy7SXuugIQeYg0IglmzoKaS.png',
     fallbackBg: '#5822B4',
     textMark: 'MAX',
   },
   Videoland: {
-    logo: 'https://image.tmdb.org/t/p/w92/9A1DaAYi4SYahE4a9fl0Z4qVwZ6.jpg',
+    logo: 'https://image.tmdb.org/t/p/w92/3IdfSLRjSoDoo9lrpvX4oxZmnVi.png',
     fallbackBg: '#E50043',
     textMark: 'V',
   },

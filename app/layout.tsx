@@ -13,10 +13,27 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const siteDescription =
+  "Ontdek films die passen bij jouw smaak en die je nu kunt kijken op Netflix, Prime Video, Disney+, HBO Max en Videoland.";
+
 export const metadata: Metadata = {
-  title: "FilmMatch NL | Vind de juiste film",
-  description:
-    "Ontdek films die passen bij jouw smaak en beschikbaar zijn op jouw streamingdiensten.",
+  metadataBase: new URL("https://www.filmmatch.nl"),
+  title: "FilmMatch.nl | De juiste film voor vanavond",
+  description: siteDescription,
+  openGraph: {
+    type: "website",
+    locale: "nl_NL",
+    siteName: "FilmMatch.nl",
+    title: "FilmMatch.nl | De juiste film voor vanavond",
+    description: siteDescription,
+    images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "FilmMatch.nl – De juiste film voor vanavond" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "FilmMatch.nl | De juiste film voor vanavond",
+    description: siteDescription,
+    images: ["/og-image.jpg"],
+  },
 };
 
 export default function RootLayout({

@@ -1,197 +1,178 @@
 'use client';
 
 import Image from 'next/image';
+import StreamingLogo from './StreamingLogo';
+import SiteFooter from './SiteFooter';
 import type { StreamingPlatform } from './types';
 
 interface LandingViewProps {
   platforms: StreamingPlatform[];
-  onOpenDashboard: () => void;
   onOpenRegister: () => void;
   onOpenLogin: () => void;
 }
 
-export default function LandingView({
-  platforms,
-  onOpenDashboard,
-  onOpenRegister,
-  onOpenLogin,
-}: LandingViewProps) {
+const STEPS = [
+  {
+    title: 'Kies je streamingdiensten',
+    text: 'Geef aan welke abonnementen je hebt. Je ziet alleen films die je daar nu kunt kijken.',
+  },
+  {
+    title: 'Vertel wat je mooi vindt',
+    text: 'Beoordeel een paar bekende films. Zo leert FilmMatch jouw smaak kennen.',
+  },
+  {
+    title: 'Krijg jouw match',
+    text: 'Je krijgt persoonlijke tips met een matchscore, IMDb-cijfer en waar je de film kunt zien.',
+  },
+];
+
+export default function LandingView({ platforms, onOpenRegister, onOpenLogin }: LandingViewProps) {
   return (
-    <div className="min-h-screen bg-[#07080a] text-neutral-100 flex flex-col justify-between selection:bg-rose-600 selection:text-white relative overflow-hidden">
-      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-neutral-900/60 via-[#07080a] to-[#050608] pointer-events-none" />
-      <div className="absolute top-0 right-1/4 w-[600px] h-[400px] bg-rose-600/[0.07] rounded-full blur-[160px] pointer-events-none" />
+    <div className="relative isolate flex min-h-screen flex-col bg-[#173553] text-slate-100 selection:bg-rose-500 selection:text-white">
+      {/* Zelfde bioscoopachtergrond als het inlogscherm, iets donkerder voor leesbaarheid */}
+      <div className="pointer-events-none fixed inset-0 -z-10 overflow-hidden" aria-hidden="true">
+        <picture className="block h-full w-full">
+          <source media="(max-width: 639px)" srcSet="/auth/cinema-mobile.webp" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/auth/cinema-desktop.webp" alt="" fetchPriority="high" decoding="async" className="h-full w-full object-cover object-center" />
+        </picture>
+        <div className="absolute inset-0 bg-[#0f2a41]/55" />
+      </div>
 
-      <header className="relative z-20 px-6 md:px-14 py-6 flex items-center justify-between border-b border-white/[0.06] backdrop-blur-md">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-rose-600 to-red-500 flex items-center justify-center font-black text-sm tracking-tighter text-white shadow-lg shadow-rose-600/20">
-            FM
-          </div>
-          <div>
-            <span className="text-base font-black tracking-tight text-white">
-              FILMMATCH<span className="text-rose-500">.NL</span>
-            </span>
-            <p className="text-[10px] text-neutral-400 tracking-wide uppercase font-semibold">Nederlandse streaminggids</p>
-          </div>
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-5 sm:px-8">
+        <div className="flex items-center gap-2">
+          <span className="text-3xl leading-none" aria-hidden="true">🍿</span>
+          <span className="text-lg font-black tracking-tight text-white sm:text-xl">
+            Film<span className="text-rose-400">Match</span>.nl
+          </span>
         </div>
-
-        <div className="flex items-center gap-3">
-          <div className="hidden sm:flex items-center gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.06]">
-            <button
-              onClick={onOpenDashboard}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-neutral-400 hover:text-white transition"
-            >
-              Dashboard
-            </button>
-            <button
-              onClick={onOpenRegister}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white transition"
-            >
-              Registratie
-            </button>
-          </div>
+        <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={onOpenLogin}
-            className="text-xs font-semibold text-neutral-300 hover:text-white px-4 py-2 rounded-lg transition"
+            className="min-h-11 rounded-full px-4 text-sm font-semibold text-sky-50 transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300"
           >
             Inloggen
           </button>
           <button
+            type="button"
             onClick={onOpenRegister}
-            className="text-xs font-bold px-5 py-2.5 rounded-lg bg-white text-black hover:bg-neutral-200 transition shadow-lg"
+            className="hidden min-h-11 rounded-full bg-rose-500 px-5 text-sm font-bold text-white shadow-lg shadow-rose-950/20 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200 sm:block"
           >
-            Registreren
+            Account aanmaken
           </button>
         </div>
       </header>
 
-      <main className="relative z-10 flex-1 flex flex-col justify-center px-6 md:px-14 py-12 max-w-7xl mx-auto w-full">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-6 space-y-6 text-center lg:text-left">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-neutral-300 text-xs font-medium tracking-wide">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              Nooit meer doelloos scrollen op de bank
-            </div>
-
-            <h1 className="text-4xl sm:text-6xl font-black tracking-tight text-white leading-[1.05]">
-              De juiste film. <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-rose-500 via-rose-400 to-amber-300">
-                Nu op jouw scherm.
-              </span> <br />
-              Meteen te kijken.
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 sm:px-8">
+        <section className="grid items-center gap-10 py-8 lg:grid-cols-2 lg:py-16">
+          <div className="text-center lg:text-left">
+            <h1 className="text-4xl font-black leading-[1.05] tracking-tight text-white sm:text-6xl">
+              De juiste film
+              <br />
+              <span className="text-rose-400">voor vanavond.</span>
             </h1>
-
-            <p className="text-sm md:text-base text-neutral-300 max-w-lg leading-relaxed font-normal">
-              FilmMatch NL combineert jouw persoonlijke filmsmaak met betrouwbare scores van vrienden. Je ziet uitsluitend titels die nú inbegrepen zijn bij jouw Nederlandse streamingdiensten.
+            <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-sky-50 lg:mx-0 sm:text-lg">
+              Geen avond meer scrollen. FilmMatch kiest films die passen bij jouw smaak en die je nu kunt kijken op jouw Nederlandse streamingdiensten.
             </p>
 
-            <div className="pt-2 flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5">
+            <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
               <button
+                type="button"
                 onClick={onOpenRegister}
-                className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs shadow-xl shadow-rose-600/30 transition flex items-center justify-center gap-2"
+                className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-rose-500 px-7 text-base font-bold text-white shadow-lg shadow-rose-950/25 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-200 sm:w-auto"
               >
-                <span>Start gratis registratie</span>
-                <span>&rarr;</span>
+                <span>Gratis account aanmaken</span>
+                <span aria-hidden="true">→</span>
               </button>
-
               <button
+                type="button"
                 onClick={onOpenLogin}
-                className="w-full sm:w-auto px-6 py-3.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.08] text-neutral-200 border border-white/[0.08] font-semibold text-xs transition"
+                className="min-h-12 w-full rounded-full border border-sky-200/60 px-6 text-sm font-semibold text-white transition hover:border-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300 sm:w-auto"
               >
-                Direct inloggen
+                Ik heb al een account
               </button>
             </div>
 
-            <div className="pt-4 border-t border-white/[0.06]">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400 mb-3">
-                Gekoppeld met het actuele aanbod van:
-              </p>
-              <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
-                {platforms.map((p) => (
-                  <div
-                    key={p.name}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] text-xs text-neutral-300"
+            <div className="mt-8">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.15em] text-sky-100">Werkt met</p>
+              <ul className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
+                {platforms.map((platform) => (
+                  <li
+                    key={platform.name}
+                    className="flex items-center gap-2 rounded-full border border-sky-200/25 bg-[#133650]/70 py-1.5 pl-1.5 pr-3 text-sm text-sky-50 backdrop-blur-sm"
                   >
-                    <div className="relative w-4 h-4 rounded overflow-hidden">
-                      <Image
-                        src={`https://image.tmdb.org/t/p/original${p.logo_path}`}
-                        alt={p.name}
-                        fill
-                        unoptimized
-                        className="object-cover"
-                      />
-                    </div>
-                    <span className="font-medium text-[11px]">{p.name}</span>
-                  </div>
+                    <StreamingLogo name={platform.name} logoPath={platform.logo_path} mark={platform.mark} color={platform.color} className="h-6 w-6 rounded-full" />
+                    <span>{platform.name}</span>
+                  </li>
                 ))}
-              </div>
+              </ul>
             </div>
           </div>
 
-          <div className="lg:col-span-6 relative flex justify-center">
-            <div className="relative w-full max-w-lg rounded-2xl overflow-hidden bg-neutral-900 border border-white/[0.1] shadow-2xl">
-              <div className="relative aspect-[16/10] w-full bg-neutral-950 overflow-hidden">
-                <Image
-                  src="https://image.tmdb.org/t/p/w500/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg"
-                  alt="Interstellar"
-                  fill
-                  unoptimized
-                  className="object-cover scale-105"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/40 to-transparent" />
-
-                <div className="absolute top-4 left-4 flex items-center gap-2">
-                  <span className="bg-rose-600 text-white font-extrabold text-[11px] px-2.5 py-1 rounded-md shadow">
-                    98% Match
-                  </span>
-                  <span className="bg-black/60 backdrop-blur-md border border-white/10 text-emerald-400 font-semibold text-[11px] px-2.5 py-1 rounded-md">
-                    Nu op Prime Video
-                  </span>
+          {/* Voorbeeld van een aanbeveling */}
+          <div className="mx-auto w-full max-w-md">
+            <figure className="relative rounded-[24px] border border-sky-200/25 bg-[#244d6d]/75 p-4 shadow-[0_20px_70px_rgba(5,24,42,.35)] backdrop-blur-md sm:p-5">
+              <span className="absolute -top-3 left-5 rounded-full bg-sky-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#173553]">
+                Voorbeeld
+              </span>
+              <div className="flex gap-4">
+                <div className="relative aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-xl bg-[#133650] sm:w-32">
+                  <Image
+                    src="https://image.tmdb.org/t/p/w342/gEU2QniE6E77NI6lCU6MxlNBvIx.jpg"
+                    alt="Filmposter van Interstellar"
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
                 </div>
-
-                <div className="absolute top-4 right-4 bg-black/70 backdrop-blur-md px-2 py-1 rounded border border-white/10 flex items-center gap-1.5">
-                  <span className="bg-[#f5c518] text-black font-black text-[9px] px-1 rounded-sm">IMDb</span>
-                  <span className="text-xs font-bold text-white">8.7</span>
-                </div>
-
-                <div className="absolute bottom-4 inset-x-5">
-                  <p className="text-[11px] font-bold text-rose-400 uppercase tracking-widest mb-1">Uitgelichte Aanbeveling</p>
-                  <h2 className="text-2xl font-black text-white">Interstellar</h2>
-                  <p className="text-xs text-neutral-300 mt-1 line-clamp-2 leading-relaxed">
-                    Wanneer het voortbestaan van de mensheid op het spel staat, vertrekt een team astronauten op een adembenemende reis door een wormgat.
+                <div className="min-w-0 pt-1">
+                  <span className="inline-block rounded-md bg-rose-500 px-2 py-1 text-xs font-extrabold text-white">98% match</span>
+                  <h2 className="mt-2 text-2xl font-black leading-tight text-white">Interstellar</h2>
+                  <p className="mt-1 text-sm text-sky-100">2014 · Sciencefiction · 2u 49m</p>
+                  <p className="mt-2 flex items-center gap-1.5 text-sm">
+                    <span className="rounded-sm bg-[#f5c518] px-1 text-[10px] font-black text-black">IMDb</span>
+                    <span className="font-bold text-white">8.7</span>
                   </p>
                 </div>
               </div>
-
-              <div className="p-4 bg-neutral-950/90 border-t border-white/[0.06] flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-full bg-gradient-to-tr from-amber-500 to-orange-600 flex items-center justify-center font-bold text-xs text-white shrink-0">
-                    T
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-xs font-bold text-white truncate">
-                      Thomas <span className="text-[10px] text-neutral-400 font-normal">&bull; 92% smaakmatch</span>
-                    </p>
-                    <p className="text-[11px] text-neutral-300 italic truncate">
-                      &ldquo;Dit is echt exact jouw smaak voor vanavond.&rdquo;
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={onOpenRegister}
-                  className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold text-xs shrink-0 transition"
-                >
-                  Kijk nu &rarr;
-                </button>
-              </div>
-            </div>
+              <figcaption className="mt-4 rounded-xl bg-[#133650]/80 p-3 text-sm leading-relaxed text-sky-50">
+                <span className="font-semibold text-white">Waarom deze film?</span> Je gaf Inception en Arrival een hoog cijfer, en je houdt van grote verhalen met een emotionele kern.
+              </figcaption>
+            </figure>
           </div>
-        </div>
+        </section>
+
+        <section aria-labelledby="hoe-werkt-het" className="py-8">
+          <h2 id="hoe-werkt-het" className="text-center text-2xl font-black tracking-tight text-white sm:text-3xl">
+            Zo werkt het
+          </h2>
+          <ol className="mt-8 grid gap-4 md:grid-cols-3">
+            {STEPS.map((step, index) => (
+              <li key={step.title} className="rounded-[20px] border border-sky-200/25 bg-[#244d6d]/70 p-5 backdrop-blur-md">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-500 text-sm font-black text-white" aria-hidden="true">
+                  {index + 1}
+                </span>
+                <h3 className="mt-4 text-lg font-bold text-white">{step.title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-sky-50">{step.text}</p>
+              </li>
+            ))}
+          </ol>
+          <div className="mt-8 text-center">
+            <button
+              type="button"
+              onClick={onOpenRegister}
+              className="inline-flex min-h-12 items-center gap-3 rounded-full bg-rose-500 px-7 text-base font-bold text-white shadow-lg shadow-rose-950/25 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-200"
+            >
+              <span>Begin gratis</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+        </section>
       </main>
 
-      <footer className="relative z-10 px-6 py-5 border-t border-white/[0.06] text-center text-xs text-neutral-400">
-        FilmMatch NL &bull; Alleen films die je daadwerkelijk kunt streamen in Nederland
-      </footer>
+      <SiteFooter className="bg-[#0f2a41]/60 backdrop-blur-sm" />
     </div>
   );
 }
+ 

@@ -29,7 +29,8 @@ interface FriendsOverviewProps {
   onToggleWatchlist: (movie: Movie) => void;
   onToggleWatched?: (movie: Movie) => void;
   // Toon een film groot bovenaan, met het cijfer van de vriend erbij.
-  onOpenMovie: (item: FriendActivityItem, movie: Movie) => void;
+  // movie is null als we de filmgegevens nog niet hebben; dan haalt de pagina ze zelf op.
+  onOpenMovie: (item: FriendActivityItem, movie: Movie | null) => void;
   // Vriend toevoegen en verzoeken.
   sidePanel: ReactNode;
   // Verberg de banner als er al een film groot bovenaan staat.
@@ -406,15 +407,30 @@ export default function FriendsOverview({
             <section aria-labelledby="recent-titel" className="space-y-3 rounded-2xl border border-sky-200/20 bg-[#17354f] p-4">
               <h2 id="recent-titel" className="text-lg font-bold text-white">Recente activiteit</h2>
               <ul className="space-y-2.5">
-                {recentActivities.slice(0, 5).map((item) => (
-                  <li key={item.id} className="flex items-center gap-2.5 text-sm text-sky-50">
-                    <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr text-xs font-black text-white ${avatarGradient(String(item.friendId))}`}>{initialOf(item.name)}</span>
-                    <span className="min-w-0 flex-1">
-                      <strong className="text-white">{item.name}</strong> gaf <strong className="text-white">{item.recentFilm}</strong>
-                      {item.rating > 0 && <> een <strong className="text-white">{formatRating(item.rating)}</strong></>}
-                    </span>
-                  </li>
-                ))}
+                {recentActivities.slice(0, 5).map((item) => {
+                  const movie = movieFor(item.movieId);
+                  return (
+                    <li key={item.id}>
+                      <button
+                        type="button"
+                        onClick={() => onOpenMovie(item, movie ?? null)}
+                        className="flex w-full items-center gap-3 rounded-xl p-1.5 text-left text-sm text-sky-50 transition hover:bg-sky-200/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300"
+                      >
+                        <span className="relative aspect-[2/3] w-10 shrink-0 overflow-hidden rounded-md ring-1 ring-white/10">
+                          {movie?.poster_path || item.poster_path ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={`https://image.tmdb.org/t/p/w92${movie?.poster_path || item.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover" />
+                          ) : <span className="flex h-full w-full items-center justify-center bg-[#10283e]" aria-hidden="true">🎬</span>}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <strong className="text-white">{item.name}</strong> gaf <strong className="text-white">{item.recentFilm}</strong>
+                          {item.rating > 0 && <> een <strong className="text-white">{formatRating(item.rating)}</strong></>}
+                        </span>
+                        <span aria-hidden="true" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr text-[11px] font-black text-white ${avatarGradient(String(item.friendId))}`}>{initialOf(item.name)}</span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
               <button type="button" onClick={onShowAllActivity} className="text-sm font-semibold text-sky-200 hover:text-white hover:underline">
                 Bekijk alle activiteit →
@@ -424,5 +440,6 @@ export default function FriendsOverview({
         </div>
       </div>
     </div>
-);
+  );
 }
+ 

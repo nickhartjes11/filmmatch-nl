@@ -31,11 +31,15 @@ const CATEGORY_WEIGHTS = { genres: 0.5, director: 0.3, cast: 0.2 } as const;
 const SCORE_WEIGHTS = { taste: 0.5, seed: 0.3, quality: 0.2 } as const;
 // 50 is neutraal; deze factor bepaalt hoe ver scores uit elkaar liggen.
 const SCORE_SPREAD = 60;
-// IMDb-cijfer dat als "gemiddeld" geldt, en hoeveel punten erboven/eronder als "maximaal goed/slecht" telt.
-const IMDB_NEUTRAL = 6.3;
-const IMDB_RANGE = 1.7;
+// IMDb-cijfer dat als "gemiddeld" geldt (populaire films zitten vaak rond de 7), en hoeveel punten
+// erboven als "zeer goed" telt. Slecht beoordeelde films mogen twee keer zo hard zakken.
+const IMDB_NEUTRAL = 7.0;
+const IMDB_RANGE = 1.5;
 // Eén aanbevelende film die je een 10 gaf, telt voor zoveel "zekerheid" (0 tot 1).
-const SEED_STRENGTH = 0.7;
+const SEED_STRENGTH = 0.6;
+// Boven deze score stijgt hij nog maar half zo snel, zodat 90+ echt bijzonder blijft.
+const HIGH_SCORE_KNEE = 85;
+const HIGH_SCORE_SLOPE = 0.5;
 // Zonder aanbeveling van een film die je goed vond, blijft de score onder dit plafond.
 const NO_SEED_CEILING = 90;
 const EXPLICIT_PERSON_PREFERENCE_WEIGHT = 2.5;
@@ -46,7 +50,12 @@ export function getMatchColorBand(score: number): 'strong' | 'medium' | 'low' {
   return score >= 75 ? 'strong' : score >= 50 ? 'medium' : 'low';
 }
 
-function normalize(value: string): string { return value.trim().toLocaleLowerCase(); }
+// TMDB (Nederlands) en de onboarding gebruiken soms een andere naam voor hetzelfde genre.
+const GENRE_ALIASES: Record<string, string> = { fantasie: 'fantasy', 'science fiction': 'sciencefiction' };
+function normalize(value: string): string {
+  const normalized = value.trim().toLocaleLowerCase();
+  return GENRE_ALIASES[normalized] ?? normalized;
+}
 function clamp(value: number, min: number, max: number): number { return Math.max(min, Math.min(max, value)); }
 function userRatingWeight(rating: number): number { return clamp((rating - 5.5) / 4.5, -1, 1); }
 
@@ -107,7 +116,7 @@ function traitAffinity(candidate: readonly string[], weights: Map<string, number
   if (!evidence.length) return null;
   const affinities = evidence.map((weight) => Math.tanh(weight * 1.4));
   const average = affinities.reduce((sum, value) => sum + value, 0) / affinities.length;
-  return clamp(Math.max(...affinities) * 0.6 + average * 0.4, -1, 1);
+  return clamp(Math.max(...affinities) * 0.4 + average * 0.6, -1, 1);
 }
 
 // -1 (slecht beoordeeld) tot +1 (zeer goed beoordeeld), of null zonder IMDb-cijfer.
@@ -115,7 +124,7 @@ function qualitySignal(movie: MovieTasteSignals): number | null {
   if (movie.rating_source !== 'IMDb' || movie.rating === undefined || movie.rating === null || movie.rating === '') return null;
   const value = Number(movie.rating);
   if (!Number.isFinite(value) || value <= 0 || value > 10) return null;
-  return clamp((value - IMDB_NEUTRAL) / IMDB_RANGE, -1, 1);
+  return clamp((value - IMDB_NEUTRAL) / IMDB_RANGE, -2, 1);
 }
 
 // 0 tot 1: hoe sterk deze film wordt aangeraden op basis van films die de gebruiker goed vond.
@@ -167,6 +176,7 @@ export function calculateMatchScore(movie: MovieTasteSignals, preferences: Match
 
   const combined = SCORE_WEIGHTS.taste * taste * confidence + SCORE_WEIGHTS.seed * seed + SCORE_WEIGHTS.quality * quality;
   let score = 50 + combined * SCORE_SPREAD;
+  if (score > HIGH_SCORE_KNEE) score = HIGH_SCORE_KNEE + (score - HIGH_SCORE_KNEE) * HIGH_SCORE_SLOPE;
   if (seed === 0) score = Math.min(score, NO_SEED_CEILING);
 
   // Expliciet uitgesloten genres tellen zwaar mee.
@@ -246,7 +256,7 @@ export function explainMatch(movie: MovieTasteSignals, preferences: MatchPrefere
 
   // 5. Kwaliteit.
   const quality = qualitySignal(movie);
-  if (quality !== null && quality >= 0.8) return `Hoog gewaardeerd op IMDb (${String(movie.rating).replace('.', ',')})`;
+  if (quality !== null && quality >= 0.9) return `Hoog gewaardeerd op IMDb (${String(movie.rating).replace('.', ',')})`;
   return null;
 }
  

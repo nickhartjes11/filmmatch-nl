@@ -145,6 +145,8 @@ function FilmMatchApp() {
     try { stored = localStorage.getItem(LIBRARY_SORT_STORAGE_PREFIX + libraryView); } catch { /* geen opslag beschikbaar */ }
     setLibrarySort(stored === 'default' || stored === 'rating' || stored === 'match' ? stored : LIBRARY_SORT_DEFAULTS[libraryView]);
   }, [libraryView]);
+  // Bioscoop: wat nu draait, of wat binnenkort uitkomt.
+  const [cinemaMode, setCinemaMode] = useState<'now' | 'upcoming'>('now');
   const chooseLibrarySort = (sort: LibrarySort) => {
     setLibrarySort(sort);
     try { localStorage.setItem(LIBRARY_SORT_STORAGE_PREFIX + libraryView, sort); } catch { /* geen opslag beschikbaar */ }
@@ -800,11 +802,12 @@ function FilmMatchApp() {
       const candidateMovies: Movie[] = [];
       setMovieLoadError('');
       try {
-        const pages = movieQuery || moviePersonId || isCinemaRequest ? [1] : [1, 2];
+        // Bioscoop: 3 pagina's van TMDB, zodat je (bijna) alles ziet wat er draait.
+        const pages = isCinemaRequest ? [1, 2, 3] : movieQuery || moviePersonId ? [1] : [1, 2];
         const requests = pages.map(async (p) => {
           const params = new URLSearchParams({ page: String(p) });
           if (isCinemaRequest) {
-            params.set('nowPlaying', 'true');
+            params.set(cinemaMode === 'upcoming' ? 'upcoming' : 'nowPlaying', 'true');
           } else {
             params.set('providers', movieProviders);
             if (moviePersonId) params.set('personId', String(moviePersonId));
@@ -838,7 +841,7 @@ function FilmMatchApp() {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [authReady, authUserId, libraryView, isCinemaRequest, movieQuery, moviePersonId, movieProviders, movieGenre]);
+  }, [authReady, authUserId, libraryView, isCinemaRequest, cinemaMode, movieQuery, moviePersonId, movieProviders, movieGenre]);
 
   // Haal TMDB-aanbevelingen op voor de films die de gebruiker het best vond.
   const seedProviders = (selectedPlatforms.length ? selectedPlatforms : FIVE_PLATFORMS.map((platform) => platform.name)).join(',');
@@ -984,6 +987,10 @@ function FilmMatchApp() {
         }));
       }
       catalog.sort((a, b) => (b.match_percentage || 0) - (a.match_percentage || 0));
+    } else if (libraryView === 'cinema' && cinemaMode === 'upcoming') {
+      // Binnenkort: eerstvolgende premières eerst.
+      const releaseOf = (movie: Movie) => movie.nl_release_date || movie.release_date || '9999-12-31';
+      catalog = [...catalog].sort((a, b) => releaseOf(a).localeCompare(releaseOf(b)));
     }
 
     const isCinema = libraryView === 'cinema';
@@ -993,10 +1000,10 @@ function FilmMatchApp() {
       const isUnwatched = (libraryView !== 'discover' && !isCinema) || (libraryView === 'discover' && Boolean(searchQuery.trim())) || !watchedIds.has(m.id);
       return matchQuery && matchesFilters && isUnwatched;
     });
-  }, [movies, library, libraryView, searchQuery, selectedPerson, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, librarySort, ratingsByMovieId, matchPreferences]);
+  }, [movies, library, libraryView, searchQuery, selectedPerson, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, librarySort, ratingsByMovieId, matchPreferences, cinemaMode]);
 
   // Watchlist en Gezien zijn je eigen lijsten: toon ze helemaal, zonder "meer laden".
-  const visibleMovies = libraryView === 'watchlist' || libraryView === 'watched' ? filteredMovies : filteredMovies.slice(0, visibleMovieLimit);
+  const visibleMovies = libraryView === 'watchlist' || libraryView === 'watched' || libraryView === 'cinema' ? filteredMovies : filteredMovies.slice(0, visibleMovieLimit);
   const spotlightMovie = spotlightMovieId ? (selectedSpotlightMovie || visibleMovies.find((m) => m.id === spotlightMovieId) || null) : null;
   const topMatch = spotlightMovie;
   // Statistieken voor de Gezien-banner.
@@ -1015,7 +1022,7 @@ function FilmMatchApp() {
   const librarySortControls = (
     <div className="flex max-w-full flex-wrap items-center gap-1" role="group" aria-label="Films sorteren">
       <button type="button" onClick={() => chooseLibrarySort('default')} aria-pressed={librarySort === 'default'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'default' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
-        {libraryView === 'cinema' ? 'Populair' : 'Recent'}
+        {libraryView === 'cinema' ? (cinemaMode === 'upcoming' ? 'Releasedatum' : 'Populair') : 'Recent'}
       </button>
       <button type="button" onClick={() => chooseLibrarySort('rating')} aria-pressed={librarySort === 'rating'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'rating' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
         {libraryView === 'watched' ? 'Mijn hoogste cijfer' : 'Hoogste cijfer'}
@@ -1368,7 +1375,22 @@ function FilmMatchApp() {
                     </>
                   ) : <LibraryBannerArt src={libraryBannerImage} />}
                   <div>
-                    <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{isWatchlist ? 'Jouw watchlist' : isWatched ? 'Gezien' : 'Nu in de bioscoop'}</h1>
+                    <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{isWatchlist ? 'Jouw watchlist' : isWatched ? 'Gezien' : 'In de bioscoop'}</h1>
+                    {isCinemaRequest && (
+                      <div className="mt-3 inline-flex rounded-full border border-white/15 bg-[#0f2a41]/80 p-1 backdrop-blur-md" role="group" aria-label="Bioscoopfilms kiezen">
+                        {([['now', 'Nu te zien'], ['upcoming', 'Binnenkort']] as const).map(([mode, label]) => (
+                          <button
+                            key={mode}
+                            type="button"
+                            onClick={() => setCinemaMode(mode)}
+                            aria-pressed={cinemaMode === mode}
+                            className={`rounded-full px-4 py-1.5 text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${cinemaMode === mode ? 'bg-rose-500 text-white shadow-md' : 'text-sky-100 hover:text-white'}`}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {isWatched && library.watched.length > 0 && <p className="mt-1 text-sm text-sky-100/85">{watchedStats}</p>}
                     {isWatchlist && library.watchlist.length > 0 && (
                       <>
@@ -1414,22 +1436,8 @@ function FilmMatchApp() {
                   )}
 
                   <div className="min-w-0 space-y-4">
-                  {libraryView === 'cinema' && (
-                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                      <div className="flex items-baseline gap-2.5">
-                        <h2 className="text-lg font-bold tracking-tight text-slate-100">
-                          {isWatched ? (showLibraryBanner ? 'Bekeken films' : 'Gezien') : 'In de bioscoop'}
-                        </h2>
-                        <span className="text-xs text-slate-400">
-                          {isWatched ? library.watched.length : visibleMovies.length} films
-                        </span>
-                      </div>
-                      {librarySortControls}
-                    </div>
-                  )}
-
                   <MovieGrid
-                    sectionAction={isWatchlist || isWatched ? librarySortControls : undefined}
+                    sectionAction={isWatchlist || isWatched || isCinemaRequest ? librarySortControls : undefined}
                     recommendationUserId={authUserId ?? undefined}
                     movies={gridMatches}
                     libraryView={libraryView}

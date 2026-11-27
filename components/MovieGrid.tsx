@@ -76,6 +76,8 @@ interface MovieCardProps extends Pick<MovieGridProps, 'watchlistIds' | 'watchedI
   variant?: 'default' | 'watchlist' | 'watched';
   // Staat niet op de streamingdiensten die de gebruiker heeft aangevinkt.
   unavailable?: boolean;
+  // Bioscoop: "Nieuw deze week" of "Vanaf 4 december".
+  releaseLabel?: { text: string; tone: 'new' | 'upcoming' } | null;
 }
 
 interface MovieRailProps extends Omit<MovieCardProps, 'movie' | 'railCard'> {
@@ -117,6 +119,19 @@ const MOVIE_GENRES = [
 function hasImdbRating(movie: Movie) {
   const rating = Number(movie.rating);
   return movie.rating_source === 'IMDb' && rating > 0 && rating <= 10;
+}
+
+// Bioscoop: label op basis van de Nederlandse premièredatum. Oudere films krijgen geen label.
+function cinemaReleaseLabel(movie: Movie): { text: string; tone: 'new' | 'upcoming' } | null {
+  const date = movie.nl_release_date || movie.release_date;
+  if (!date || !/^\d{4}-\d{2}-\d{2}/.test(date)) return null;
+  const release = new Date(`${date.slice(0, 10)}T00:00:00`);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((release.getTime() - today.getTime()) / 86_400_000);
+  if (days > 0) return { text: `Vanaf ${release.toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}`, tone: 'upcoming' };
+  if (days >= -6) return { text: 'Nieuw deze week', tone: 'new' };
+  return null;
 }
 
 // Jouw cijfer als schoolcijfer: onvoldoende rood, 8+ groen, daartussen geel.
@@ -165,6 +180,7 @@ export function MovieCard({
   onDismissRecommendation,
   variant = 'default',
   unavailable = false,
+  releaseLabel = null,
 }: MovieCardProps) {
   const [imageError, setImageError] = useState(false);
   useEffect(() => setImageError(false), [movie.poster_path]);
@@ -283,6 +299,11 @@ export function MovieCard({
       </div>
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 space-y-2 p-3 sm:p-3.5">
+        {releaseLabel && (
+          <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold shadow-md ${releaseLabel.tone === 'new' ? 'bg-rose-500 text-white' : 'bg-sky-200 text-[#10283e]'}`}>
+            {releaseLabel.text}
+          </span>
+        )}
         <h3 className="line-clamp-2 text-sm font-bold leading-snug text-white drop-shadow-md" title={movie.title}>{movie.title}</h3>
         <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 ${railCard ? 'text-[10px]' : 'text-xs'} text-slate-200`}>
           <span>{[movie.release_date?.split('-')[0], movie.genres?.slice(0, 2).join(', ') || 'Film', formatFilmRuntime(movie.runtime, movie.id)].filter(Boolean).join(' · ')}</span>
@@ -934,6 +955,7 @@ export default function MovieGrid({
             onSelectPerson={onSelectPerson}
             variant={libraryView === 'watchlist' ? 'watchlist' : libraryView === 'watched' ? 'watched' : 'default'}
             unavailable={isUnavailable(movie)}
+            releaseLabel={libraryView === 'cinema' ? cinemaReleaseLabel(movie) : null}
             highlightUserRating={libraryView === 'watched'}
             compactPoster={libraryView === 'watched' || libraryView === 'watchlist'}
             showWatchedBadge={libraryView === 'discover' && Boolean(searchQuery.trim())}

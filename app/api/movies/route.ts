@@ -93,6 +93,36 @@ async function withImdbVotes<T extends { imdb_id?: string | null }>(movies: T[])
   return movies.map((movie) => ({ ...movie, imdb_votes: movie?.imdb_id ? votes.get(movie.imdb_id) ?? null : null }));
 }
 
+// TMDB geeft standaard de wereldwijde releasedatum (vaak de Amerikaanse). Voor de bioscooppagina
+// willen we de Nederlandse bioscooppremière, zodat "Nieuw deze week" en "Binnenkort" kloppen.
+async function withDutchReleaseDates<T extends { id: number }>(movies: T[], apiKey: string): Promise<Array<T & { nl_release_date: string | null }>> {
+  return Promise.all(movies.map(async (movie) => {
+    try {
+      const response = await fetchWithTimeout(
+        `https://api.themoviedb.org/3/movie/${movie.id}/release_dates?api_key=${apiKey}`,
+        { next: { revalidate: 86400 } },
+        2500
+      );
+      if (!response.ok) return { ...movie, nl_release_date: null };
+      const data = await response.json();
+      const dutch = (data.results || []).find((entry: any) => entry.iso_3166_1 === 'NL');
+      // Type 2 = beperkte bioscooprelease, type 3 = bioscooprelease.
+      const theatrical = (dutch?.release_dates || [])
+        .filter((release: any) => release.type === 2 || release.type === 3)
+        .map((release: any) => String(release.release_date || '').slice(0, 10))
+        .filter((date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date))
+        .sort();
+      return { ...movie, nl_release_date: theatrical[0] ?? null };
+    } catch {
+      return { ...movie, nl_release_date: null };
+    }
+  }));
+}
+
+function todayInAmsterdam(): string {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
+}
+
 async function refreshCachedMovieRating(movie: any, apiKey?: string) {
   const previousRating = movie.rating_source === 'IMDb' ? validImdbRating(movie.rating) : null;
   const rating = movie.imdb_id && apiKey
@@ -177,6 +207,8 @@ export async function GET(request: Request) {
   const similarToParam = searchParams.get('similarTo');
   const similarToId = similarToParam ? Number.parseInt(similarToParam, 10) : null;
   const nowPlaying = searchParams.get('nowPlaying') === 'true';
+  const upcoming = searchParams.get('upcoming') === 'true';
+  const cinemaList = nowPlaying || upcoming;
   const sortBy = searchParams.get('sortBy');
   const discoverySortQuery =
     sortBy === 'imdbCandidates'
@@ -433,9 +465,9 @@ export async function GET(request: Request) {
     let rawMovies: any[] = [];
     let totalPages = 1;
 
-    if (nowPlaying) {
+    if (cinemaList) {
       const cinemaUrl =
-        `https://api.themoviedb.org/3/movie/now_playing?api_key=${apiKey}` +
+        `https://api.themoviedb.org/3/movie/${upcoming ? 'upcoming' : 'now_playing'}?api_key=${apiKey}` +
         `&language=nl-NL&region=NL&page=${page}`;
       const cinemaResponse = await fetchWithTimeout(cinemaUrl, {
         next: { revalidate: 1800 },
@@ -577,7 +609,7 @@ export async function GET(request: Request) {
         (dbMovies || []).forEach((row: any) => {
           const providersList = Array.isArray(row.providers) ? row.providers : [];
 
-          if (row.imdb_id && (nowPlaying || providersList.length > 0)) {
+          if (row.imdb_id && (cinemaList || providersList.length > 0)) {
             cachedMoviesMap.set(row.id, {
               id: row.id,
               imdb_id: row.imdb_id,
@@ -736,7 +768,7 @@ export async function GET(request: Request) {
       })
     );
 
-    const finalMovies = (nowPlaying || onboardingSearch)
+    const providerFilteredMovies = (cinemaList || onboardingSearch)
       ? enrichedMovies
       : enrichedMovies.filter((movie) => {
           if (!selectedProviderNames || selectedProviderNames.size === 0) {
@@ -747,6 +779,18 @@ export async function GET(request: Request) {
             selectedProviderNames.has(provider.provider_name)
           );
         });
+
+    let finalMovies: any[] = providerFilteredMovies;
+    if (cinemaList) {
+      // Nu te zien: al in de Nederlandse bioscoop. Binnenkort: komt in Nederland nog uit.
+      const today = todayInAmsterdam();
+      const dated = await withDutchReleaseDates(providerFilteredMovies, apiKey);
+      finalMovies = dated.filter((movie: any) => {
+        const release = movie.nl_release_date || movie.release_date || '';
+        if (upcoming) return release > today;
+        return !release || release <= today;
+      });
+    }
 
     return NextResponse.json({
       page: Number(page),

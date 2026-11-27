@@ -33,6 +33,9 @@ function formatFilmRuntime(runtime: unknown, movieId: number): string | null {
   return minutes ? `${Math.round(minutes)} min` : null;
 }
 
+// Onder dit aantal IMDb-stemmen is een cijfer nog niet betrouwbaar (vaak bij nieuwe films).
+const FEW_VOTES = 1000;
+
 // Bijvoorbeeld 1.260.529 -> "1,3 mln", 28.485 -> "28k", 640 -> "640".
 function formatVotes(votes: number): string {
   if (votes >= 1_000_000) return `${(votes / 1_000_000).toFixed(1).replace('.', ',')} mln`;
@@ -432,6 +435,9 @@ export default function HeroSpotlight({
                   {typeof displayedMovie.imdb_votes === 'number' && displayedMovie.imdb_votes > 0 && (
                     <span className="font-medium text-sky-100/80">· {formatVotes(displayedMovie.imdb_votes)} stemmen</span>
                   )}
+                  {typeof displayedMovie.imdb_votes === 'number' && displayedMovie.imdb_votes < FEW_VOTES && (
+                    <span className="font-semibold text-amber-200" title="Dit cijfer kan de komende tijd nog flink veranderen">· nog weinig stemmen</span>
+                  )}
                 </span>
               )}
 
@@ -573,14 +579,3 @@ export default function HeroSpotlight({
     </>
   );
 }
-
-
-
-
-
-
-
-
-
-
- 

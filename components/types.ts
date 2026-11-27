@@ -44,6 +44,7 @@ export interface Movie {
   cast?: string[];
   match_percentage?: number;
   imdb_votes?: number | null;
+  nl_release_date?: string | null;
   providers: Provider[];
   friend_recommendation?: { friend_name: string; friend_match: number; quote: string; rating: number; avatar: string; };
 }

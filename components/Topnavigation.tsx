@@ -301,6 +301,8 @@ export default function TopNavigation({
           className="fm-platforms"
           role="group"
           aria-label="Mijn streamingdiensten"
+          title={libraryView === 'cinema' ? 'Je streamingdiensten tellen niet mee voor de bioscoop' : undefined}
+          style={libraryView === 'cinema' ? { opacity: 0.35 } : undefined}
         >
           {platforms.map((platform) => {
             const active = selectedPlatforms.includes(
@@ -318,6 +320,7 @@ export default function TopNavigation({
                   active ? 'ingeschakeld' : 'uitgeschakeld'
                 }`}
                 onClick={() => onTogglePlatform(platform.name)}
+                disabled={libraryView === 'cinema'}
               >
                 <PlatformLogo platform={platform} />
                 <span className="fm-platform-indicator" aria-hidden="true">{active ? '✓' : '−'}</span>

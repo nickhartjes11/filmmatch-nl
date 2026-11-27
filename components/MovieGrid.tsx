@@ -73,7 +73,9 @@ interface MovieCardProps extends Pick<MovieGridProps, 'watchlistIds' | 'watchedI
   onDismissRecommendation?: (id: number) => void;
   // 'watchlist': duidelijke × om te verwijderen en een zichtbare knop "Gezien".
   // 'watched': jouw eigen cijfer linksboven (klikbaar) in plaats van de matchscore.
-  variant?: 'default' | 'watchlist' | 'watched';
+  // 'friend': het cijfer van een vriend linksboven, met jouw cijfer (of de matchscore) eronder.
+  variant?: 'default' | 'watchlist' | 'watched' | 'friend';
+  friendRating?: { name: string; rating: number } | null;
   // Staat niet op de streamingdiensten die de gebruiker heeft aangevinkt.
   unavailable?: boolean;
   // Bioscoop: "Nieuw deze week" of "Vanaf 4 december".
@@ -181,6 +183,7 @@ export function MovieCard({
   variant = 'default',
   unavailable = false,
   releaseLabel = null,
+  friendRating = null,
 }: MovieCardProps) {
   const [imageError, setImageError] = useState(false);
   useEffect(() => setImageError(false), [movie.poster_path]);
@@ -229,7 +232,24 @@ export function MovieCard({
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(19,49,76,.98)_0%,rgba(19,49,76,.88)_18%,rgba(19,49,76,.25)_42%,transparent_62%)]" />
       <div className="pointer-events-none absolute inset-x-2 top-2">
         <div className="flex flex-wrap items-start justify-between gap-1">
-          {variant === 'watched' ? (
+          {variant === 'friend' ? (
+            <div className="flex flex-col items-start gap-1">
+              {friendRating && (
+                <span className={`inline-flex max-w-[9.5rem] items-center gap-1.5 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-sm font-black shadow-md ${userRatingColors(friendRating.rating)}`}>
+                  <span className="truncate text-[11px] font-bold">{friendRating.name}</span> {friendRating.rating.toFixed(1).replace('.', ',')}
+                </span>
+              )}
+              {userRating !== undefined ? (
+                <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full py-0.5 pl-2 pr-2.5 text-xs font-black shadow-md ${userRatingColors(userRating)}`}>
+                  <span className="text-[10px] font-bold">Jij</span> {userRating.toFixed(1).replace('.', ',')}
+                </span>
+              ) : showMatchScore && (
+                <span className={`whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-bold shadow-md backdrop-blur-md ${matchBand === 'strong' ? 'border-emerald-300/30 bg-emerald-950/90 text-emerald-200' : matchBand === 'medium' ? 'border-amber-300/30 bg-amber-950/90 text-amber-200' : 'border-red-300/30 bg-red-950/90 text-red-200'}`}>
+                  {matchScore}% match
+                </span>
+              )}
+            </div>
+          ) : variant === 'watched' ? (
             <button
               type="button"
               onClick={() => onEditRating?.(movie)}
@@ -272,7 +292,7 @@ export function MovieCard({
           >
             <span aria-hidden="true">{isWatchlisted ? '✓' : '+'}</span>
           </button>
-          {onToggleWatched && <button
+          {onToggleWatched && variant !== 'friend' && <button
             type="button"
             onClick={() => onToggleWatched(movie)}
             title={isWatched ? 'Verwijder markering gezien' : 'Markeer als gezien'}

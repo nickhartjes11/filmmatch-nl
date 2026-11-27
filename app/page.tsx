@@ -520,19 +520,19 @@ function FilmMatchApp() {
         setFriendsActivity([]);
         return;
       }
-      const { data: ratings } = await supabase.from('movie_ratings').select('user_id, movie_id, rating, created_at').in('user_id', friendIds).order('created_at', { ascending: false }).limit(20);
+      const { data: ratings } = await supabase.from('movie_ratings').select('user_id, movie_id, rating, created_at').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60);
       if (authUserRef.current !== userId) return;
       const profileMap = new Map((profiles || []).map((p) => [p.id, p.display_name || 'Vriend']));
       const movieIds = Array.from(new Set((ratings || []).map((r) => r.movie_id)));
       let movieMap: Record<number, { title: string; poster_path: string }> = {};
 
-      if (movieIds.length > 0) {
-        const res = await fetch(`/api/movies?metadataIds=${movieIds.join(',')}`);
-        if (res.ok) {
-          const d = await res.json();
-          if (Array.isArray(d.movies)) {
-            movieMap = Object.fromEntries(d.movies.map((m: Movie) => [m.id, { title: m.title, poster_path: m.poster_path || '' }]));
-          }
+      // De API geeft maximaal 25 films per keer terug, dus vragen we ze in porties op.
+      for (let offset = 0; offset < movieIds.length; offset += 25) {
+        const res = await fetch(`/api/movies?metadataIds=${movieIds.slice(offset, offset + 25).join(',')}`);
+        if (!res.ok) continue;
+        const d = await res.json();
+        if (Array.isArray(d.movies)) {
+          movieMap = { ...movieMap, ...Object.fromEntries(d.movies.map((m: Movie) => [m.id, { title: m.title, poster_path: m.poster_path || '' }])) };
         }
       }
 

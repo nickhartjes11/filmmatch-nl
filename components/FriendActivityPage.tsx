@@ -212,6 +212,8 @@ export default function FriendActivityPage({
   const [friendQuery, setFriendQuery] = useState('');
   const friendPickerButtonRef = useRef<HTMLButtonElement>(null);
   const [sortOrder, setSortOrder] = useState<'recent' | 'rating'>('recent');
+  // Alleen films tonen die je zelf nog niet gezien of beoordeeld hebt.
+  const [onlyUnseen, setOnlyUnseen] = useState(false);
   const [spotlightActivity, setSpotlightActivity] = useState<FriendActivityItem | null>(null);
   // Film die vanuit het vriendenoverzicht is geopend (met volledige gegevens).
   const [spotlightMovieOverride, setSpotlightMovieOverride] = useState<Movie | null>(null);
@@ -258,14 +260,27 @@ export default function FriendActivityPage({
   };
 
   const displayedActivities = useMemo(() => {
-    const list = activeFriendId ? activities.filter((item) => getFriendKey(item) === activeFriendId) : [...activities];
+    const seen = new Set(myWatchedIds);
+    const list = (activeFriendId ? activities.filter((item) => getFriendKey(item) === activeFriendId) : [...activities])
+      .filter((item) => !onlyUnseen || (!seen.has(item.movieId) && myRatings[item.movieId] === undefined));
     if (sortOrder === 'rating') {
       list.sort((a, b) => (b.rating || 0) - (a.rating || 0) || a.minutesAgo - b.minutesAgo);
     } else {
       list.sort((a, b) => a.minutesAgo - b.minutesAgo);
     }
     return list;
-  }, [activities, activeFriendId, sortOrder]);
+  }, [activities, activeFriendId, sortOrder, onlyUnseen, myWatchedIds, myRatings]);
+
+  // Bij "Recent": groeperen in Deze week / Vorige week / Eerder.
+  const activityGroups = useMemo(() => {
+    if (sortOrder !== 'recent') return [{ title: '', items: displayedActivities }];
+    const week = 7 * 24 * 60;
+    return [
+      { title: 'Deze week', items: displayedActivities.filter((item) => item.minutesAgo < week) },
+      { title: 'Vorige week', items: displayedActivities.filter((item) => item.minutesAgo >= week && item.minutesAgo < 2 * week) },
+      { title: 'Eerder', items: displayedActivities.filter((item) => item.minutesAgo >= 2 * week) },
+    ].filter((group) => group.items.length > 0);
+  }, [displayedActivities, sortOrder]);
 
   useEffect(() => {
     const idsToLoad = Array.from(new Set(activities.map((item) => item.movieId))).filter(
@@ -357,7 +372,7 @@ export default function FriendActivityPage({
           ))}
         </nav>
       )}
-      {!(currentUserId && view === 'friends') && !spotlightMovie && (
+      {!currentUserId && !spotlightMovie && (
         <header className="relative isolate flex min-h-24 flex-col justify-center overflow-hidden rounded-2xl border border-sky-200/20 bg-[#10283e] px-5 py-4 sm:min-h-28 sm:px-8">
           <LibraryBannerArt src="/friends-cinema.png" />
           <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Vriendenactiviteit</h1>
@@ -405,9 +420,7 @@ export default function FriendActivityPage({
       ) : (
         <>
       <section aria-labelledby="mijn-vrienden-titel" className="relative flex flex-wrap items-center gap-x-4 gap-y-1">
-        {spotlightMovie
-          ? <h1 id="mijn-vrienden-titel" className="text-lg font-black tracking-tight sm:text-xl">Vriendenactiviteit</h1>
-          : <h2 id="mijn-vrienden-titel" className="sr-only">Activiteit filteren en sorteren</h2>}
+        <h1 id="mijn-vrienden-titel" className="sr-only">Vriendenactiviteit</h1>
 
         {friendList.length > 0 && (
           <div
@@ -474,6 +487,15 @@ export default function FriendActivityPage({
           </div>
         )}
 
+        <button
+          type="button"
+          onClick={() => setOnlyUnseen((current) => !current)}
+          aria-pressed={onlyUnseen}
+          className={'rounded-full border px-3 py-2 text-xs font-bold transition ' + (onlyUnseen ? 'border-emerald-300/50 bg-emerald-400/15 text-emerald-100' : 'border-sky-200/25 hover:bg-sky-200/15')}
+        >
+          {onlyUnseen && <span aria-hidden="true">✓ </span>}Nog niet gezien
+        </button>
+
         {displayedActivities.length > 1 && (
           <div role="group" aria-label="Sorteer activiteiten" className="flex flex-wrap gap-0.5 rounded-full sm:ml-auto border border-sky-200/20 bg-[#15354f] p-0.5">
             {([
@@ -506,44 +528,46 @@ export default function FriendActivityPage({
       <section aria-label="Beoordelingen van vrienden">
         {displayedActivities.length === 0 ? (
           <p role="status" className="rounded-xl border border-sky-200/20 bg-[#21445e] px-4 py-3 text-sm text-sky-100/90">
-            {activeFriend
-              ? activeFriend.name + ' heeft nog geen beoordelingen in dit overzicht.'
-              : 'Zodra je vrienden films beoordelen, zie je die hier.'}
+            {onlyUnseen
+              ? 'Je hebt alles al gezien wat ' + (activeFriend ? activeFriend.name : 'je vrienden') + ' onlangs beoordeelden.'
+              : activeFriend
+                ? activeFriend.name + ' heeft nog geen beoordelingen in dit overzicht.'
+                : 'Zodra je vrienden films beoordelen, zie je die hier.'}
           </p>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4">
-            {displayedActivities.map((item) => {
-              const movie = resolveMovie(item);
-              const rating = item.rating > 0 ? item.rating.toFixed(1).replace('.', ',') : null;
-
-              return (
-                <div key={item.id} className="min-w-0">
-                  <MovieCard
-                    movie={movie}
-                    watchlistIds={myWatchlistIds}
-                    watchedIds={myWatchedIds}
-                    onSelectMovie={() => handleSelectMovieForSpotlight(item)}
-                    onToggleWatchlist={onToggleWatchlist}
-                    onToggleWatched={onToggleWatched}
-                    showMatchScore={typeof movie.match_percentage === 'number'}
-                  />
-                  <div className="mt-1.5 flex items-center gap-1.5 px-0.5 sm:gap-2">
-                    <span aria-hidden="true" className={'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr text-[10px] font-black text-white ' + (item.avatarGradient || AVATAR_COLORS)}>
-                      {item.initial || item.name.charAt(0).toUpperCase()}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p title={item.name} className="truncate text-xs font-bold text-white">{item.name}</p>
-                      <p className="text-[10px] leading-tight text-sky-100/75">{formatElapsedTime(item.minutesAgo)}</p>
-                    </div>
-                    {rating && (
-                      <span aria-label={item.name + ' gaf ' + rating + ' van de 10'} className="shrink-0 rounded-lg bg-sky-200/15 px-1.5 py-0.5 text-base font-black text-white sm:px-2">
-                        {rating}<span aria-hidden="true" className="text-[9px] font-semibold text-sky-100/75">/10</span>
-                      </span>
-                    )}
-                  </div>
+          <div className="space-y-6">
+            {activityGroups.map((group) => (
+              <div key={group.title || 'alles'} className="space-y-3">
+                {group.title && (
+                  <h2 className="flex items-baseline gap-2.5 text-lg font-bold tracking-tight text-white">
+                    {group.title}
+                    <span className="text-xs font-normal text-slate-400">{group.items.length} {group.items.length === 1 ? 'film' : 'films'}</span>
+                  </h2>
+                )}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4">
+                  {group.items.map((item) => {
+                    const movie = resolveMovie(item);
+                    return (
+                      <div key={item.id} className="min-w-0">
+                        <MovieCard
+                          movie={movie}
+                          variant="friend"
+                          friendRating={item.rating > 0 ? { name: item.name, rating: item.rating } : null}
+                          ratings={myRatings}
+                          watchlistIds={myWatchlistIds}
+                          watchedIds={myWatchedIds}
+                          onSelectMovie={() => handleSelectMovieForSpotlight(item)}
+                          onToggleWatchlist={onToggleWatchlist}
+                          onToggleWatched={onToggleWatched}
+                          showMatchScore={typeof movie.match_percentage === 'number'}
+                        />
+                        <p className="mt-1.5 px-0.5 text-[11px] text-sky-100/70">{formatElapsedTime(item.minutesAgo)}</p>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         )}
       </section>

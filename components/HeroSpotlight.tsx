@@ -161,6 +161,8 @@ export default function HeroSpotlight({
 
   const isSelectedByUser = Boolean(activeMovieProp);
   const displayedMovie = activeMovieProp || activeTipMovie;
+  // Er staat een maandtip in beeld (niet een film die je zelf koos).
+  const showingTip = !isSelectedByUser && Boolean(activeTipMovie) && activeTipMovie?.id === displayedMovie?.id;
 
   useEffect(() => {
     if (!displayedMovie?.id) {
@@ -332,8 +334,8 @@ export default function HeroSpotlight({
               </div>
             )}
 
-            {/* Titel van de film */}
-            <h1 className="max-w-3xl text-[1.875rem] font-black leading-[1.05] tracking-tight text-white sm:text-[2.25rem] xl:text-[2.75rem]">
+            {/* Titel van de film (lange titels iets kleiner, zodat ze op één regel passen) */}
+            <h1 className={`max-w-3xl font-black leading-[1.05] tracking-tight text-white ${displayedMovie.title.length > 28 ? 'text-[1.625rem] sm:text-[1.875rem] xl:text-[2.25rem]' : 'text-[1.875rem] sm:text-[2.25rem] xl:text-[2.75rem]'}`}>
               {displayedMovie.title}
             </h1>
 
@@ -353,15 +355,14 @@ export default function HeroSpotlight({
             </div>
 
             {/* Korte reden voor de maandtip */}
-            {!isSelectedByUser && activeTipMovie && activeTipMovie.id === displayedMovie.id && currentTipConfig?.reason && (
-              <div className="max-w-2xl space-y-1">
-                <p className="text-base font-bold leading-snug text-rose-200">{currentTipConfig.headline}</p>
-                <p className="text-sm leading-6 text-rose-100/85">{currentTipConfig.reason}</p>
-              </div>
+            {showingTip && currentTipConfig?.reason && (
+              <p className="max-w-2xl text-sm leading-6 text-rose-100/90">
+                <strong className="font-bold text-rose-200">{currentTipConfig.headline}</strong> {currentTipConfig.reason}
+              </p>
             )}
 
-            {/* Synopsis */}
-            <p className={`max-w-2xl text-sm text-slate-200 ${isSelectedByUser ? 'leading-6 sm:text-base' : 'leading-5'}`}>
+            {/* Synopsis (bij een maandtip vervangt de tip-uitleg de samenvatting, zodat de kop compact blijft) */}
+            {!showingTip && <p className={`max-w-2xl text-sm text-slate-200 ${isSelectedByUser ? 'leading-6 sm:text-base' : 'leading-5'}`}>
               {preview}
               {compactOverview && (
                 <button
@@ -376,7 +377,7 @@ export default function HeroSpotlight({
                   {showFullOverview ? 'Lees minder' : 'Lees meer'}
                 </button>
               )}
-            </p>
+            </p>}
 
             {/* Regisseur & Cast (klikbaar) */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs pt-0.5">
@@ -457,7 +458,7 @@ export default function HeroSpotlight({
               )}
             </div>
 
-            {matchReason && matchScore !== null && (
+            {matchReason && matchScore !== null && !showingTip && (
               <p className="max-w-xl rounded-xl border border-white/10 bg-[#133650]/75 px-3 py-2 text-sm leading-relaxed text-sky-50 backdrop-blur-md">
                 <span className="font-semibold text-white">Waarom deze film?</span> {matchReason}.
               </p>
@@ -582,13 +583,3 @@ export default function HeroSpotlight({
   );
 }
 
-
-
-
-
-
-
-
-
-
- 

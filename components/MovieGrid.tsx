@@ -45,6 +45,8 @@ interface MovieGridProps {
   recentlyWatchedMovies: Movie[];
   preferredGenres: string[];
   selectedPlatforms: string[];
+  // Knoppen (bijvoorbeeld sorteren) rechts naast het eerste kopje van de lijst.
+  sectionAction?: ReactNode;
   minimumImdbRating: number;
   releaseYearBefore: number | null;
   maxRuntimeMinutes: number | null;
@@ -419,6 +421,7 @@ export default function MovieGrid({
   recentlyWatchedMovies,
   preferredGenres,
   selectedPlatforms,
+  sectionAction,
   minimumImdbRating,
   releaseYearBefore,
   maxRuntimeMinutes,
@@ -846,7 +849,7 @@ export default function MovieGrid({
           { key: 'available', title: 'Nu te kijken', movies: displayedMovies.filter((movie) => !isUnavailable(movie)) },
           { key: 'unavailable', title: 'Niet op jouw diensten', hint: 'vink een dienst aan in de menubalk om ze te kunnen kijken', movies: unavailableMovies },
         ].filter((section) => section.movies.length > 0)
-      : [{ key: 'all', movies: displayedMovies }];
+      : [{ key: 'all', title: sectionAction ? 'Bewaarde films' : undefined, movies: displayedMovies }];
   const removeFromWatchlist = (movie: Movie) => {
     onToggleWatchlist(movie);
     setRemovedFromWatchlist(movie);
@@ -876,10 +879,13 @@ export default function MovieGrid({
       {movieSections.map((section) => (
       <div key={section.key} className="space-y-3">
       {section.title && (
-        <div className={`flex items-baseline gap-2.5 ${section.key === 'unavailable' && movieSections.length > 1 ? 'border-t border-sky-200/15 pt-6' : ''}`}>
-          <h3 className="text-base font-bold tracking-tight text-slate-100">{section.title}</h3>
-          <span className="text-xs text-slate-400">{section.movies.length} {section.movies.length === 1 ? 'film' : 'films'}</span>
-          {section.hint && <span className="text-xs text-slate-400">· {section.hint}</span>}
+        <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 ${section.key === 'unavailable' && movieSections.length > 1 ? 'border-t border-sky-200/15 pt-6' : ''}`}>
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+            <h2 className="text-lg font-bold tracking-tight text-slate-100">{section.title}</h2>
+            <span className="text-xs text-slate-400">{section.movies.length} {section.movies.length === 1 ? 'film' : 'films'}</span>
+            {section.hint && <span className="text-xs text-slate-400">· {section.hint}</span>}
+          </div>
+          {section === movieSections[0] && sectionAction}
         </div>
       )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4">

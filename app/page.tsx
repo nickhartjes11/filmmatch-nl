@@ -998,6 +998,19 @@ function FilmMatchApp() {
   const visibleMovies = filteredMovies.slice(0, visibleMovieLimit);
   const spotlightMovie = spotlightMovieId ? (selectedSpotlightMovie || visibleMovies.find((m) => m.id === spotlightMovieId) || null) : null;
   const topMatch = spotlightMovie;
+  const librarySortControls = (
+    <div className="flex max-w-full flex-wrap items-center gap-1" role="group" aria-label="Films sorteren">
+      <button type="button" onClick={() => chooseLibrarySort('default')} aria-pressed={librarySort === 'default'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'default' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
+        {libraryView === 'cinema' ? 'Populair' : 'Recent'}
+      </button>
+      <button type="button" onClick={() => chooseLibrarySort('rating')} aria-pressed={librarySort === 'rating'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'rating' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
+        Hoogste cijfer
+      </button>
+      <button type="button" onClick={() => chooseLibrarySort('match')} aria-pressed={librarySort === 'match'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'match' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
+        Beste match
+      </button>
+    </div>
+  );
   const gridMatches = libraryView === 'watched' ? visibleMovies : topMatch ? visibleMovies.filter((m) => m.id !== topMatch.id) : visibleMovies;
   const showRecommendationRows = libraryView === 'discover' && !searchQuery.trim() && !selectedPerson;
   const isWatchlist = libraryView === 'watchlist';
@@ -1333,7 +1346,7 @@ function FilmMatchApp() {
               )}
 
               {showLibraryBanner && (
-                <header className="relative isolate flex min-h-24 flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl border border-sky-200/20 bg-[#10283e] px-5 py-4 sm:min-h-28 sm:px-8">
+                <header className="relative isolate flex min-h-24 items-center overflow-hidden rounded-2xl border border-sky-200/20 bg-[#10283e] px-5 py-4 sm:min-h-28 sm:px-8">
                   {isCinemaRequest ? (
                     <>
                       <img src={libraryBannerImage} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-[65%_50%]" />
@@ -1342,17 +1355,19 @@ function FilmMatchApp() {
                   ) : <LibraryBannerArt src={libraryBannerImage} />}
                   <div>
                     <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{isWatchlist ? 'Jouw watchlist' : isWatched ? 'Gezien' : 'Nu in de bioscoop'}</h1>
-                    {isWatchlist && library.watchlist.length > 0 && <p className="mt-1 text-sm text-sky-100/85">Twijfel je wat je vanavond kijkt? Laat FilmMatch kiezen.</p>}
+                    {isWatchlist && library.watchlist.length > 0 && (
+                      <>
+                        <p className="mt-1 text-sm text-sky-100/85">Twijfel je wat je vanavond kijkt? Laat FilmMatch kiezen.</p>
+                        <button
+                          type="button"
+                          onClick={pickForTonight}
+                          className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full bg-rose-500 px-4 text-sm font-bold text-white shadow-lg shadow-rose-950/25 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200"
+                        >
+                          <span aria-hidden="true">🎲</span> Kies er een voor vanavond
+                        </button>
+                      </>
+                    )}
                   </div>
-                  {isWatchlist && library.watchlist.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={pickForTonight}
-                      className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rose-500 px-5 text-sm font-bold text-white shadow-lg shadow-rose-950/25 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200"
-                    >
-                      <span aria-hidden="true">🎲</span> Kies er een voor vanavond
-                    </button>
-                  )}
                 </header>
               )}
 
@@ -1384,7 +1399,7 @@ function FilmMatchApp() {
                   )}
 
                   <div className="min-w-0 space-y-4">
-                  {(libraryView === 'watchlist' || libraryView === 'watched' || libraryView === 'cinema') && (
+                  {(libraryView === 'watched' || libraryView === 'cinema') && (
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                       <div className="flex items-baseline gap-2.5">
                         <h2 className="text-lg font-bold tracking-tight text-slate-100">
@@ -1394,21 +1409,12 @@ function FilmMatchApp() {
                           {libraryView === 'watchlist' ? library.watchlist.length : libraryView === 'watched' ? library.watched.length : visibleMovies.length} films
                         </span>
                       </div>
-                      <div className="flex max-w-full flex-wrap items-center gap-1" role="group" aria-label="Films sorteren">
-                        <button type="button" onClick={() => chooseLibrarySort('default')} aria-pressed={librarySort === 'default'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'default' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
-                          {libraryView === 'cinema' ? 'Populair' : 'Recent'}
-                        </button>
-                        <button type="button" onClick={() => chooseLibrarySort('rating')} aria-pressed={librarySort === 'rating'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'rating' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
-                          Hoogste cijfer
-                        </button>
-                        <button type="button" onClick={() => chooseLibrarySort('match')} aria-pressed={librarySort === 'match'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'match' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
-                          Beste match
-                        </button>
-                      </div>
+                      {librarySortControls}
                     </div>
                   )}
 
                   <MovieGrid
+                    sectionAction={isWatchlist ? librarySortControls : undefined}
                     recommendationUserId={authUserId ?? undefined}
                     movies={gridMatches}
                     libraryView={libraryView}

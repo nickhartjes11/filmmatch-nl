@@ -82,6 +82,8 @@ function mapMovieResults(list: MovieApiResult[]): Movie[] {
 }
 
 const TARGET_DISCOVERY_COUNT = 25;
+// Voor hoeveel van je best beoordeelde films we TMDB-aanbevelingen ophalen.
+const MAX_RECOMMENDATION_SEEDS = 4;
 
 function matchesDiscoveryFilters(
   movie: Movie,
@@ -184,6 +186,10 @@ function FilmMatchApp() {
   const [ratingMovie, setRatingMovie] = useState<{ movie: Movie; alreadyWatched: boolean } | null>(null);
   const [draftMovieRating, setDraftMovieRating] = useState<number | null>(null);
   const [ratingSaving, setRatingSaving] = useState(false);
+  // TMDB-aanbevelingen op basis van films die de gebruiker goed vond.
+  const [seedRecommendations, setSeedRecommendations] = useState<{ movies: Movie[]; recommendedBy: Map<number, number[]> }>(
+    () => ({ movies: [], recommendedBy: new Map() })
+  );
   const [tasteMovieMetadata, setTasteMovieMetadata] = useState<Record<number, MovieTasteMetadata>>({});
   const [releaseYearBefore, setReleaseYearBefore] = useState<number | null>(null);
   const [maxRuntimeMinutes, setMaxRuntimeMinutes] = useState<number | null>(null);
@@ -390,13 +396,39 @@ function FilmMatchApp() {
   );
 
   const matchPreferences = useMemo<MatchPreferences>(
-    () => ({ favoriteMovies, ratedMovies, dislikedMovies, offeredMovies: ONBOARDING_FAVORITES, dislikedGenres, favoriteDirectors, favoriteCast }),
-    [favoriteMovies, ratedMovies, dislikedMovies, dislikedGenres, favoriteDirectors, favoriteCast]
+    () => ({ favoriteMovies, ratedMovies, dislikedMovies, offeredMovies: ONBOARDING_FAVORITES, dislikedGenres, favoriteDirectors, favoriteCast, recommendedBy: seedRecommendations.recommendedBy }),
+    [favoriteMovies, ratedMovies, dislikedMovies, dislikedGenres, favoriteDirectors, favoriteCast, seedRecommendations.recommendedBy]
   );
-  const movies = useMemo(() => loadedMovies.map((movie) => ({
-    ...movie,
-    match_percentage: calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences),
-  })), [loadedMovies, matchPreferences]);
+
+  // De films waarop de aanbevelingen gebaseerd worden: eerst je hoogste cijfers (8+), daarna je favorieten.
+  const recommendationSeedIds = useMemo(() => {
+    const lowRated = new Set(movieRatings.filter((item) => item.rating < 8).map((item) => item.movie_id));
+    const topRated = [...movieRatings].filter((item) => item.rating >= 8).sort((a, b) => b.rating - a.rating).map((item) => item.movie_id);
+    const favorites = selectedFavorites.filter((id) => !lowRated.has(id));
+    return [...new Set([...topRated, ...favorites])].slice(0, MAX_RECOMMENDATION_SEEDS).join(',');
+  }, [movieRatings, selectedFavorites]);
+
+  const includeSeedCandidates = libraryView === 'discover' && !searchQuery.trim() && !selectedPerson;
+  const movies = useMemo(() => {
+    const judgedIds = new Set([...selectedFavorites, ...dislikedMovieIds, ...movieRatings.map((item) => item.movie_id)]);
+    const seedCandidates = includeSeedCandidates
+      ? seedRecommendations.movies
+          .filter((movie) => !judgedIds.has(movie.id))
+          .sort((a, b) => (seedRecommendations.recommendedBy.get(b.id)?.length ?? 0) - (seedRecommendations.recommendedBy.get(a.id)?.length ?? 0))
+      : [];
+    const seenIds = new Set<number>();
+    // Aanbevelingen eerst, zodat ze niet wegvallen als de lijst later wordt ingekort.
+    return [...seedCandidates, ...loadedMovies]
+      .filter((movie) => {
+        if (seenIds.has(movie.id)) return false;
+        seenIds.add(movie.id);
+        return true;
+      })
+      .map((movie) => ({
+        ...movie,
+        match_percentage: calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences),
+      }));
+  }, [loadedMovies, seedRecommendations, includeSeedCandidates, selectedFavorites, dislikedMovieIds, movieRatings, matchPreferences]);
 
   const ratingsByMovieId = useMemo(
     () => Object.fromEntries(movieRatings.map((mr) => [mr.movie_id, mr.rating])),
@@ -792,6 +824,41 @@ function FilmMatchApp() {
       clearTimeout(timer);
     };
   }, [authReady, authUserId, libraryView, isCinemaRequest, movieQuery, moviePersonId, movieProviders, movieGenre]);
+
+  // Haal TMDB-aanbevelingen op voor de films die de gebruiker het best vond.
+  const seedProviders = (selectedPlatforms.length ? selectedPlatforms : FIVE_PLATFORMS.map((platform) => platform.name)).join(',');
+  useEffect(() => {
+    if (!authReady || !authUserId || !recommendationSeedIds) {
+      setSeedRecommendations({ movies: [], recommendedBy: new Map() });
+      return;
+    }
+    const controller = new AbortController();
+    void (async () => {
+      const seedIds = recommendationSeedIds.split(',').map(Number);
+      const results = await Promise.all(seedIds.map(async (seedId) => {
+        try {
+          const params = new URLSearchParams({ similarTo: String(seedId), providers: seedProviders, page: '1' });
+          const response = await fetch(`/api/movies?${params.toString()}`, { signal: controller.signal });
+          if (!response.ok) return { seedId, movies: [] as Movie[] };
+          const data = await response.json();
+          return { seedId, movies: mapMovieResults(Array.isArray(data.movies) ? data.movies : []) };
+        } catch {
+          return { seedId, movies: [] as Movie[] };
+        }
+      }));
+      if (controller.signal.aborted) return;
+      const moviesById = new Map<number, Movie>();
+      const recommendedBy = new Map<number, number[]>();
+      results.forEach(({ seedId, movies: recommended }) => {
+        recommended.forEach((movie) => {
+          moviesById.set(movie.id, movie);
+          recommendedBy.set(movie.id, [...(recommendedBy.get(movie.id) ?? []), seedId]);
+        });
+      });
+      setSeedRecommendations({ movies: [...moviesById.values()], recommendedBy });
+    })();
+    return () => controller.abort();
+  }, [authReady, authUserId, recommendationSeedIds, seedProviders]);
 
   const togglePlatform = (name: string) => {
     setSelectedPlatforms((prev) => (prev.includes(name) ? prev.filter((p) => p !== name) : [...prev, name]));
@@ -1468,3 +1535,4 @@ export default function Home() {
   // The real app and its Supabase effects are never mounted in preview mode.
   return preview ? <LocalRegistrationPreview initialStep={preview.step} /> : <FilmMatchApp />;
 }
+ 

@@ -1,8 +1,40 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { getImdbRating } from '../../../../lib/imdbRatings';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { Readable } from 'node:stream';
+import type { ReadableStream as NodeWebReadableStream } from 'node:stream/web';
+import { createGunzip } from 'node:zlib';
+import { createInterface } from 'node:readline';
 
+// Elke nacht: haal de officiële IMDb-cijfers op (dagelijks ververst door IMDb) en zet ze klaar
+// voor alle films die FilmMatch kent. Daarna hoeft de site voor die films OMDb niet meer te vragen.
+// Let op: dit IMDb-bestand is alleen voor persoonlijk en niet-commercieel gebruik.
+export const runtime = 'nodejs';
 export const maxDuration = 60;
+
+const DATASET_URL = 'https://datasets.imdbws.com/title.ratings.tsv.gz';
+const PAGE_SIZE = 1000;
+const WRITE_BATCH_SIZE = 500;
+const IMDB_ID_PATTERN = /^tt\d+$/;
+
+async function collectImdbIds(supabase: SupabaseClient, table: string, required: boolean): Promise<string[]> {
+  const ids: string[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from(table)
+      .select('imdb_id')
+      .not('imdb_id', 'is', null)
+      .order('imdb_id')
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) {
+      if (required) throw new Error(`${table}: ${error.message}`);
+      console.warn(`IMDb-ids uit ${table} overgeslagen:`, error.message);
+      return ids;
+    }
+    const rows: Array<{ imdb_id: string | null }> = data ?? [];
+    rows.forEach((row) => { if (row.imdb_id && IMDB_ID_PATTERN.test(row.imdb_id)) ids.push(row.imdb_id); });
+    if (rows.length < PAGE_SIZE) return ids;
+  }
+}
 
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;
@@ -12,37 +44,75 @@ export async function GET(request: Request) {
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const omdbKey = process.env.OMDB_API_KEY;
-  if (!url || !serviceKey || !omdbKey) {
-    return NextResponse.json({ error: 'IMDb refresh is not configured' }, { status: 503 });
+  if (!url || !serviceKey) {
+    return NextResponse.json({ error: 'IMDb import is not configured' }, { status: 503 });
   }
 
+  const startedAt = Date.now();
   const supabase = createClient(url, serviceKey, { auth: { persistSession: false } });
-  const { data, error } = await supabase.rpc('claim_imdb_refresh_batch');
-  if (error) {
-    console.error('IMDb-batch ophalen mislukt:', error.message);
-    return NextResponse.json({ error: 'IMDb batch unavailable' }, { status: 503 });
+
+  // 1. Welke films kent FilmMatch?
+  let wanted: Set<string>;
+  try {
+    const [cachedMovies, ratingCache, misses] = await Promise.all([
+      collectImdbIds(supabase, 'cached_movies', true),
+      collectImdbIds(supabase, 'movie_imdb_cache', false),
+      collectImdbIds(supabase, 'imdb_rating_misses', false),
+    ]);
+    wanted = new Set([...cachedMovies, ...ratingCache, ...misses]);
+  } catch (error) {
+    console.error('IMDb-ids ophalen mislukt:', error);
+    return NextResponse.json({ error: 'Could not read movie list' }, { status: 503 });
+  }
+  if (!wanted.size) return NextResponse.json({ wanted: 0, found: 0, written: 0 });
+
+  // 2. Download het IMDb-bestand en zoek onze films op.
+  const response = await fetch(DATASET_URL, { cache: 'no-store' });
+  if (!response.ok || !response.body) {
+    console.error('IMDb-bestand downloaden mislukt:', response.status);
+    return NextResponse.json({ error: 'IMDb dataset unavailable' }, { status: 502 });
   }
 
-  const rows: Array<{ imdb_id: string }> = data ?? [];
-  const uniqueRows = [...new Map(rows.map((row) => [row.imdb_id, row])).values()];
-  let updated = 0;
+  const fetchedAt = new Date().toISOString();
+  const found: Array<{ imdb_id: string; imdb_rating: number; imdb_fetched_at: string }> = [];
+  const lines = createInterface({
+    input: Readable.fromWeb(response.body as unknown as NodeWebReadableStream).pipe(createGunzip()),
+    crlfDelay: Infinity,
+  });
+  for await (const line of lines) {
+    const firstTab = line.indexOf('\t');
+    if (firstTab < 0) continue;
+    const imdbId = line.slice(0, firstTab);
+    if (!wanted.has(imdbId)) continue;
+    const [, averageRating] = line.split('\t');
+    const rating = Number(averageRating);
+    if (Number.isFinite(rating) && rating > 0 && rating <= 10) {
+      found.push({ imdb_id: imdbId, imdb_rating: rating, imdb_fetched_at: fetchedAt });
+    }
+    if (found.length === wanted.size) break;
+  }
+  lines.close();
+
+  // 3. Sla de cijfers op. De site gebruikt ze daarna automatisch (ze zijn 48 uur "vers").
+  let written = 0;
   let writeFailures = 0;
-  for (let offset = 0; offset < uniqueRows.length; offset += 8) {
-    await Promise.all(uniqueRows.slice(offset, offset + 8).map(async (row) => {
-      const rating = await getImdbRating(supabase, row.imdb_id, omdbKey);
-      if (!rating) return;
-      const { error: writeError } = await supabase.from('cached_movies')
-        .update({ rating, rating_source: 'IMDb' })
-        .eq('imdb_id', row.imdb_id);
-      if (writeError) {
-        writeFailures += 1;
-        console.error('IMDb-cijfer opslaan mislukt:', writeError.message);
-        return;
-      }
-      updated += 1;
-    }));
+  for (let offset = 0; offset < found.length; offset += WRITE_BATCH_SIZE) {
+    const batch = found.slice(offset, offset + WRITE_BATCH_SIZE);
+    const { error } = await supabase.from('movie_imdb_cache').upsert(batch, { onConflict: 'imdb_id' });
+    if (error) {
+      writeFailures += 1;
+      console.error('IMDb-cijfers opslaan mislukt:', error.message);
+      continue;
+    }
+    written += batch.length;
+    // Films die nu een cijfer hebben, hoeven niet meer als "nog geen cijfer" te staan.
+    const { error: deleteError } = await supabase.from('imdb_rating_misses').delete().in('imdb_id', batch.map((row) => row.imdb_id));
+    if (deleteError) console.warn('IMDb-misses opruimen mislukt:', deleteError.message);
   }
 
-  return NextResponse.json({ checked: uniqueRows.length, updated, writeFailures }, { status: writeFailures ? 502 : 200 });
+  return NextResponse.json(
+    { wanted: wanted.size, found: found.length, written, writeFailures, seconds: Math.round((Date.now() - startedAt) / 1000) },
+    { status: writeFailures ? 502 : 200 }
+  );
 }
+ 

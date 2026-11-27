@@ -3,6 +3,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 const pendingImdbRatings = new Map<string, Promise<string | null>>();
 
 const IMDB_CACHE_MAX_AGE_MS = 48 * 60 * 60 * 1000;
+// Heeft OMDb (nog) geen cijfer voor een film? Dan vragen we het pas na deze tijd opnieuw.
+const IMDB_MISS_RETRY_MS = 12 * 60 * 60 * 1000;
 
 export function validImdbRating(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null;
@@ -10,6 +12,34 @@ export function validImdbRating(value: unknown): string | null {
   return Number.isFinite(number) && number > 0 && number <= 10
     ? number.toFixed(1)
     : null;
+}
+
+async function recentlyMissed(supabase: SupabaseClient | null, imdbId: string): Promise<boolean> {
+  if (!supabase) return false;
+  try {
+    const { data, error } = await supabase
+      .from('imdb_rating_misses')
+      .select('checked_at')
+      .eq('imdb_id', imdbId)
+      .maybeSingle();
+    if (error || !data) return false;
+    const age = Date.now() - Date.parse(data.checked_at || '');
+    return Number.isFinite(age) && age >= 0 && age < IMDB_MISS_RETRY_MS;
+  } catch {
+    return false;
+  }
+}
+
+async function rememberMiss(supabase: SupabaseClient | null, imdbId: string): Promise<void> {
+  if (!supabase) return;
+  try {
+    const { error } = await supabase
+      .from('imdb_rating_misses')
+      .upsert({ imdb_id: imdbId, checked_at: new Date().toISOString() }, { onConflict: 'imdb_id' });
+    if (error) console.warn('IMDb-miss kon niet worden opgeslagen:', error.message);
+  } catch {
+    // Niet erg: dan proberen we het de volgende keer gewoon opnieuw.
+  }
 }
 
 export async function getImdbRating(
@@ -47,15 +77,25 @@ export async function getImdbRating(
       }
     }
 
+    // Nog geen cijfer bekend en OMDb had er onlangs ook geen? Dan niet opnieuw vragen.
+    if (!previousRating && await recentlyMissed(supabase, imdbId)) return null;
+
     try {
       const response = await fetch(
         `https://www.omdbapi.com/?i=${encodeURIComponent(imdbId)}&apikey=${encodeURIComponent(apiKey)}`,
         { cache: 'no-store', signal: AbortSignal.timeout(2500) }
       );
-      if (!response.ok) return previousRating;
+      if (!response.ok) {
+        // Bijvoorbeeld als het dagquotum op is: even wachten in plaats van blijven vragen.
+        if (!previousRating) await rememberMiss(supabase, imdbId);
+        return previousRating;
+      }
       const data = await response.json();
       const rating = data.Response === 'False' ? null : validImdbRating(data.imdbRating);
-      if (!rating) return previousRating;
+      if (!rating) {
+        if (!previousRating) await rememberMiss(supabase, imdbId);
+        return previousRating;
+      }
 
       if (supabase) {
         try {
@@ -85,4 +125,4 @@ export async function getImdbRating(
     pendingImdbRatings.delete(imdbId);
   }
 }
-
+ 

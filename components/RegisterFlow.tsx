@@ -126,7 +126,7 @@ export default function RegisterFlow({
         <header className="mb-6 w-full text-center">
           <div className="flex items-center justify-center gap-2.5 sm:gap-3">
             <span className="text-[38px] leading-none sm:text-5xl" aria-hidden="true">🍿</span>
-            <h1 className="whitespace-nowrap text-[clamp(1.5rem,6vw,2.125rem)] font-black leading-none tracking-tight text-white">FILM<span className="text-rose-400">MATCH</span>NL</h1>
+            <h1 className="whitespace-nowrap text-[clamp(1.5rem,6vw,2.125rem)] font-black leading-none tracking-tight text-white">Film<span className="text-rose-400">Match</span>.nl</h1>
           </div>
           <p className="mt-2 text-xs font-medium text-sky-100 sm:text-sm">De juiste film voor vanavond</p>
           <svg viewBox="0 0 140 14" className="mx-auto mt-2 h-3 w-28 text-rose-400" fill="none" aria-hidden="true"><path d="M4 10Q70-4 136 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>

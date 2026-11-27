@@ -115,6 +115,10 @@ const FIVE_PLATFORMS: StreamingPlatform[] = [
 
 const ONBOARDING_FAVORITES = ONBOARDING_MOVIES;
 
+type LibrarySort = 'default' | 'rating' | 'match';
+const LIBRARY_SORT_STORAGE_PREFIX = 'filmmatch:sort:';
+const LIBRARY_SORT_DEFAULTS: Record<Exclude<LibraryView, 'discover'>, LibrarySort> = { watchlist: 'match', watched: 'default', cinema: 'default' };
+
 function FilmMatchApp() {
   const [currentView, setCurrentView] = useState<AppView>('landing');
   const [watchTogetherFriendId, setWatchTogetherFriendId] = useState('');
@@ -133,7 +137,20 @@ function FilmMatchApp() {
   const [libraryView, setLibraryView] = useState<LibraryView>('discover');
   const [previousLibraryView, setPreviousLibraryView] = useState<LibraryView>('discover');
   const [discoveryMode, setDiscoveryMode] = useState<DiscoveryMode>('recommended');
-  const [librarySort, setLibrarySort] = useState<'default' | 'rating' | 'match'>('default');
+  const [librarySort, setLibrarySort] = useState<LibrarySort>('default');
+  // Onthoud per pagina hoe er gesorteerd werd; de watchlist begint op "Beste match".
+  useEffect(() => {
+    if (libraryView === 'discover') return;
+    let stored: string | null = null;
+    try { stored = localStorage.getItem(LIBRARY_SORT_STORAGE_PREFIX + libraryView); } catch { /* geen opslag beschikbaar */ }
+    setLibrarySort(stored === 'default' || stored === 'rating' || stored === 'match' ? stored : LIBRARY_SORT_DEFAULTS[libraryView]);
+  }, [libraryView]);
+  const chooseLibrarySort = (sort: LibrarySort) => {
+    setLibrarySort(sort);
+    try { localStorage.setItem(LIBRARY_SORT_STORAGE_PREFIX + libraryView, sort); } catch { /* geen opslag beschikbaar */ }
+  };
+  // Watchlist: alleen films tonen die op jouw aangevinkte diensten staan.
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [library, setLibrary] = useState<{ watchlist: Movie[]; watched: Movie[] }>({ watchlist: [], watched: [] });
 
   const [loadedMovies, setLoadedMovies] = useState<Movie[]>([]);
@@ -358,7 +375,7 @@ function FilmMatchApp() {
     const ids = tasteMetadataIds.split(',');
     void (async () => {
       const metadata: OnboardingMovie[] = [];
-      const imdbRatings = new Map<number, string>();
+      const imdbRatings = new Map<number, { rating: string; votes: number | null }>();
       try {
         for (let offset = 0; offset < ids.length; offset += 25) {
           const response = await fetch(`/api/movies?metadataIds=${ids.slice(offset, offset + 25).join(',')}`, { signal: controller.signal });
@@ -367,7 +384,7 @@ function FilmMatchApp() {
           if (controller.signal.aborted) return;
           const films: MovieApiResult[] = Array.isArray(data.movies) ? data.movies : [];
           for (const film of films) {
-            if (film.rating_source === 'IMDb' && film.rating) imdbRatings.set(film.id, film.rating);
+            if (film.rating_source === 'IMDb' && film.rating) imdbRatings.set(film.id, { rating: String(film.rating), votes: typeof film.imdb_votes === 'number' ? film.imdb_votes : null });
           }
           const items = films.map(toOnboardingMovie).filter((movie: OnboardingMovie | null): movie is OnboardingMovie => movie !== null);
           metadata.push(...items);
@@ -377,8 +394,8 @@ function FilmMatchApp() {
       if (metadata.length) rememberOnboardingMovies(metadata);
       if (imdbRatings.size) {
         const updateRatings = (movie: Movie): Movie => {
-          const rating = imdbRatings.get(movie.id);
-          return rating ? { ...movie, rating, rating_source: 'IMDb' } : movie;
+          const fresh = imdbRatings.get(movie.id);
+          return fresh ? { ...movie, rating: fresh.rating, rating_source: 'IMDb', imdb_votes: fresh.votes ?? movie.imdb_votes ?? null } : movie;
         };
         setLibrary((current) => ({ watchlist: current.watchlist.map(updateRatings), watched: current.watched.map(updateRatings) }));
         setSelectedSpotlightMovie((current) => current ? updateRatings(current) : current);
@@ -955,6 +972,9 @@ function FilmMatchApp() {
   const filteredMovies = useMemo(() => {
     const watchedIds = new Set(library.watched.map((m) => m.id));
     let catalog = libraryView === 'watchlist' ? [...library.watchlist] : libraryView === 'watched' ? [...library.watched] : movies;
+    if (libraryView === 'watchlist' && onlyAvailable && selectedPlatforms.length) {
+      catalog = catalog.filter((movie) => movie.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name)));
+    }
 
     if (librarySort === 'rating') {
       const sortRating = (movie: Movie) =>
@@ -978,7 +998,7 @@ function FilmMatchApp() {
       const isUnwatched = (libraryView !== 'discover' && !isCinema) || (libraryView === 'discover' && Boolean(searchQuery.trim())) || !watchedIds.has(m.id);
       return matchQuery && matchesFilters && isUnwatched;
     });
-  }, [movies, library, libraryView, searchQuery, selectedPerson, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, librarySort, ratingsByMovieId, matchPreferences]);
+  }, [movies, library, libraryView, searchQuery, selectedPerson, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, librarySort, ratingsByMovieId, matchPreferences, onlyAvailable]);
 
   const visibleMovies = filteredMovies.slice(0, visibleMovieLimit);
   const spotlightMovie = spotlightMovieId ? (selectedSpotlightMovie || visibleMovies.find((m) => m.id === spotlightMovieId) || null) : null;
@@ -986,6 +1006,24 @@ function FilmMatchApp() {
   const gridMatches = libraryView === 'watched' ? visibleMovies : topMatch ? visibleMovies.filter((m) => m.id !== topMatch.id) : visibleMovies;
   const showRecommendationRows = libraryView === 'discover' && !searchQuery.trim() && !selectedPerson;
   const isWatchlist = libraryView === 'watchlist';
+  // Kies uit de watchlist een film voor vanavond: het liefst één die op jouw diensten staat,
+  // willekeurig uit de 3 beste matches, zodat je bij nog een klik iets anders krijgt.
+  const pickForTonight = () => {
+    const watchedIdSet = new Set(library.watched.map((movie) => movie.id));
+    const candidates = library.watchlist.filter((movie) => !watchedIdSet.has(movie.id));
+    const available = selectedPlatforms.length
+      ? candidates.filter((movie) => movie.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name)))
+      : candidates;
+    const pool = available.length ? available : candidates;
+    if (!pool.length) return;
+    const ranked = pool
+      .map((movie) => ({ movie, score: calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences) }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .filter(({ movie }) => movie.id !== spotlightMovieId || pool.length === 1);
+    const choice = ranked[Math.floor(Math.random() * ranked.length)]?.movie;
+    if (choice) selectSpotlightMovie(choice);
+  };
   const isWatched = libraryView === 'watched';
   const showLibraryBanner = (isCinemaRequest || isWatchlist || isWatched) && !topMatch;
   const libraryBannerImage = isCinemaRequest ? '/cinema-banner.png' : isWatchlist ? '/watchlist-banner.png' : '/gezien-banner.png';
@@ -1300,7 +1338,7 @@ function FilmMatchApp() {
               )}
 
               {showLibraryBanner && (
-                <header className="relative isolate flex min-h-36 items-center overflow-hidden rounded-2xl border border-sky-200/20 bg-[#10283e] px-5 py-6 sm:min-h-52 sm:px-8">
+                <header className="relative isolate flex min-h-24 flex-wrap items-center justify-between gap-3 overflow-hidden rounded-2xl border border-sky-200/20 bg-[#10283e] px-5 py-4 sm:min-h-28 sm:px-8">
                   {isCinemaRequest ? (
                     <>
                       <img src={libraryBannerImage} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-[65%_50%]" />
@@ -1308,10 +1346,18 @@ function FilmMatchApp() {
                     </>
                   ) : <LibraryBannerArt src={libraryBannerImage} />}
                   <div>
-                    <h1 className="text-2xl font-black tracking-tight text-white sm:text-4xl">{isWatchlist ? 'Jouw watchlist' : isWatched ? 'Gezien' : 'Nu in de bioscoop'}</h1>
-                    {isWatchlist && <p className="mt-1 text-sm text-sky-100/85">{library.watchlist.length} {library.watchlist.length === 1 ? 'bewaarde film' : 'bewaarde films'}</p>}
-                    {isWatched && <p className="mt-1 text-sm text-sky-100/85">{library.watched.length} {library.watched.length === 1 ? 'film gezien' : 'films gezien'}</p>}
+                    <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{isWatchlist ? 'Jouw watchlist' : isWatched ? 'Gezien' : 'Nu in de bioscoop'}</h1>
+                    {isWatchlist && library.watchlist.length > 0 && <p className="mt-1 text-sm text-sky-100/85">Twijfel je wat je vanavond kijkt? Laat FilmMatch kiezen.</p>}
                   </div>
+                  {isWatchlist && library.watchlist.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={pickForTonight}
+                      className="inline-flex min-h-11 items-center gap-2 rounded-full bg-rose-500 px-5 text-sm font-bold text-white shadow-lg shadow-rose-950/25 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200"
+                    >
+                      <span aria-hidden="true">🎲</span> Kies er een voor vanavond
+                    </button>
+                  )}
                 </header>
               )}
 
@@ -1320,8 +1366,13 @@ function FilmMatchApp() {
               ) : visibleMovies.length === 0 && !showRecommendationRows && !((isCinemaRequest || isWatchlist) && selectedSpotlightMovie) ? (
                 <div className="py-24 text-center space-y-2">
                   <p className="text-sm font-bold text-white">
-                    {libraryView === 'watched' ? 'Je hebt nog geen films als gezien gemarkeerd' : libraryView === 'watchlist' ? 'Je watchlist is leeg' : 'Geen films gevonden'}
+                    {libraryView === 'watched' ? 'Je hebt nog geen films als gezien gemarkeerd' : libraryView === 'watchlist' ? (onlyAvailable && library.watchlist.length ? 'Geen films uit je watchlist op jouw diensten' : 'Je watchlist is leeg') : 'Geen films gevonden'}
                   </p>
+                  {libraryView === 'watchlist' && onlyAvailable && library.watchlist.length > 0 && (
+                    <button type="button" onClick={() => setOnlyAvailable(false)} className="text-xs font-semibold text-sky-200 underline underline-offset-2 hover:text-white">
+                      Toon alle films op je watchlist
+                    </button>
+                  )}
                 </div>
               ) : (
                 <>
@@ -1350,19 +1401,33 @@ function FilmMatchApp() {
                           {libraryView === 'watchlist' ? (showLibraryBanner ? 'Bewaarde films' : 'Watchlist') : isWatched ? (showLibraryBanner ? 'Bekeken films' : 'Gezien') : 'In de bioscoop'}
                         </h2>
                         <span className="text-xs text-slate-400">
-                          {libraryView === 'watchlist' ? library.watchlist.length : libraryView === 'watched' ? library.watched.length : visibleMovies.length} films
+                          {libraryView === 'watchlist'
+                            ? (onlyAvailable ? `${filteredMovies.length} van ${library.watchlist.length}` : library.watchlist.length)
+                            : libraryView === 'watched' ? library.watched.length : visibleMovies.length} films
                         </span>
                       </div>
+                      <div className="flex max-w-full flex-wrap items-center gap-1">
+                      {isWatchlist && selectedPlatforms.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setOnlyAvailable((current) => !current)}
+                          aria-pressed={onlyAvailable}
+                          className={`mr-2 rounded-full border px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${onlyAvailable ? 'border-emerald-300/50 bg-emerald-400/15 text-emerald-100' : 'border-white/15 text-slate-300 hover:bg-white/5 hover:text-white'}`}
+                        >
+                          {onlyAvailable && <span aria-hidden="true">✓ </span>}Alleen nu te kijken
+                        </button>
+                      )}
                       <div className="flex max-w-full flex-wrap items-center gap-1" role="group" aria-label="Films sorteren">
-                        <button type="button" onClick={() => setLibrarySort('default')} aria-pressed={librarySort === 'default'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'default' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
+                        <button type="button" onClick={() => chooseLibrarySort('default')} aria-pressed={librarySort === 'default'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'default' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
                           {libraryView === 'cinema' ? 'Populair' : 'Recent'}
                         </button>
-                        <button type="button" onClick={() => setLibrarySort('rating')} aria-pressed={librarySort === 'rating'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'rating' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
+                        <button type="button" onClick={() => chooseLibrarySort('rating')} aria-pressed={librarySort === 'rating'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'rating' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
                           Hoogste cijfer
                         </button>
-                        <button type="button" onClick={() => setLibrarySort('match')} aria-pressed={librarySort === 'match'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'match' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
+                        <button type="button" onClick={() => chooseLibrarySort('match')} aria-pressed={librarySort === 'match'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'match' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
                           Beste match
                         </button>
+                      </div>
                       </div>
                     </div>
                   )}

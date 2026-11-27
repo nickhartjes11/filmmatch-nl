@@ -69,6 +69,10 @@ interface MovieCardProps extends Pick<MovieGridProps, 'watchlistIds' | 'watchedI
   showWatchedBadge?: boolean;
   showMatchScore?: boolean;
   onDismissRecommendation?: (id: number) => void;
+  // 'watchlist': duidelijke × om te verwijderen en een zichtbare knop "Gezien".
+  variant?: 'default' | 'watchlist';
+  // Staat niet op de streamingdiensten die de gebruiker heeft aangevinkt.
+  unavailable?: boolean;
 }
 
 interface MovieRailProps extends Omit<MovieCardProps, 'movie' | 'railCard'> {
@@ -139,6 +143,8 @@ export function MovieCard({
   showWatchedBadge = false,
   showMatchScore = true,
   onDismissRecommendation,
+  variant = 'default',
+  unavailable = false,
 }: MovieCardProps) {
   const [imageError, setImageError] = useState(false);
   useEffect(() => setImageError(false), [movie.poster_path]);
@@ -174,7 +180,7 @@ export function MovieCard({
             decoding="async"
             draggable={false}
             onError={() => setImageError(true)}
-            className="h-full w-full object-cover transition duration-500 group-hover:scale-105 group-focus-within:scale-105 motion-reduce:transform-none"
+            className={`h-full w-full object-cover transition duration-500 group-hover:scale-105 group-focus-within:scale-105 motion-reduce:transform-none ${unavailable ? 'opacity-40 grayscale' : ''}`}
           />
         ) : (
           <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#172f50] via-[#10213b] to-[#081222] p-3 pb-28 text-center">
@@ -198,6 +204,17 @@ export function MovieCard({
         </div>
 
         <div className="flex flex-col items-end gap-1.5 pt-1.5">
+          {variant === 'watchlist' ? (
+            <button
+              type="button"
+              onClick={() => onToggleWatchlist(movie)}
+              title="Verwijder uit watchlist"
+              aria-label={`Verwijder ${movie.title} uit je watchlist`}
+              className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-[#173553]/85 text-xl font-bold leading-none text-white shadow-md backdrop-blur-md transition hover:bg-rose-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          ) : (<>
           <button
             type="button"
             onClick={() => onToggleWatchlist(movie)}
@@ -218,6 +235,7 @@ export function MovieCard({
           >
             <span aria-hidden="true">✓</span>
           </button>}
+          </>)}
           {onDismissRecommendation && (
             <button
               type="button"
@@ -236,14 +254,25 @@ export function MovieCard({
       <div className="pointer-events-none absolute inset-x-0 bottom-0 space-y-2 p-3 sm:p-3.5">
         <h3 className="line-clamp-2 text-sm font-bold leading-snug text-white drop-shadow-md" title={movie.title}>{movie.title}</h3>
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] text-slate-300">
-          <span>{[movie.release_date?.split('-')[0], movie.genres?.[0] || 'Film', formatFilmRuntime(movie.runtime, movie.id)].filter(Boolean).join(' · ')}</span>
+          <span>{[movie.release_date?.split('-')[0], movie.genres?.slice(0, 2).join(', ') || 'Film', formatFilmRuntime(movie.runtime, movie.id)].filter(Boolean).join(' · ')}</span>
         </div>
         <div className="flex min-h-5 flex-wrap items-center gap-1.5">
           {movie.providers?.slice(0, 2).map((provider) => (
             <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className="h-5 w-5 rounded shadow-sm" />
           ))}
           {showWatchedBadge && isWatched && <span className="ml-auto text-[9px] font-semibold text-emerald-200">Gezien</span>}
+          {variant === 'watchlist' && onToggleWatched && (
+            <button
+              type="button"
+              onClick={() => onToggleWatched(movie)}
+              aria-label={`Markeer ${movie.title} als gezien`}
+              className="pointer-events-auto ml-auto inline-flex items-center gap-1 rounded-full bg-emerald-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 shadow-md transition hover:bg-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
+            >
+              <span aria-hidden="true">✓</span> Gezien
+            </button>
+          )}
         </div>
+        {unavailable && <p className="text-[10px] font-semibold text-amber-200">Niet op jouw diensten</p>}
         {highlightUserRating && onEditRating && (isWatched || userRating !== undefined) && (
           <div className="pointer-events-auto rounded-lg bg-[#173553]/65 p-1.5 backdrop-blur-md">
             <MovieRatingControl rating={userRating} onEdit={() => onEditRating(movie)} prominent={highlightUserRating} />
@@ -397,6 +426,9 @@ export default function MovieGrid({
   recommendationUserId,
 }: MovieGridProps) {
   const [railPools, setRailPools] = useState<Record<string, RailPool>>({});
+  // Laatst van de watchlist verwijderde film, zodat je dat ongedaan kunt maken.
+  const [removedFromWatchlist, setRemovedFromWatchlist] = useState<Movie | null>(null);
+  useEffect(() => setRemovedFromWatchlist(null), [libraryView]);
   const storageKey = recommendationUserId ? 'filmmatch:hidden-recommendations:' + recommendationUserId : '';
   const [hidden, setHidden] = useState<{ key: string; ids: number[]; last: number | null }>({ key: '', ids: [], last: null });
   useEffect(() => {
@@ -803,8 +835,28 @@ export default function MovieGrid({
     );
   }
 
+  const availablePlatforms = new Set(selectedPlatforms);
+  const isUnavailable = (movie: Movie) =>
+    libraryView === 'watchlist' && availablePlatforms.size > 0 && !movie.providers?.some((provider) => availablePlatforms.has(provider.provider_name));
+  const removeFromWatchlist = (movie: Movie) => {
+    onToggleWatchlist(movie);
+    setRemovedFromWatchlist(movie);
+  };
+
   return (
     <section className="min-w-0 space-y-4 text-slate-100">
+      {libraryView === 'watchlist' && removedFromWatchlist && (
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-sky-200/20 bg-[#173553]/80 px-3 py-2 text-xs text-sky-50">
+          <span><strong className="text-white">{removedFromWatchlist.title}</strong> is van je watchlist gehaald.</span>
+          <button
+            type="button"
+            onClick={() => { onToggleWatchlist(removedFromWatchlist); setRemovedFromWatchlist(null); }}
+            className="font-bold text-white underline underline-offset-2 hover:text-sky-200"
+          >
+            Ongedaan maken
+          </button>
+        </div>
+      )}
       {heading && (
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold tracking-tight text-slate-100">{heading}</h2>
@@ -822,9 +874,11 @@ export default function MovieGrid({
             onSelectMovie={onSelectMovie}
             ratings={ratings}
             onEditRating={onEditRating}
-            onToggleWatchlist={onToggleWatchlist}
+            onToggleWatchlist={libraryView === 'watchlist' ? removeFromWatchlist : onToggleWatchlist}
             onToggleWatched={onToggleWatched}
             onSelectPerson={onSelectPerson}
+            variant={libraryView === 'watchlist' ? 'watchlist' : 'default'}
+            unavailable={isUnavailable(movie)}
             highlightUserRating={libraryView === 'watched'}
             compactPoster={libraryView === 'watched' || libraryView === 'watchlist'}
             showWatchedBadge={libraryView === 'discover' && Boolean(searchQuery.trim())}

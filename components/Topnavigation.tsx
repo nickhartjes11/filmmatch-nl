@@ -235,9 +235,9 @@ export default function TopNavigation({
           </span>
 
           <span>
-            FILM
-            <span className="fm-brand-accent">MATCH</span>
-            <span className="fm-brand-domain">NL</span>
+            Film
+            <span className="fm-brand-accent">Match</span>
+            <span className="fm-brand-domain">.nl</span>
             <small>De juiste film voor vanavond</small>
           </span>
         </button>
@@ -361,3 +361,4 @@ export default function TopNavigation({
 
 
 
+ 

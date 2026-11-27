@@ -113,7 +113,7 @@ export default function Sidebar({
           </span>
           <div className="min-w-0">
             <span className="block whitespace-nowrap text-sm font-black leading-4 tracking-tight text-white">
-              FILM<span className="text-rose-500">MATCH</span>NL
+              Film<span className="text-rose-500">Match</span>.nl
             </span>
             <span className="block whitespace-nowrap text-[9px] font-medium leading-3 text-neutral-400">
               De juiste film voor vanavond

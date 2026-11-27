@@ -72,7 +72,8 @@ interface MovieCardProps extends Pick<MovieGridProps, 'watchlistIds' | 'watchedI
   showMatchScore?: boolean;
   onDismissRecommendation?: (id: number) => void;
   // 'watchlist': duidelijke × om te verwijderen en een zichtbare knop "Gezien".
-  variant?: 'default' | 'watchlist';
+  // 'watched': jouw eigen cijfer linksboven (klikbaar) in plaats van de matchscore.
+  variant?: 'default' | 'watchlist' | 'watched';
   // Staat niet op de streamingdiensten die de gebruiker heeft aangevinkt.
   unavailable?: boolean;
 }
@@ -195,7 +196,18 @@ export function MovieCard({
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(19,49,76,.98)_0%,rgba(19,49,76,.88)_18%,rgba(19,49,76,.25)_42%,transparent_62%)]" />
       <div className="pointer-events-none absolute inset-x-2 top-2">
         <div className="flex flex-wrap items-start justify-between gap-1">
-          {showMatchScore && <span className={`whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-bold shadow-md backdrop-blur-md ${matchBand === 'strong' ? 'border-emerald-300/30 bg-emerald-950/90 text-emerald-200' : matchBand === 'medium' ? 'border-amber-300/30 bg-amber-950/90 text-amber-200' : 'border-red-300/30 bg-red-950/90 text-red-200'}`}>
+          {variant === 'watched' ? (
+            <button
+              type="button"
+              onClick={() => onEditRating?.(movie)}
+              aria-label={userRating === undefined ? `Geef ${movie.title} een cijfer` : `Jouw cijfer voor ${movie.title}: ${userRating.toFixed(1)}. Klik om te wijzigen`}
+              title={userRating === undefined ? 'Geef een cijfer' : 'Wijzig je cijfer'}
+              className="pointer-events-auto inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-300 px-2 py-1 text-[11px] font-black text-slate-950 shadow-md transition hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
+            >
+              <span aria-hidden="true">★</span>
+              {userRating === undefined ? 'Beoordeel' : <>Jij {userRating.toFixed(1).replace('.', ',')}</>}
+            </button>
+          ) : showMatchScore && <span className={`whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-bold shadow-md backdrop-blur-md ${matchBand === 'strong' ? 'border-emerald-300/30 bg-emerald-950/90 text-emerald-200' : matchBand === 'medium' ? 'border-amber-300/30 bg-amber-950/90 text-amber-200' : 'border-red-300/30 bg-red-950/90 text-red-200'}`}>
             {matchScore}% match
           </span>}
           {movie.rating && movie.rating_source === 'IMDb' && (
@@ -206,7 +218,7 @@ export function MovieCard({
         </div>
 
         <div className="flex flex-col items-end gap-1.5 pt-1.5">
-          {variant === 'watchlist' ? (
+          {variant === 'watched' ? null : variant === 'watchlist' ? (
             <button
               type="button"
               onClick={() => onToggleWatchlist(movie)}
@@ -275,7 +287,7 @@ export function MovieCard({
           )}
         </div>
         {unavailable && <p className="text-[10px] font-semibold text-amber-200">Niet op jouw diensten</p>}
-        {highlightUserRating && onEditRating && (isWatched || userRating !== undefined) && (
+        {variant !== 'watched' && highlightUserRating && onEditRating && (isWatched || userRating !== undefined) && (
           <div className="pointer-events-auto rounded-lg bg-[#173553]/65 p-1.5 backdrop-blur-md">
             <MovieRatingControl rating={userRating} onEdit={() => onEditRating(movie)} prominent={highlightUserRating} />
           </div>
@@ -849,7 +861,7 @@ export default function MovieGrid({
           { key: 'available', title: 'Nu te kijken', movies: displayedMovies.filter((movie) => !isUnavailable(movie)) },
           { key: 'unavailable', title: 'Niet op jouw diensten', hint: 'vink een dienst aan in de menubalk om ze te kunnen kijken', movies: unavailableMovies },
         ].filter((section) => section.movies.length > 0)
-      : [{ key: 'all', title: sectionAction ? 'Bewaarde films' : undefined, movies: displayedMovies }];
+      : [{ key: 'all', title: sectionAction && libraryView === 'watchlist' ? 'Bewaarde films' : undefined, movies: displayedMovies }];
   const removeFromWatchlist = (movie: Movie) => {
     onToggleWatchlist(movie);
     setRemovedFromWatchlist(movie);
@@ -878,13 +890,15 @@ export default function MovieGrid({
 
       {movieSections.map((section) => (
       <div key={section.key} className="space-y-3">
-      {section.title && (
+      {(section.title || (section === movieSections[0] && sectionAction)) && (
         <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 ${section.key === 'unavailable' && movieSections.length > 1 ? 'border-t border-sky-200/15 pt-6' : ''}`}>
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-            <h2 className="text-lg font-bold tracking-tight text-slate-100">{section.title}</h2>
-            <span className="text-xs text-slate-400">{section.movies.length} {section.movies.length === 1 ? 'film' : 'films'}</span>
-            {section.hint && <span className="text-xs text-slate-400">· {section.hint}</span>}
-          </div>
+          {section.title ? (
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+              <h2 className="text-lg font-bold tracking-tight text-slate-100">{section.title}</h2>
+              <span className="text-xs text-slate-400">{section.movies.length} {section.movies.length === 1 ? 'film' : 'films'}</span>
+              {section.hint && <span className="text-xs text-slate-400">· {section.hint}</span>}
+            </div>
+          ) : <span className="text-xs text-slate-400">{section.movies.length} {section.movies.length === 1 ? 'film' : 'films'}</span>}
           {section === movieSections[0] && sectionAction}
         </div>
       )}
@@ -901,7 +915,7 @@ export default function MovieGrid({
             onToggleWatchlist={libraryView === 'watchlist' ? removeFromWatchlist : onToggleWatchlist}
             onToggleWatched={onToggleWatched}
             onSelectPerson={onSelectPerson}
-            variant={libraryView === 'watchlist' ? 'watchlist' : 'default'}
+            variant={libraryView === 'watchlist' ? 'watchlist' : libraryView === 'watched' ? 'watched' : 'default'}
             unavailable={isUnavailable(movie)}
             highlightUserRating={libraryView === 'watched'}
             compactPoster={libraryView === 'watched' || libraryView === 'watchlist'}

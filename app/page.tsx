@@ -998,13 +998,26 @@ function FilmMatchApp() {
   const visibleMovies = filteredMovies.slice(0, visibleMovieLimit);
   const spotlightMovie = spotlightMovieId ? (selectedSpotlightMovie || visibleMovies.find((m) => m.id === spotlightMovieId) || null) : null;
   const topMatch = spotlightMovie;
+  // Statistieken voor de Gezien-banner.
+  const watchedStats = (() => {
+    const ratings = library.watched.map((movie) => ratingsByMovieId[movie.id]).filter((value): value is number => typeof value === 'number');
+    const average = ratings.length ? ratings.reduce((sum, value) => sum + value, 0) / ratings.length : null;
+    const genreCounts = new Map<string, number>();
+    library.watched.forEach((movie) => (movie.genres || []).forEach((genre) => genreCounts.set(genre, (genreCounts.get(genre) || 0) + 1)));
+    const favoriteGenre = [...genreCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    return [
+      `${library.watched.length} ${library.watched.length === 1 ? 'film' : 'films'}`,
+      average !== null ? `gemiddeld cijfer ${average.toFixed(1).replace('.', ',')}` : null,
+      favoriteGenre ? `vaakst gekeken: ${favoriteGenre.toLocaleLowerCase()}` : null,
+    ].filter(Boolean).join(' · ');
+  })();
   const librarySortControls = (
     <div className="flex max-w-full flex-wrap items-center gap-1" role="group" aria-label="Films sorteren">
       <button type="button" onClick={() => chooseLibrarySort('default')} aria-pressed={librarySort === 'default'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'default' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
         {libraryView === 'cinema' ? 'Populair' : 'Recent'}
       </button>
       <button type="button" onClick={() => chooseLibrarySort('rating')} aria-pressed={librarySort === 'rating'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'rating' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
-        Hoogste cijfer
+        {libraryView === 'watched' ? 'Mijn hoogste cijfer' : 'Hoogste cijfer'}
       </button>
       <button type="button" onClick={() => chooseLibrarySort('match')} aria-pressed={librarySort === 'match'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'match' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
         Beste match
@@ -1355,6 +1368,7 @@ function FilmMatchApp() {
                   ) : <LibraryBannerArt src={libraryBannerImage} />}
                   <div>
                     <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{isWatchlist ? 'Jouw watchlist' : isWatched ? 'Gezien' : 'Nu in de bioscoop'}</h1>
+                    {isWatched && library.watched.length > 0 && <p className="mt-1 text-sm text-sky-100/85">{watchedStats}</p>}
                     {isWatchlist && library.watchlist.length > 0 && (
                       <>
                         <p className="mt-1 text-sm text-sky-100/85">Twijfel je wat je vanavond kijkt? Laat FilmMatch kiezen.</p>
@@ -1399,7 +1413,7 @@ function FilmMatchApp() {
                   )}
 
                   <div className="min-w-0 space-y-4">
-                  {(libraryView === 'watched' || libraryView === 'cinema') && (
+                  {libraryView === 'cinema' && (
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                       <div className="flex items-baseline gap-2.5">
                         <h2 className="text-lg font-bold tracking-tight text-slate-100">
@@ -1414,7 +1428,7 @@ function FilmMatchApp() {
                   )}
 
                   <MovieGrid
-                    sectionAction={isWatchlist ? librarySortControls : undefined}
+                    sectionAction={isWatchlist || isWatched ? librarySortControls : undefined}
                     recommendationUserId={authUserId ?? undefined}
                     movies={gridMatches}
                     libraryView={libraryView}

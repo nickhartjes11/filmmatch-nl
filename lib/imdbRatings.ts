@@ -6,6 +6,13 @@ const IMDB_CACHE_MAX_AGE_MS = 48 * 60 * 60 * 1000;
 // Heeft OMDb (nog) geen cijfer voor een film? Dan vragen we het pas na deze tijd opnieuw.
 const IMDB_MISS_RETRY_MS = 12 * 60 * 60 * 1000;
 
+// OMDb geeft stemmen als tekst, bijvoorbeeld "28,754".
+export function parseImdbVotes(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const number = Number(String(value).replace(/[^0-9]/g, ''));
+  return Number.isSafeInteger(number) && number > 0 ? number : null;
+}
+
 export function validImdbRating(value: unknown): string | null {
   if (value === null || value === undefined || value === '') return null;
   const number = Number(value);
@@ -99,13 +106,18 @@ export async function getImdbRating(
 
       if (supabase) {
         try {
-          const { error } = await supabase
+          const row = {
+            imdb_id: imdbId,
+            imdb_rating: Number(rating),
+            imdb_fetched_at: new Date().toISOString(),
+          };
+          let { error } = await supabase
             .from('movie_imdb_cache')
-            .upsert({
-              imdb_id: imdbId,
-              imdb_rating: Number(rating),
-              imdb_fetched_at: new Date().toISOString(),
-            }, { onConflict: 'imdb_id' });
+            .upsert({ ...row, imdb_votes: parseImdbVotes(data.imdbVotes) }, { onConflict: 'imdb_id' });
+          // Bestaat de kolom imdb_votes nog niet? Sla dan in elk geval het cijfer op.
+          if (error && error.message.includes('imdb_votes')) {
+            ({ error } = await supabase.from('movie_imdb_cache').upsert(row, { onConflict: 'imdb_id' }));
+          }
           if (error) console.warn('IMDb-cache kon niet worden bijgewerkt:', error.message);
         } catch {
           console.warn('IMDb-cache kon niet worden bijgewerkt.');

@@ -5,7 +5,7 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, 
 import MovieRatingControl from './MovieRatingControl';
 import StreamingLogo from './StreamingLogo';
 import type { DiscoveryMode, LibraryView, Movie } from './types';
-import { calculateMatchScore, explainMatch, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
+import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -97,6 +97,8 @@ interface RecommendationRail {
 const TARGET_RAIL_COUNT = 25;
 const MAX_RAIL_PAGES = 20;
 const MATCH_DISCOVERY_PAGES = 4;
+// Minimaal aantal IMDb-stemmen voor de rij "Beste IMDb".
+const MIN_IMDB_RAIL_VOTES = 5000;
 type RailPool = { movies: Movie[]; nextPage: number; lastPage: number; failed?: boolean };
 
 const MOVIE_GENRES = [
@@ -236,9 +238,6 @@ export function MovieCard({
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] text-slate-300">
           <span>{[movie.release_date?.split('-')[0], movie.genres?.[0] || 'Film', formatFilmRuntime(movie.runtime, movie.id)].filter(Boolean).join(' · ')}</span>
         </div>
-        {showMatchScore && movie.match_reason && (
-          <p className="line-clamp-2 text-[10px] font-medium leading-snug text-sky-200">{movie.match_reason}</p>
-        )}
         <div className="flex min-h-5 flex-wrap items-center gap-1.5">
           {movie.providers?.slice(0, 2).map((provider) => (
             <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className="h-5 w-5 rounded shadow-sm" />
@@ -567,6 +566,7 @@ export default function MovieGrid({
           cast: movie.cast,
           rating: movie.rating,
           rating_source: movie.rating_source,
+          imdb_votes: movie.imdb_votes,
         },
         matchPreferences
       );
@@ -578,7 +578,6 @@ export default function MovieGrid({
   const synchronizedMovies = useMemo(() => {
     return movies.map((movie) => ({
       ...movie,
-      match_reason: explainMatch({ ...movie, genres: movie.genres || [] }, matchPreferences),
       match_percentage: baseMatchMap.get(movie.id) ?? calculateMatchScore(
         {
           id: movie.id,
@@ -587,6 +586,7 @@ export default function MovieGrid({
           cast: movie.cast,
           rating: movie.rating,
           rating_source: movie.rating_source,
+          imdb_votes: movie.imdb_votes,
         },
         matchPreferences
       ),
@@ -616,6 +616,8 @@ export default function MovieGrid({
       for (const movie of candidatesById.values()) {
         if ((request.parameter === 'imdb' ? excluded : used).has(movie.id) || movie.id === request.excludedMovieId) continue;
         if (request.parameter === 'imdb' && (!platformNames.size || movie.rating_source !== 'IMDb' || !Number.isFinite(Number.parseFloat(movie.rating ?? '')))) continue;
+        // Beste IMDb: alleen films waar genoeg mensen op hebben gestemd (als we het aantal kennen).
+        if (request.parameter === 'imdb' && typeof movie.imdb_votes === 'number' && movie.imdb_votes < MIN_IMDB_RAIL_VOTES) continue;
         if (platformNames.size && !movie.providers?.some((provider) => platformNames.has(provider.provider_name))) continue;
         const year = Number.parseInt(movie.release_date?.slice(0, 4), 10);
         const runtime = movie.runtime_minutes ?? Number.parseInt(formatFilmRuntime(movie.runtime, movie.id) ?? '', 10);
@@ -626,7 +628,7 @@ export default function MovieGrid({
           if (maxRuntimeMinutes !== null && runtime > maxRuntimeMinutes) continue;
         }
         const score = baseMatchMap.get(movie.id) ?? calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences);
-        row.push({ ...movie, match_percentage: score, match_reason: explainMatch({ ...movie, genres: movie.genres || [] }, matchPreferences) });
+        row.push({ ...movie, match_percentage: score });
       }
       row.sort((a, b) => {
         if (request.parameter === 'imdb') return Number(b.rating) - Number(a.rating);

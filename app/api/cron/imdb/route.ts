@@ -74,7 +74,7 @@ export async function GET(request: Request) {
   }
 
   const fetchedAt = new Date().toISOString();
-  const found: Array<{ imdb_id: string; imdb_rating: number; imdb_fetched_at: string }> = [];
+  const found: Array<{ imdb_id: string; imdb_rating: number; imdb_votes: number | null; imdb_fetched_at: string }> = [];
   const lines = createInterface({
     input: Readable.fromWeb(response.body as unknown as NodeWebReadableStream).pipe(createGunzip()),
     crlfDelay: Infinity,
@@ -84,10 +84,11 @@ export async function GET(request: Request) {
     if (firstTab < 0) continue;
     const imdbId = line.slice(0, firstTab);
     if (!wanted.has(imdbId)) continue;
-    const [, averageRating] = line.split('\t');
+    const [, averageRating, numVotes] = line.split('\t');
     const rating = Number(averageRating);
+    const votes = Number(numVotes);
     if (Number.isFinite(rating) && rating > 0 && rating <= 10) {
-      found.push({ imdb_id: imdbId, imdb_rating: rating, imdb_fetched_at: fetchedAt });
+      found.push({ imdb_id: imdbId, imdb_rating: rating, imdb_votes: Number.isSafeInteger(votes) ? votes : null, imdb_fetched_at: fetchedAt });
     }
     if (found.length === wanted.size) break;
   }
@@ -98,7 +99,11 @@ export async function GET(request: Request) {
   let writeFailures = 0;
   for (let offset = 0; offset < found.length; offset += WRITE_BATCH_SIZE) {
     const batch = found.slice(offset, offset + WRITE_BATCH_SIZE);
-    const { error } = await supabase.from('movie_imdb_cache').upsert(batch, { onConflict: 'imdb_id' });
+    let { error } = await supabase.from('movie_imdb_cache').upsert(batch, { onConflict: 'imdb_id' });
+    // Bestaat de kolom imdb_votes nog niet? Sla dan in elk geval de cijfers op.
+    if (error && error.message.includes('imdb_votes')) {
+      ({ error } = await supabase.from('movie_imdb_cache').upsert(batch.map((row) => ({ imdb_id: row.imdb_id, imdb_rating: row.imdb_rating, imdb_fetched_at: row.imdb_fetched_at })), { onConflict: 'imdb_id' }));
+    }
     if (error) {
       writeFailures += 1;
       console.error('IMDb-cijfers opslaan mislukt:', error.message);

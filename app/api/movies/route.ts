@@ -69,6 +69,30 @@ async function fetchWithTimeout(
   }
 }
 
+// Voeg het aantal IMDb-stemmen toe (uit de nachtelijke IMDb-import), zodat de matchscore
+// en de rij "Beste IMDb" weten hoe betrouwbaar een cijfer is.
+async function withImdbVotes<T extends { imdb_id?: string | null }>(movies: T[]): Promise<Array<T & { imdb_votes: number | null }>> {
+  const ids = [...new Set(movies.map((movie) => movie?.imdb_id).filter((id): id is string => Boolean(id)))];
+  const votes = new Map<string, number>();
+  if (supabase && ids.length) {
+    try {
+      for (let offset = 0; offset < ids.length; offset += 200) {
+        const { data, error } = await supabase
+          .from('movie_imdb_cache')
+          .select('imdb_id, imdb_votes')
+          .in('imdb_id', ids.slice(offset, offset + 200));
+        if (error) break;
+        (data || []).forEach((row: { imdb_id: string; imdb_votes: number | null }) => {
+          if (typeof row.imdb_votes === 'number') votes.set(row.imdb_id, row.imdb_votes);
+        });
+      }
+    } catch {
+      // Zonder stemmen werkt alles gewoon; dan telt alleen het cijfer.
+    }
+  }
+  return movies.map((movie) => ({ ...movie, imdb_votes: movie?.imdb_id ? votes.get(movie.imdb_id) ?? null : null }));
+}
+
 async function refreshCachedMovieRating(movie: any, apiKey?: string) {
   const previousRating = movie.rating_source === 'IMDb' ? validImdbRating(movie.rating) : null;
   const rating = movie.imdb_id && apiKey
@@ -214,6 +238,7 @@ export async function GET(request: Request) {
         console.warn('IMDb-catalogus ophalen mislukt:', error.message);
         return NextResponse.json({ error: 'IMDb-catalogus kon niet worden geladen' }, { status: 503 });
       }
+      if (data && Array.isArray(data.movies)) return NextResponse.json({ ...data, movies: await withImdbVotes(data.movies) });
       return NextResponse.json(data);
     }
 
@@ -402,7 +427,7 @@ export async function GET(request: Request) {
       const refreshedMovies = await Promise.all(
         resultList.map((movie) => missingIds.includes(movie.id) ? movie : refreshCachedMovieRating(movie, omdbKey))
       );
-      return NextResponse.json({ movies: refreshedMovies });
+      return NextResponse.json({ movies: await withImdbVotes(refreshedMovies) });
     }
 
     let rawMovies: any[] = [];
@@ -726,9 +751,10 @@ export async function GET(request: Request) {
     return NextResponse.json({
       page: Number(page),
       totalPages,
-      movies: finalMovies,
+      movies: await withImdbVotes(finalMovies),
     });
   } catch {
     return NextResponse.json({ error: 'Interne serverfout' }, { status: 500 });
   }
 }
+ 

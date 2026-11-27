@@ -6,6 +6,7 @@ export interface MovieTasteSignals {
   cast?: readonly string[];
   rating?: string | number | null;
   rating_source?: 'IMDb' | 'TMDb' | null;
+  imdb_votes?: number | null;
 }
 
 export interface RatedMovieTasteSignals extends MovieTasteSignals {
@@ -35,6 +36,8 @@ const SCORE_SPREAD = 60;
 // erboven als "zeer goed" telt. Slecht beoordeelde films mogen twee keer zo hard zakken.
 const IMDB_NEUTRAL = 7.0;
 const IMDB_RANGE = 1.5;
+// Bij zoveel IMDb-stemmen telt het cijfer voor de helft mee; bij weinig stemmen schuift het naar "gemiddeld".
+const IMDB_VOTE_CONFIDENCE = 5000;
 // Eén aanbevelende film die je een 10 gaf, telt voor zoveel "zekerheid" (0 tot 1).
 const SEED_STRENGTH = 0.6;
 // Boven deze score stijgt hij nog maar half zo snel, zodat 90+ echt bijzonder blijft.
@@ -122,8 +125,12 @@ function traitAffinity(candidate: readonly string[], weights: Map<string, number
 // -1 (slecht beoordeeld) tot +1 (zeer goed beoordeeld), of null zonder IMDb-cijfer.
 function qualitySignal(movie: MovieTasteSignals): number | null {
   if (movie.rating_source !== 'IMDb' || movie.rating === undefined || movie.rating === null || movie.rating === '') return null;
-  const value = Number(movie.rating);
-  if (!Number.isFinite(value) || value <= 0 || value > 10) return null;
+  const rating = Number(movie.rating);
+  if (!Number.isFinite(rating) || rating <= 0 || rating > 10) return null;
+  // Een 8,5 van 40 stemmen zegt weinig; een 8,5 van 500.000 stemmen veel.
+  const votes = movie.imdb_votes;
+  const reliability = typeof votes === 'number' && votes >= 0 ? votes / (votes + IMDB_VOTE_CONFIDENCE) : 1;
+  const value = reliability * rating + (1 - reliability) * IMDB_NEUTRAL;
   return clamp((value - IMDB_NEUTRAL) / IMDB_RANGE, -2, 1);
 }
 

@@ -43,7 +43,7 @@ export interface Movie {
   director?: string;
   cast?: string[];
   match_percentage?: number;
-  match_reason?: string | null;
+  imdb_votes?: number | null;
   providers: Provider[];
   friend_recommendation?: { friend_name: string; friend_match: number; quote: string; rating: number; avatar: string; };
 }

@@ -4,6 +4,7 @@ import LibraryBannerArt from './LibraryBannerArt';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import HeroSpotlight from './HeroSpotlight';
+import FriendsOverview from './FriendsOverview';
 import { MovieCard } from './MovieGrid';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
@@ -28,6 +29,8 @@ interface FriendActivityPageProps {
   activities: FriendActivityItem[];
   friends?: FriendProfile[];
   matchPreferences?: MatchPreferences;
+  // Jouw eigen cijfers (film-id -> cijfer), voor smaakmatch en aanraders.
+  myRatings?: Record<number, number>;
   onFriendshipChanged?: () => void;
   onWatchTogether?: (friendId: string) => void;
   onToggleWatchlist: (movie: Movie) => void;
@@ -37,12 +40,14 @@ interface FriendActivityPageProps {
 
 const EMPTY_FRIENDS: FriendProfile[] = [];
 const EMPTY_MOVIE_IDS: number[] = [];
+const EMPTY_RATINGS: Record<number, number> = {};
+const EMPTY_SERVICES: string[] = [];
 const AVATAR_COLORS = 'from-sky-500 to-indigo-600';
 const requestButton = 'rounded-full border border-sky-200/25 px-3 py-2 text-xs font-bold hover:bg-sky-200/15 disabled:opacity-50';
 
 type FriendRequest = { person_id: string; display_name: string; incoming: boolean };
 
-function FriendRequests({ friends, onChanged }: { friends: FriendProfile[]; onChanged?: () => void }) {
+function FriendRequests({ friends, onChanged, currentUserName }: { friends: FriendProfile[]; onChanged?: () => void; currentUserName?: string }) {
   const [requests, setRequests] = useState<FriendRequest[]>([]);
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<FriendProfile[] | null>(null);
@@ -112,46 +117,58 @@ function FriendRequests({ friends, onChanged }: { friends: FriendProfile[]; onCh
 
   const incoming = requests.filter((request) => request.incoming);
   const outgoing = requests.filter((request) => !request.incoming);
+  const requestsSection = (incoming.length > 0 || outgoing.length > 0) && (
+    <section className="space-y-3 rounded-2xl border border-rose-300/30 bg-[#17354f] p-4">
+      {incoming.length > 0 && (
+        <>
+          <h2 className="text-lg font-bold">Vriendschapsverzoeken ({incoming.length})</h2>
+          {incoming.map((request) => (
+            <div key={request.person_id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="font-semibold">{request.display_name}</span>
+              <div className="flex gap-2">
+                <button type="button" disabled={busy} className={requestButton + ' bg-rose-600 hover:bg-rose-500'} onClick={() => void answer(request.person_id, true)}>Accepteren</button>
+                <button type="button" disabled={busy} className={requestButton} onClick={() => void answer(request.person_id, false)}>Weigeren</button>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+      {outgoing.length > 0 && (
+        <>
+          <h2 className="text-sm font-bold text-sky-100">Verstuurd, wacht op antwoord</h2>
+          {outgoing.map((request) => <p key={request.person_id} className="text-sm text-sky-100/85">{request.display_name}</p>)}
+        </>
+      )}
+    </section>
+  );
+
   return (
-    <div className="space-y-3">
-      <section className="space-y-3 rounded-xl border border-sky-200/20 bg-[#17354f] p-4">
+    <div className="space-y-4">
+      {requestsSection}
+      <section className="space-y-3 rounded-2xl border border-sky-200/20 bg-[#17354f] p-4">
         <h2 className="text-lg font-bold">Vriend toevoegen</h2>
-              <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
-                <input type="search" aria-label="Gebruikersnaam" placeholder="Zoek op gebruikersnaam" value={query} maxLength={100} disabled={busy} onChange={(event) => { setQuery(event.target.value); setMatches(null); }} className="min-w-36 flex-1 rounded-lg border border-sky-200/25 bg-[#10283e] px-3 py-2 text-sm" />
-                <button type="submit" className={requestButton} disabled={busy || query.trim().length < 3}>Zoeken</button>
-              </form>
-              {matches?.length === 0 && <p role="status" className="text-sm text-sky-100/80">Geen gebruikers gevonden.</p>}
-              {matches?.map((person) => {
-                const request = requests.find((item) => item.person_id === person.id);
-                return (
-                  <div key={person.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                    <span>{person.display_name}</span>
-                    {friends.some((friend) => friend.id === person.id) ? <span>Al vrienden</span> :
-                      request ? <span>{request.incoming ? 'Verzoek ontvangen' : 'In afwachting'}</span> :
-                      <button type="button" className={requestButton + ' bg-rose-600 hover:bg-rose-500'} disabled={busy} onClick={() => void send(person.id)}>Verzoek sturen</button>}
-                  </div>
-                );
-              })}
+        <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
+          <input type="search" aria-label="Gebruikersnaam" placeholder="Zoek op gebruikersnaam" value={query} maxLength={100} disabled={busy} onChange={(event) => { setQuery(event.target.value); setMatches(null); }} className="min-w-36 flex-1 rounded-lg border border-sky-200/25 bg-[#10283e] px-3 py-2 text-sm" />
+          <button type="submit" className={requestButton} disabled={busy || query.trim().length < 3}>Zoeken</button>
+        </form>
+        {matches?.length === 0 && <p role="status" className="text-sm text-sky-100/80">Geen gebruikers gevonden.</p>}
+        {matches?.map((person) => {
+          const request = requests.find((item) => item.person_id === person.id);
+          return (
+            <div key={person.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span>{person.display_name}</span>
+              {friends.some((friend) => friend.id === person.id) ? <span>Al vrienden</span> :
+                request ? <span>{request.incoming ? 'Verzoek ontvangen' : 'In afwachting'}</span> :
+                <button type="button" className={requestButton + ' bg-rose-600 hover:bg-rose-500'} disabled={busy} onClick={() => void send(person.id)}>Verzoek sturen</button>}
+            </div>
+          );
+        })}
+        {currentUserName && (
+          <p className="text-xs text-sky-100/75">Jouw gebruikersnaam: <strong className="text-white">{currentUserName}</strong>. Geef die door, dan kunnen anderen jou vinden.</p>
+        )}
+        {status && <p role="status" className="text-sm text-sky-100">{status}</p>}
+        {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
       </section>
-      <section className="space-y-3 rounded-xl border border-sky-200/20 bg-[#17354f] p-4">
-        <h2 className="text-lg font-bold">Verzoeken{incoming.length > 0 ? ' (' + incoming.length + ')' : ''}</h2>
-              <h2 className="text-sm font-bold">Ontvangen</h2>
-              {!incoming.length && <p className="text-sm text-sky-100/80">Geen openstaande verzoeken.</p>}
-              {incoming.map((request) => (
-                <div key={request.person_id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                  <span>{request.display_name}</span>
-                  <div className="flex gap-2">
-                    <button type="button" disabled={busy} className={requestButton + ' bg-rose-600 hover:bg-rose-500'} onClick={() => void answer(request.person_id, true)}>Accepteren</button>
-                    <button type="button" disabled={busy} className={requestButton} onClick={() => void answer(request.person_id, false)}>Weigeren</button>
-                  </div>
-                </div>
-              ))}
-              <h2 className="text-sm font-bold">Verstuurd</h2>
-              {!outgoing.length && <p className="text-sm text-sky-100/80">Geen verstuurde verzoeken in afwachting.</p>}
-              {outgoing.map((request) => <p key={request.person_id} className="text-sm">{request.display_name} · In afwachting</p>)}
-          {status && <p role="status" className="text-sm text-sky-100">{status}</p>}
-          {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
-        </section>
     </div>
   );
 }
@@ -174,6 +191,9 @@ function formatElapsedTime(minutesAgo: number) {
 
 export default function FriendActivityPage({
   currentUserId,
+  currentUserName,
+  myStreamingServices = EMPTY_SERVICES,
+  myRatings = EMPTY_RATINGS,
   onFriendshipChanged,
   onWatchTogether,
   allMovies,
@@ -193,6 +213,17 @@ export default function FriendActivityPage({
   const friendPickerButtonRef = useRef<HTMLButtonElement>(null);
   const [sortOrder, setSortOrder] = useState<'recent' | 'rating'>('recent');
   const [spotlightActivity, setSpotlightActivity] = useState<FriendActivityItem | null>(null);
+  // Film die vanuit het vriendenoverzicht is geopend (met volledige gegevens).
+  const [spotlightMovieOverride, setSpotlightMovieOverride] = useState<Movie | null>(null);
+  const closeSpotlight = () => {
+    setSpotlightActivity(null);
+    setSpotlightMovieOverride(null);
+  };
+  const scrollToTop = () => {
+    if (typeof window === 'undefined') return;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.querySelector('.dashboard-content')?.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const [activityMovieMetadata, setActivityMovieMetadata] = useState<Record<number, Movie>>({});
   const requestedMetadataIds = useRef(new Set<number>());
@@ -277,6 +308,7 @@ export default function FriendActivityPage({
 
   const handleSelectMovieForSpotlight = (activity: FriendActivityItem) => {
     setSpotlightActivity(activity);
+    setSpotlightMovieOverride(null);
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       document.querySelector('.dashboard-content')?.scrollTo({ top: 0, behavior: 'smooth' });
@@ -312,41 +344,63 @@ export default function FriendActivityPage({
     }
     return movie;
   };
-  const spotlightMovie = spotlightActivity ? resolveMovie(spotlightActivity) : null;
+  const spotlightMovie = spotlightActivity ? (spotlightMovieOverride ?? resolveMovie(spotlightActivity)) : null;
 
   return (
     <div className="space-y-4 pb-6 text-sky-50">
       {currentUserId && (
         <nav aria-label="Mijn vrienden" className="flex gap-5 border-b border-sky-200/20">
           {(['friends', 'activity'] as const).map((item) => (
-            <button key={item} type="button" aria-pressed={view === item} onClick={() => setView(item)} className="border-b-2 border-transparent px-1 pb-2.5 text-sm font-bold text-sky-100/80 hover:text-white aria-pressed:border-rose-500 aria-pressed:text-white">
+            <button key={item} type="button" aria-pressed={view === item} onClick={() => { setView(item); closeSpotlight(); }} className="border-b-2 border-transparent px-1 pb-2.5 text-sm font-bold text-sky-100/80 hover:text-white aria-pressed:border-rose-500 aria-pressed:text-white">
               {item === 'friends' ? 'Mijn vrienden' : 'Vriendenactiviteit'}
             </button>
           ))}
         </nav>
       )}
-      {(currentUserId && view === 'friends' || !spotlightMovie) && (
-        <header className="relative isolate flex min-h-36 flex-col justify-center overflow-hidden rounded-2xl border border-sky-200/20 bg-[#10283e] px-5 py-6 sm:min-h-52 sm:px-8">
+      {!(currentUserId && view === 'friends') && !spotlightMovie && (
+        <header className="relative isolate flex min-h-24 flex-col justify-center overflow-hidden rounded-2xl border border-sky-200/20 bg-[#10283e] px-5 py-4 sm:min-h-28 sm:px-8">
           <LibraryBannerArt src="/friends-cinema.png" />
-          <h1 className="text-2xl font-black tracking-tight sm:text-4xl">{currentUserId && view === 'friends' ? 'Mijn vrienden' : 'Vriendenactiviteit'}</h1>
-          {currentUserId && view === 'friends' && <p className="mt-1 text-sm text-sky-100">{friends.length} {friends.length === 1 ? 'vriend' : 'vrienden'}</p>}
+          <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Vriendenactiviteit</h1>
+          <p className="mt-1 text-sm text-sky-100">Wat je vrienden onlangs keken en welk cijfer ze gaven.</p>
         </header>
       )}
       {currentUserId && view === 'friends' ? (
         <>
-          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <ul aria-label="Vriendenlijst" className="space-y-3">
-              {!friends.length && <li className="text-sm text-sky-100/80">Je hebt nog geen vrienden toegevoegd.</li>}
-              {friends.map((friend) => (
-                <li key={friend.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-sky-200/20 bg-[#17354f] p-4">
-                  <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-400/25 font-black">{friend.display_name.trim().charAt(0).toUpperCase() || '?'}</span>
-                  <span className="min-w-0 flex-1 break-words font-bold">{friend.display_name || 'Vriend'}</span>
-                  {onWatchTogether && <button type="button" onClick={() => onWatchTogether(friend.id)} className="text-sm font-semibold text-sky-200 hover:underline">Samen kijken</button>}
-                </li>
-              ))}
-            </ul>
-            <FriendRequests key={currentUserId} friends={friends} onChanged={onFriendshipChanged} />
-          </div>
+          {spotlightMovie && spotlightActivity && (
+            <HeroSpotlight
+              movie={spotlightMovie}
+              friendActivity={spotlightActivity}
+              watchlistIds={myWatchlistIds}
+              watchedIds={myWatchedIds}
+              onToggleWatchlist={onToggleWatchlist}
+              onToggleWatched={onToggleWatched || (() => {})}
+              onSelectPerson={onSelectPerson}
+              onSelectMovie={closeSpotlight}
+              backLabel="Terug naar je vrienden"
+            />
+          )}
+          <FriendsOverview
+            currentUserName={currentUserName || 'mij'}
+            friends={friends}
+            myRatings={myRatings}
+            myWatchedIds={myWatchedIds}
+            myWatchlistIds={myWatchlistIds}
+            myStreamingServices={myStreamingServices}
+            allMovies={allMovies}
+            matchPreferences={matchPreferences}
+            hideBanner={Boolean(spotlightMovie)}
+            recentActivities={[...activities].sort((a, b) => a.minutesAgo - b.minutesAgo)}
+            onShowAllActivity={() => { setView('activity'); closeSpotlight(); scrollToTop(); }}
+            onWatchTogether={onWatchTogether}
+            onToggleWatchlist={onToggleWatchlist}
+            onToggleWatched={onToggleWatched}
+            onOpenMovie={(item, movie) => {
+              setSpotlightActivity(item);
+              setSpotlightMovieOverride(movie);
+              scrollToTop();
+            }}
+            sidePanel={<FriendRequests key={currentUserId} friends={friends} onChanged={onFriendshipChanged} currentUserName={currentUserName} />}
+          />
         </>
       ) : (
         <>
@@ -445,7 +499,7 @@ export default function FriendActivityPage({
           onToggleWatchlist={onToggleWatchlist}
           onToggleWatched={onToggleWatched || (() => {})}
           onSelectPerson={onSelectPerson}
-          onSelectMovie={() => setSpotlightActivity(null)}
+          onSelectMovie={closeSpotlight}
         />
       )}
 
@@ -498,3 +552,4 @@ export default function FriendActivityPage({
     </div>
   );
 }
+ 

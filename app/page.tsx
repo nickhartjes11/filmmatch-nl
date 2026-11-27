@@ -1327,6 +1327,7 @@ function FilmMatchApp() {
               myWatchedIds={library.watched.map((m) => m.id)}
               myWatchlistIds={library.watchlist.map((m) => m.id)}
               matchPreferences={matchPreferences}
+              myRatings={ratingsByMovieId}
               activities={friendsActivity}
               friends={friendsList}
               onFriendshipChanged={() => { if (authUserId) void loadFriendsActivity(authUserId); }}

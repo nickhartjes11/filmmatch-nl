@@ -12,7 +12,7 @@ import {
   buildFriendPicks,
   MIN_SHARED_FOR_MATCH,
   type FriendRatingRow,
-} from '../lib/friends/FriendInsights';
+} from '../lib/friends/friendInsights';
 
 interface FriendsOverviewProps {
   currentUserName: string;

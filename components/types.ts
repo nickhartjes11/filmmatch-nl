@@ -45,6 +45,8 @@ export interface Movie {
   match_percentage?: number;
   imdb_votes?: number | null;
   nl_release_date?: string | null;
+  // Zoeken: waar je een film kunt zien als hij niet op jouw diensten staat ("Op Prime Video", "Te huur bij Apple TV").
+  watch_note?: string | null;
   collection_movie_ids?: number[];
   providers: Provider[];
   friend_recommendation?: { friend_name: string; friend_match: number; quote: string; rating: number; avatar: string; };

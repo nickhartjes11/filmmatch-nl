@@ -345,7 +345,7 @@ export function MovieCard({
             </button>
           )}
         </div>
-        {unavailable && <p className="text-xs font-semibold text-amber-200">Niet op jouw diensten</p>}
+        {unavailable && <p className="text-xs font-semibold text-amber-200">{movie.watch_note || 'Niet op jouw diensten'}</p>}
         {variant !== 'watched' && highlightUserRating && onEditRating && (isWatched || userRating !== undefined) && (
           <div className="pointer-events-auto rounded-lg bg-[#173553]/65 p-1.5 backdrop-blur-md">
             <MovieRatingControl rating={userRating} onEdit={() => onEditRating(movie)} prominent={highlightUserRating} />
@@ -869,15 +869,22 @@ export default function MovieGrid({
   }
 
   const availablePlatforms = new Set(selectedPlatforms);
-  const isUnavailable = (movie: Movie) =>
-    libraryView === 'watchlist' && availablePlatforms.size > 0 && !movie.providers?.some((provider) => availablePlatforms.has(provider.provider_name));
+  // Zoeken toont ook films die niet op jouw diensten staan, in een aparte groep.
+  const isSearchView = libraryView === 'discover' && Boolean(searchQuery.trim());
+  const isUnavailable = (movie: Movie) => {
+    if (libraryView === 'watchlist') return availablePlatforms.size > 0 && !movie.providers?.some((provider) => availablePlatforms.has(provider.provider_name));
+    if (isSearchView) return !movie.providers?.some((provider) => availablePlatforms.size === 0 || availablePlatforms.has(provider.provider_name));
+    return false;
+  };
   // Watchlist: eerst wat je nu kunt kijken, daaronder apart wat niet op jouw diensten staat.
   const unavailableMovies = displayedMovies.filter(isUnavailable);
   const movieSections: Array<{ key: string; title?: string; hint?: string; movies: Movie[] }> =
-    libraryView === 'watchlist' && unavailableMovies.length
+    (libraryView === 'watchlist' || isSearchView) && unavailableMovies.length
       ? [
-          { key: 'available', title: 'Nu te kijken', movies: displayedMovies.filter((movie) => !isUnavailable(movie)) },
-          { key: 'unavailable', title: 'Niet op jouw diensten', hint: 'vink een dienst aan in de menubalk om ze te kunnen kijken', movies: unavailableMovies },
+          { key: 'available', title: isSearchView ? 'Te zien op jouw diensten' : 'Nu te kijken', movies: displayedMovies.filter((movie) => !isUnavailable(movie)) },
+          isSearchView
+            ? { key: 'unavailable', title: 'Andere resultaten', hint: 'niet op jouw diensten, wel te bewaren of te beoordelen', movies: unavailableMovies }
+            : { key: 'unavailable', title: 'Niet op jouw diensten', hint: 'vink een dienst aan in de menubalk om ze te kunnen kijken', movies: unavailableMovies },
         ].filter((section) => section.movies.length > 0)
       : [{ key: 'all', title: sectionAction && libraryView === 'watchlist' ? 'Bewaarde films' : undefined, movies: displayedMovies }];
   const removeFromWatchlist = (movie: Movie) => {

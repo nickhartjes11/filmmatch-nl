@@ -71,6 +71,36 @@ async function fetchWithTimeout(
 
 // Voeg het aantal IMDb-stemmen toe (uit de nachtelijke IMDb-import), zodat de matchscore
 // en de rij "Beste IMDb" weten hoe betrouwbaar een cijfer is.
+// Zoeken: voor films die niet op jouw diensten staan, vertellen waar je ze wel kunt zien.
+async function withWatchNotes<T extends { id: number; providers?: Array<{ provider_name: string }> }>(
+  movies: T[], selected: Set<string> | null, apiKey: string
+): Promise<Array<T & { watch_note?: string | null }>> {
+  return Promise.all(movies.map(async (movie) => {
+    const available = (movie.providers || []).some((provider) => !selected || selected.size === 0 || selected.has(provider.provider_name));
+    if (available) return movie;
+    try {
+      const response = await fetchWithTimeout(
+        `https://api.themoviedb.org/3/movie/${movie.id}/watch/providers?api_key=${apiKey}`,
+        { next: { revalidate: 86400 } },
+        2500
+      );
+      if (!response.ok) return { ...movie, watch_note: null };
+      const nl = (await response.json())?.results?.NL;
+      const names = (list: any[] | undefined) => [...new Set((list || []).map((provider: any) => TARGET_PROVIDERS[provider.provider_id] || provider.provider_name).filter(Boolean))] as string[];
+      const streaming = names(nl?.flatrate);
+      const rent = names(nl?.rent);
+      const buy = names(nl?.buy);
+      const note = streaming.length ? `Op ${streaming.slice(0, 2).join(' en ')}`
+        : rent.length ? `Te huur bij ${rent[0]}`
+        : buy.length ? `Te koop bij ${buy[0]}`
+        : 'Nu nergens te zien in Nederland';
+      return { ...movie, watch_note: note };
+    } catch {
+      return { ...movie, watch_note: null };
+    }
+  }));
+}
+
 async function withImdbVotes<T extends { imdb_id?: string | null }>(movies: T[]): Promise<Array<T & { imdb_votes: number | null }>> {
   const ids = [...new Set(movies.map((movie) => movie?.imdb_id).filter((id): id is string => Boolean(id)))];
   const votes = new Map<string, number>();
@@ -798,7 +828,8 @@ export async function GET(request: Request) {
       })
     );
 
-    const providerFilteredMovies = (cinemaList || onboardingSearch)
+    // Zoeken toont altijd alle films (ook die niet op jouw diensten staan); de site zet ze in een aparte groep.
+    const providerFilteredMovies = (cinemaList || onboardingSearch || isSearch)
       ? enrichedMovies
       : enrichedMovies.filter((movie) => {
           if (!selectedProviderNames || selectedProviderNames.size === 0) {
@@ -810,7 +841,9 @@ export async function GET(request: Request) {
           );
         });
 
-    let finalMovies: any[] = providerFilteredMovies;
+    let finalMovies: any[] = isSearch && !onboardingSearch
+      ? await withWatchNotes(providerFilteredMovies, selectedProviderNames, apiKey)
+      : providerFilteredMovies;
     if (cinemaList) {
       // Nu te zien: al in de Nederlandse bioscoop. Binnenkort: komt in Nederland nog uit.
       const today = todayInAmsterdam();

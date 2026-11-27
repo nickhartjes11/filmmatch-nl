@@ -1015,7 +1015,9 @@ function FilmMatchApp() {
     const isCinema = libraryView === 'cinema';
     return catalog.filter((m) => {
       const matchQuery = libraryView === 'discover' || selectedPerson || !searchQuery.trim() || `${m.title} ${m.overview}`.toLowerCase().includes(searchQuery.trim().toLowerCase());
-      const matchesFilters = (libraryView !== 'discover' && !isCinema) || matchesDiscoveryFilters(m, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, isCinema);
+      // Bij zoeken alle films tonen; MovieGrid zet wat niet op jouw diensten staat in een aparte groep.
+      const isTextSearch = libraryView === 'discover' && Boolean(searchQuery.trim()) && !selectedPerson;
+      const matchesFilters = (libraryView !== 'discover' && !isCinema) || isTextSearch || matchesDiscoveryFilters(m, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, isCinema);
       const isUnwatched = (libraryView !== 'discover' && !isCinema) || (libraryView === 'discover' && Boolean(searchQuery.trim())) || !watchedIds.has(m.id);
       return matchQuery && matchesFilters && isUnwatched;
     });

@@ -284,12 +284,12 @@ export function MovieCard({
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 space-y-2 p-3 sm:p-3.5">
         <h3 className="line-clamp-2 text-sm font-bold leading-snug text-white drop-shadow-md" title={movie.title}>{movie.title}</h3>
-        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] text-slate-300">
+        <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 ${railCard ? 'text-[10px]' : 'text-xs'} text-slate-200`}>
           <span>{[movie.release_date?.split('-')[0], movie.genres?.slice(0, 2).join(', ') || 'Film', formatFilmRuntime(movie.runtime, movie.id)].filter(Boolean).join(' · ')}</span>
         </div>
-        <div className="flex min-h-5 flex-wrap items-center gap-1.5">
+        <div className={`flex ${railCard ? 'min-h-5' : 'min-h-7'} flex-wrap items-center gap-1.5`}>
           {movie.providers?.slice(0, 2).map((provider) => (
-            <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className="h-5 w-5 rounded shadow-sm" />
+            <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className={`${railCard ? 'h-5 w-5' : 'h-7 w-7'} rounded shadow-sm`} />
           ))}
           {showWatchedBadge && isWatched && <span className="ml-auto text-[9px] font-semibold text-emerald-200">Gezien</span>}
           {variant === 'watchlist' && onToggleWatched && (
@@ -303,7 +303,7 @@ export function MovieCard({
             </button>
           )}
         </div>
-        {unavailable && <p className="text-[10px] font-semibold text-amber-200">Niet op jouw diensten</p>}
+        {unavailable && <p className="text-xs font-semibold text-amber-200">Niet op jouw diensten</p>}
         {variant !== 'watched' && highlightUserRating && onEditRating && (isWatched || userRating !== undefined) && (
           <div className="pointer-events-auto rounded-lg bg-[#173553]/65 p-1.5 backdrop-blur-md">
             <MovieRatingControl rating={userRating} onEdit={() => onEditRating(movie)} prominent={highlightUserRating} />

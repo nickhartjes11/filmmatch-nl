@@ -1403,10 +1403,10 @@ function FilmMatchApp() {
                     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                       <div className="flex items-baseline gap-2.5">
                         <h2 className="text-lg font-bold tracking-tight text-slate-100">
-                          {libraryView === 'watchlist' ? (showLibraryBanner ? 'Bewaarde films' : 'Watchlist') : isWatched ? (showLibraryBanner ? 'Bekeken films' : 'Gezien') : 'In de bioscoop'}
+                          {isWatched ? (showLibraryBanner ? 'Bekeken films' : 'Gezien') : 'In de bioscoop'}
                         </h2>
                         <span className="text-xs text-slate-400">
-                          {libraryView === 'watchlist' ? library.watchlist.length : libraryView === 'watched' ? library.watched.length : visibleMovies.length} films
+                          {isWatched ? library.watched.length : visibleMovies.length} films
                         </span>
                       </div>
                       {librarySortControls}

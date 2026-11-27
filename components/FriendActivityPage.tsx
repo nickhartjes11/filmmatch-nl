@@ -5,6 +5,8 @@ import LibraryBannerArt from './LibraryBannerArt';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import HeroSpotlight from './HeroSpotlight';
 import FriendsOverview from './FriendsOverview';
+import { buildDisagreements } from '../lib/friends/friendInsights';
+import { avatarGradient, formatRating, useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
 import { MovieCard } from './MovieGrid';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
@@ -47,7 +49,7 @@ const requestButton = 'rounded-full border border-sky-200/25 px-3 py-2 text-xs f
 
 type FriendRequest = { person_id: string; display_name: string; incoming: boolean };
 
-function FriendRequests({ friends, onChanged, currentUserName }: { friends: FriendProfile[]; onChanged?: () => void; currentUserName?: string }) {
+function FriendRequests({ friends, onChanged }: { friends: FriendProfile[]; onChanged?: () => void }) {
   const [requests, setRequests] = useState<FriendRequest[]>([]);
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<FriendProfile[] | null>(null);
@@ -117,11 +119,12 @@ function FriendRequests({ friends, onChanged, currentUserName }: { friends: Frie
 
   const incoming = requests.filter((request) => request.incoming);
   const outgoing = requests.filter((request) => !request.incoming);
-  const requestsSection = (incoming.length > 0 || outgoing.length > 0) && (
-    <section className="space-y-3 rounded-2xl border border-rose-300/30 bg-[#17354f] p-4">
+  const hasRequests = incoming.length > 0 || outgoing.length > 0;
+  const requestsSection = hasRequests && (
+    <section aria-label="Vriendschapsverzoeken" className="space-y-3 rounded-2xl border border-rose-300/40 bg-gradient-to-br from-rose-900/40 to-[#17354f] p-4 sm:p-5">
       {incoming.length > 0 && (
         <>
-          <h2 className="text-lg font-bold">Vriendschapsverzoeken ({incoming.length})</h2>
+          <h2 className="text-lg font-bold"><span aria-hidden="true">👋 </span>Vriendschapsverzoeken ({incoming.length})</h2>
           {incoming.map((request) => (
             <div key={request.person_id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
               <span className="font-semibold">{request.display_name}</span>
@@ -143,10 +146,12 @@ function FriendRequests({ friends, onChanged, currentUserName }: { friends: Frie
   );
 
   return (
-    <div className="space-y-4">
-      {requestsSection}
-      <section className="space-y-3 rounded-2xl border border-sky-200/20 bg-[#17354f] p-4">
-        <h2 className="text-lg font-bold">Vriend toevoegen</h2>
+    <div className={hasRequests ? 'grid gap-4 lg:grid-cols-2' : ''}>
+      <section className="space-y-3 rounded-2xl border border-sky-200/20 bg-[#17354f] p-4 sm:p-5">
+        <div>
+          <h2 className="text-lg font-bold"><span aria-hidden="true">🔎 </span>Vriend toevoegen</h2>
+          <p className="text-xs text-sky-100/75">Zoek je vriend op de gebruikersnaam waarmee hij of zij zich heeft aangemeld.</p>
+        </div>
         <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
           <input type="search" aria-label="Gebruikersnaam" placeholder="Zoek op gebruikersnaam" value={query} maxLength={100} disabled={busy} onChange={(event) => { setQuery(event.target.value); setMatches(null); }} className="min-w-36 flex-1 rounded-lg border border-sky-200/25 bg-[#10283e] px-3 py-2 text-sm" />
           <button type="submit" className={requestButton} disabled={busy || query.trim().length < 3}>Zoeken</button>
@@ -163,13 +168,90 @@ function FriendRequests({ friends, onChanged, currentUserName }: { friends: Frie
             </div>
           );
         })}
-        {currentUserName && (
-          <p className="text-xs text-sky-100/75">Jouw gebruikersnaam: <strong className="text-white">{currentUserName}</strong>. Geef die door, dan kunnen anderen jou vinden.</p>
-        )}
         {status && <p role="status" className="text-sm text-sky-100">{status}</p>}
         {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
       </section>
+      {requestsSection}
     </div>
+  );
+}
+
+// "Hier zijn jullie het oneens over": films waar jouw cijfer en dat van een vriend ver uit elkaar liggen.
+interface FriendDisagreementsProps {
+  friends: Array<{ id: string; display_name: string }>;
+  myRatings: Record<number, number>;
+  allMovies: Movie[];
+  // Alleen deze vriend tonen (filter op Vriendenactiviteit).
+  activeFriendId?: string;
+  onOpen: (item: FriendActivityItem, movie: Movie | null) => void;
+}
+
+const POSTER_BASE = 'https://image.tmdb.org/t/p/w185';
+
+function FriendDisagreements({ friends, myRatings, allMovies, activeFriendId, onOpen }: FriendDisagreementsProps) {
+  const friendIds = useMemo(() => friends.map((friend) => friend.id), [friends]);
+  const { rows } = useFriendRatings(friendIds);
+  const disagreements = useMemo(() => {
+    const filtered = activeFriendId ? rows.filter((row) => row.user_id === activeFriendId) : rows;
+    return buildDisagreements(filtered, myRatings, 6);
+  }, [rows, myRatings, activeFriendId]);
+  const getMovie = useMovieMetadata(disagreements.map((item) => item.movieId), allMovies);
+
+  if (!disagreements.length) return null;
+  const nameOf = (id: string) => friends.find((friend) => friend.id === id)?.display_name.trim() || 'Vriend';
+
+  return (
+    <section aria-labelledby="oneens-titel" className="space-y-3 rounded-2xl border border-amber-300/25 bg-gradient-to-br from-[#3a2a1c]/60 to-[#17354f] p-4 sm:p-5">
+      <div>
+        <h2 id="oneens-titel" className="text-lg font-bold tracking-tight text-white">
+          Hier zijn jullie het oneens over <span aria-hidden="true">🤔</span>
+        </h2>
+        <p className="text-xs text-sky-100/75">Leuk om eens over te praten. Of om samen opnieuw te kijken.</p>
+      </div>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {disagreements.map((item) => {
+          const movie = getMovie(item.movieId) ?? null;
+          const name = nameOf(item.friendId);
+          const title = movie?.title || 'Film';
+          const activity: FriendActivityItem = {
+            id: -item.movieId,
+            friendId: item.friendId,
+            name,
+            initial: name.charAt(0).toUpperCase(),
+            avatarGradient: avatarGradient(item.friendId),
+            recentFilm: title,
+            movieId: item.movieId,
+            poster_path: movie?.poster_path || '',
+            rating: item.theirs,
+            minutesAgo: 0,
+          };
+          return (
+            <li key={`${item.friendId}-${item.movieId}`}>
+              <button
+                type="button"
+                onClick={() => onOpen(activity, movie)}
+                className="flex w-full items-center gap-3 rounded-xl border border-white/10 bg-[#10283e]/70 p-2.5 text-left transition hover:bg-[#1d4262] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300"
+              >
+                {movie?.poster_path ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={`${POSTER_BASE}/${movie.poster_path.replace(/^\/+/, "")}`} alt="" loading="lazy" className="h-20 w-14 shrink-0 rounded-md object-cover" />
+                ) : (
+                  <span aria-hidden="true" className="flex h-20 w-14 shrink-0 items-center justify-center rounded-md bg-sky-900/60 text-xl">🎬</span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-bold text-white">{title}</span>
+                  <span className="mt-2 flex items-center gap-3 text-sm">
+                    <span><span className="block text-[11px] text-sky-100/70">Jij</span><strong className="text-lg text-white">{formatRating(item.mine)}</strong></span>
+                    <span aria-hidden="true" className="text-amber-300">⚡</span>
+                    <span className="min-w-0"><span className="block truncate text-[11px] text-sky-100/70">{name}</span><strong className="text-lg text-white">{formatRating(item.theirs)}</strong></span>
+                  </span>
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -380,43 +462,21 @@ export default function FriendActivityPage({
         </header>
       )}
       {currentUserId && view === 'friends' ? (
-        <>
-          {spotlightMovie && spotlightActivity && (
-            <HeroSpotlight
-              movie={spotlightMovie}
-              friendActivity={spotlightActivity}
-              watchlistIds={myWatchlistIds}
-              watchedIds={myWatchedIds}
-              onToggleWatchlist={onToggleWatchlist}
-              onToggleWatched={onToggleWatched || (() => {})}
-              onSelectPerson={onSelectPerson}
-              onSelectMovie={closeSpotlight}
-              backLabel="Terug naar je vrienden"
-            />
-          )}
-          <FriendsOverview
-            currentUserName={currentUserName || 'mij'}
-            friends={friends}
-            myRatings={myRatings}
-            myWatchedIds={myWatchedIds}
-            myWatchlistIds={myWatchlistIds}
-            myStreamingServices={myStreamingServices}
-            allMovies={allMovies}
-            matchPreferences={matchPreferences}
-            hideBanner={Boolean(spotlightMovie)}
-            recentActivities={[...activities].sort((a, b) => a.minutesAgo - b.minutesAgo)}
-            onShowAllActivity={() => { setView('activity'); closeSpotlight(); scrollToTop(); }}
-            onWatchTogether={onWatchTogether}
-            onToggleWatchlist={onToggleWatchlist}
-            onToggleWatched={onToggleWatched}
-            onOpenMovie={(item, movie) => {
-              setSpotlightActivity(item);
-              setSpotlightMovieOverride(movie);
-              scrollToTop();
-            }}
-            sidePanel={<FriendRequests key={currentUserId} friends={friends} onChanged={onFriendshipChanged} currentUserName={currentUserName} />}
-          />
-        </>
+        <FriendsOverview
+          currentUserName={currentUserName || 'mij'}
+          friends={friends}
+          myRatings={myRatings}
+          myStreamingServices={myStreamingServices}
+          onWatchTogether={onWatchTogether}
+          onShowFriendActivity={(friendId) => {
+            setSelectedFriendFilter(friendId);
+            setOnlyUnseen(false);
+            setView('activity');
+            closeSpotlight();
+            scrollToTop();
+          }}
+          addFriendPanel={<FriendRequests key={currentUserId} friends={friends} onChanged={onFriendshipChanged} />}
+        />
       ) : (
         <>
       <section aria-labelledby="mijn-vrienden-titel" className="relative flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -571,6 +631,20 @@ export default function FriendActivityPage({
           </div>
         )}
       </section>
+
+      {currentUserId && friends.length > 0 && (
+        <FriendDisagreements
+          friends={friends}
+          myRatings={myRatings}
+          allMovies={allMovies}
+          activeFriendId={activeFriendId}
+          onOpen={(item, movie) => {
+            setSpotlightActivity(item);
+            setSpotlightMovieOverride(movie);
+            scrollToTop();
+          }}
+        />
+      )}
         </>
       )}
     </div>

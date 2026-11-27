@@ -16,6 +16,7 @@ import MovieGrid from '../components/MovieGrid';
 import MovieRatingDialog from '../components/MovieRatingDialog';
 import TopNavigation from '../components/Topnavigation';
 import type { DiscoveryMode, FriendActivityItem, LibraryView, Movie, MovieRating, StreamingPlatform } from '../components/types';
+import FriendPicksRail from '../components/FriendPicksRail';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateMatchScore, type MatchPreferences, type MovieTasteSignals, type RatedMovieTasteSignals } from '@/lib/recommendations/matchScore';
 
@@ -1439,6 +1440,20 @@ function FilmMatchApp() {
                   <div className="min-w-0 space-y-4">
                   <MovieGrid
                     sectionAction={isWatchlist || isWatched || isCinemaRequest ? librarySortControls : undefined}
+                    insertAfterFirstRail={showRecommendationRows && friendsList.length > 0 ? (
+                      <FriendPicksRail
+                        friends={friendsList}
+                        myRatings={ratingsByMovieId}
+                        watchedIds={library.watched.map((m) => m.id)}
+                        watchlistIds={library.watchlist.map((m) => m.id)}
+                        allMovies={movies}
+                        matchPreferences={matchPreferences}
+                        onSelectMovie={selectSpotlightMovie}
+                        onEditRating={openMovieRating}
+                        onToggleWatchlist={toggleWatchlist}
+                        onToggleWatched={openMovieRating}
+                      />
+                    ) : undefined}
                     recommendationUserId={authUserId ?? undefined}
                     movies={gridMatches}
                     libraryView={libraryView}

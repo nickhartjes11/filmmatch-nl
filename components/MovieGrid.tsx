@@ -47,6 +47,8 @@ interface MovieGridProps {
   selectedPlatforms: string[];
   // Knoppen (bijvoorbeeld sorteren) rechts naast het eerste kopje van de lijst.
   sectionAction?: ReactNode;
+  // Extra rij (bijvoorbeeld "Aanraders van je vrienden") direct onder de eerste aanbevelingsrij.
+  insertAfterFirstRail?: ReactNode;
   minimumImdbRating: number;
   releaseYearBefore: number | null;
   maxRuntimeMinutes: number | null;
@@ -492,6 +494,7 @@ export default function MovieGrid({
   preferredGenres,
   selectedPlatforms,
   sectionAction,
+  insertAfterFirstRail,
   minimumImdbRating,
   releaseYearBefore,
   maxRuntimeMinutes,
@@ -844,7 +847,8 @@ export default function MovieGrid({
             <button type="button" className="font-bold underline underline-offset-2" onClick={() => setHidden((current) => ({ ...current, ids: current.ids.filter((id) => id !== current.last), last: null }))}>Ongedaan maken</button>
           </div>
         )}
-        {visibleRails.map((rail) => (
+        {visibleRails.length === 0 && insertAfterFirstRail}
+        {visibleRails.map((rail, railIndex) => (
           <Fragment key={rail.id}>
             {rail.movies.length > 0 ? (
               <MovieRail
@@ -893,6 +897,7 @@ export default function MovieGrid({
                 )}
               </div>
             )}
+            {railIndex === 0 && insertAfterFirstRail}
           </Fragment>
         ))}
         {canSearchMore && (

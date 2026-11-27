@@ -256,6 +256,8 @@ function FilmMatchApp() {
   const authRevision = useRef(0);
   const onboardingDraftRef = useRef(false);
   const [displayName, setDisplayName] = useState('');
+  // Gekozen filmavatar (zie components/FilmAvatar.tsx).
+  const [avatarId, setAvatarId] = useState<string | null>(null);
   const [accountEmail, setAccountEmail] = useState('');
   const [accountPassword, setAccountPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -277,6 +279,7 @@ function FilmMatchApp() {
     setAuthUserId(null);
     setAccountEmail('');
     setDisplayName('');
+    setAvatarId(null);
     setLibrary({ watchlist: [], watched: [] });
     setMovieRatings([]);
     setFriendsActivity([]);
@@ -598,6 +601,7 @@ function FilmMatchApp() {
         });
         setMovieRatings((ratingRows || []).map((r) => ({ movie_id: Number(r.movie_id), rating: Number(r.rating) })));
         setDislikedGenres(profile?.disliked_genres || []);
+        setAvatarId(typeof profile?.avatar_id === 'string' ? profile.avatar_id : null);
         setFavoriteDirectors(profile?.favorite_directors || []);
         setFavoriteCast(profile?.favorite_cast || []);
         setReleaseYearBefore(profile?.release_year_before ?? null);
@@ -716,6 +720,20 @@ function FilmMatchApp() {
   };
 
   const saveProfile = async (): Promise<void> => { await persistProfile(); };
+
+  // Avatar meteen opslaan zodra je er een kiest.
+  const changeAvatar = async (id: string): Promise<boolean> => {
+    const previous = avatarId;
+    setAvatarId(id);
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase || !authUserId) return false;
+    const { error } = await supabase.from('profiles').update({ avatar_id: id }).eq('id', authUserId);
+    if (error) {
+      setAvatarId(previous);
+      return false;
+    }
+    return true;
+  };
 
   useEffect(() => {
     const supabase = createSupabaseBrowserClient();
@@ -1185,6 +1203,7 @@ function FilmMatchApp() {
         watchTogetherActive={currentView === 'watch-together'}
         profileActive={currentView === 'profile'}
         displayName={displayName}
+        avatarId={avatarId}
         watchlistCount={library.watchlist.length}
         selectedPlatforms={selectedPlatforms}
         minimumImdbRating={minimumImdbRating}
@@ -1253,6 +1272,8 @@ function FilmMatchApp() {
         <main className="dashboard-content flex-1 p-4 md:p-8 space-y-6 overflow-y-auto">
           {currentView === 'profile' ? (
             <ProfileView
+              avatarId={avatarId}
+              onChangeAvatar={changeAvatar}
               displayName={displayName}
               setDisplayName={setDisplayName}
               accountEmail={accountEmail}
@@ -1304,6 +1325,7 @@ function FilmMatchApp() {
               initialFriendId={watchTogetherFriendId}
               currentUserId={authUserId}
               currentUserName={displayName || 'Jij'}
+              myAvatarId={avatarId}
               myWatchlist={library.watchlist}
               myStreamingServices={selectedPlatforms}
               myMatchPreferences={matchPreferences}

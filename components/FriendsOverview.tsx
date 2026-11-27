@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import LibraryBannerArt from './LibraryBannerArt';
 import { buildFriendInsights, MIN_SHARED_FOR_MATCH } from '../lib/friends/friendInsights';
+import FilmAvatar from './FilmAvatar';
 import { avatarGradient, useFriendRatings } from '../lib/friends/useFriendData';
 
 // "Mijn vrienden" gaat over mensen: wie je vrienden zijn, hoe goed jullie smaak past en hoe je
@@ -26,10 +27,6 @@ const STEPS = [
   { emoji: '🍿', title: 'Kies samen een film', text: 'Met Samen kijken vind je films die jullie allebei leuk vinden, op diensten die jullie allebei hebben.', colors: 'from-emerald-500/30 to-teal-400/20' },
 ];
 
-function initialOf(name: string): string {
-  return name.trim().charAt(0).toUpperCase() || '?';
-}
-
 function matchLabel(score: number): { text: string; colors: string } {
   if (score >= 85) return { text: 'Smaaktweeling 🎯', colors: 'bg-emerald-400 text-slate-950' };
   if (score >= 70) return { text: 'Veel dezelfde smaak', colors: 'bg-emerald-400 text-slate-950' };
@@ -48,7 +45,7 @@ export default function FriendsOverview({
 }: FriendsOverviewProps) {
   const [inviteStatus, setInviteStatus] = useState('');
   const friendIds = useMemo(() => friends.map((friend) => friend.id), [friends]);
-  const { rows, services, loading } = useFriendRatings(friendIds);
+  const { rows, services, avatars, loading } = useFriendRatings(friendIds);
   const insights = useMemo(() => buildFriendInsights(rows, myRatings, friendIds), [rows, myRatings, friendIds]);
 
   const sortedFriends = [...friends].sort((a, b) =>
@@ -140,9 +137,7 @@ export default function FriendsOverview({
                 <li key={friend.id} className="overflow-hidden rounded-2xl border border-sky-200/20 bg-[#17354f]">
                   <div aria-hidden="true" className={`h-16 bg-gradient-to-r opacity-80 ${avatarGradient(friend.id)}`} />
                   <div className="-mt-9 px-4 pb-4 sm:px-5">
-                    <span aria-hidden="true" className={`flex h-16 w-16 items-center justify-center rounded-full border-4 border-[#17354f] bg-gradient-to-tr text-2xl font-black text-white ${avatarGradient(friend.id)}`}>
-                      {initialOf(name)}
-                    </span>
+                    <FilmAvatar avatarId={avatars[friend.id]} name={name} seed={friend.id} className="h-16 w-16 border-4 border-[#17354f] text-2xl" />
                     <p className="mt-2 truncate text-xl font-black text-white">{name}</p>
                     <p className="text-xs text-sky-100/75">{loading ? 'Gegevens laden…' : `${insight?.ratedCount ?? 0} films beoordeeld`}</p>
 

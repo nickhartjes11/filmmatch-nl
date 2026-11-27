@@ -10,6 +10,7 @@ import type { FriendRatingRow } from './friendInsights';
 export function useFriendRatings(friendIds: readonly string[]) {
   const [rows, setRows] = useState<FriendRatingRow[]>([]);
   const [services, setServices] = useState<Record<string, string[]>>({});
+  const [avatars, setAvatars] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const friendKey = [...friendIds].sort().join(',');
 
@@ -36,6 +37,10 @@ export function useFriendRatings(friendIds: readonly string[]) {
         setRows(ratingRows.map((row) => ({ user_id: row.user_id, movie_id: Number(row.movie_id), rating: Number(row.rating), created_at: row.created_at ?? null })));
         const profiles: Array<{ id: string; streaming_services: string[] | null }> = profilesResult.data ?? [];
         setServices(Object.fromEntries(profiles.map((profile) => [profile.id, Array.isArray(profile.streaming_services) ? profile.streaming_services : []])));
+        // Apart opgehaald, zodat de rest blijft werken als de kolom avatar_id nog niet bestaat.
+        const avatarResult = await supabase.from('profiles').select('id, avatar_id').in('id', ids);
+        const avatarRows: Array<{ id: string; avatar_id: string | null }> = avatarResult.error ? [] : avatarResult.data ?? [];
+        if (active) setAvatars(Object.fromEntries(avatarRows.flatMap((row) => row.avatar_id ? [[row.id, row.avatar_id]] : [])));
       } catch {
         // Zonder deze gegevens tonen we gewoon minder details.
       } finally {
@@ -45,7 +50,7 @@ export function useFriendRatings(friendIds: readonly string[]) {
     return () => { active = false; };
   }, [friendKey]);
 
-  return { rows, services, loading };
+  return { rows, services, avatars, loading };
 }
 
 // Filmgegevens (poster, genres, IMDb) ophalen voor films die we nog niet kennen.

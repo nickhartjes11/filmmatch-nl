@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import StreamingLogo from './StreamingLogo';
-import { createSupabaseBrowserClient } from '../lib/supabase/client';
+import FilmAvatar, { FILM_AVATARS } from './FilmAvatar';
 import type { Movie, MovieRating, StreamingPlatform } from './types';
 
 interface PersonSearchResult {
@@ -14,6 +14,9 @@ interface PersonSearchResult {
 }
 
 interface ProfileViewProps {
+  avatarId: string | null;
+  // Slaat de gekozen avatar op; geeft false terug als het niet lukte.
+  onChangeAvatar: (id: string) => Promise<boolean>;
   displayName: string;
   setDisplayName: (val: string) => void;
   accountEmail: string;
@@ -56,8 +59,6 @@ interface ProfileViewProps {
 const field = 'w-full rounded-xl border border-sky-200/20 bg-[#102d46] px-3 py-2.5 text-sm text-white placeholder:text-sky-100/55 focus-visible:outline-2 focus-visible:outline-sky-300';
 const card = 'min-w-0 space-y-5 rounded-2xl border border-sky-200/20 bg-[#1b3b56] p-4 sm:p-5';
 const secondary = 'rounded-full border border-sky-200/25 px-3.5 py-2 text-xs font-bold text-sky-50 transition hover:bg-sky-200/15 focus-visible:outline-2 focus-visible:outline-sky-300';
-const avatarBucket = 'profile-avatars';
-const avatarTypes = ['image/jpeg', 'image/png', 'image/webp'];
 
 function personKey(name: string) {
   return name.trim().normalize('NFC').toLowerCase();
@@ -127,55 +128,18 @@ function ProfilePerson({ label, person, onSelect }: { label: string; person: Ret
 }
 
 export default function ProfileView({
-  displayName, setDisplayName, accountEmail, selectedPlatforms, togglePlatform, platforms,
+  avatarId, onChangeAvatar, displayName, setDisplayName, accountEmail, selectedPlatforms, togglePlatform, platforms,
   authLoading, authError, authNotice, saveProfile, goBackToPreviousView,
   onOpenWatched, onOpenFavoritesOnboarding, profileTopGenres, dislikedGenres, toggleDislikedGenre,
   genreOptions, onSelectMovieSpotlight,
   libraryWatched, movieRatings, profileFriendCount, onOpenFriends, watchedCredits,
 }: ProfileViewProps) {
   const [tab, setTab] = useState<'overview' | 'settings'>('overview');
-  const [avatarPath, setAvatarPath] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
-  const [avatarSaving, setAvatarSaving] = useState(false);
-  const [avatarError, setAvatarError] = useState('');
-  useEffect(() => {
-    const supabase = createSupabaseBrowserClient();
-    if (!supabase) return;
-    let active = true;
-    void (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user || !active) return;
-      const path = `${user.id}/avatar`;
-      const { data } = await supabase.storage.from(avatarBucket).createSignedUrl(path, 3600);
-      if (active) {
-        setAvatarPath(path);
-        setAvatarUrl(data?.signedUrl ?? '');
-      }
-    })().catch(() => {});
-    return () => { active = false; };
-  }, []);
-
-  const uploadAvatar = async (file: File) => {
-    setAvatarError('');
-    if (!avatarTypes.includes(file.type) || file.size > 3 * 1024 * 1024) {
-      setAvatarError('Kies een JPG-, PNG- of WebP-bestand van maximaal 3 MB.');
-      return;
-    }
-    const supabase = createSupabaseBrowserClient();
-    if (!supabase || !avatarPath || avatarSaving) return;
-    setAvatarSaving(true);
-    try {
-      const bucket = supabase.storage.from(avatarBucket);
-      const { error } = await bucket.upload(avatarPath, file, { upsert: true, contentType: file.type, cacheControl: '0' });
-      if (error) throw error;
-      const { data } = await bucket.createSignedUrl(avatarPath, 3600);
-      if (data?.signedUrl) setAvatarUrl(data.signedUrl);
-      else setAvatarError('Foto opgeslagen. Open je profiel opnieuw om hem te zien.');
-    } catch {
-      setAvatarError('De profielfoto kon niet worden opgeslagen. Probeer het opnieuw.');
-    } finally {
-      setAvatarSaving(false);
-    }
+  const [avatarStatus, setAvatarStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const chooseAvatar = async (id: string, label: string) => {
+    setAvatarStatus(null);
+    const saved = await onChangeAvatar(id);
+    setAvatarStatus(saved ? { tone: 'ok', text: `${label} is nu je avatar.` } : { tone: 'error', text: 'Je avatar kon niet worden opgeslagen. Probeer het opnieuw.' });
   };
 
   const watched = [...new Map(libraryWatched.map((movie) => [movie.id, movie])).values()];
@@ -230,9 +194,16 @@ export default function ProfileView({
           <button type="button" onClick={goBackToPreviousView} className={secondary + ' absolute right-4 top-4 bg-[#10283e]/85 sm:right-8 sm:top-8'}>← Terug</button>
           <div className="flex flex-wrap items-end justify-between gap-4 pt-12 sm:flex-nowrap">
             <div className="flex min-w-0 items-center gap-4 sm:gap-6">
-              <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-sky-200/40 bg-[#28536f] text-2xl font-black sm:h-24 sm:w-24 sm:text-4xl">
-                {avatarUrl ? <Image src={avatarUrl} alt="" fill unoptimized sizes="(min-width: 640px) 96px, 64px" className="object-cover" /> : displayName.trim().charAt(0).toUpperCase() || '?'}
-              </div>
+              <button
+                type="button"
+                onClick={() => setTab('settings')}
+                title="Kies je filmavatar"
+                aria-label="Kies je filmavatar"
+                className="group relative shrink-0 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
+              >
+                <FilmAvatar avatarId={avatarId} name={displayName} className="h-16 w-16 border-2 border-white/30 text-2xl shadow-lg shadow-black/30 sm:h-24 sm:w-24 sm:text-4xl" />
+                <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 items-center justify-center rounded-full border-2 border-[#10283e] bg-rose-500 text-xs text-white transition group-hover:scale-110">✎</span>
+              </button>
               <div className="min-w-0">
                 <h1 className="break-words text-2xl font-black tracking-tight sm:text-4xl">{displayName.trim() || 'Mijn profiel'}</h1>
                 <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-sky-50 sm:text-base">
@@ -282,21 +253,38 @@ export default function ProfileView({
           </div>
         ) : (
           <>
+        <section aria-labelledby="profile-avatar" className={card}>
+          <div>
+            <h2 id="profile-avatar" className="text-lg font-black tracking-tight">Kies je filmavatar</h2>
+            <p className="text-sm text-sky-100/80">Je vrienden zien deze avatar bij Mijn vrienden en Samen kijken. Je keuze wordt meteen opgeslagen.</p>
+          </div>
+          <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-8">
+            {FILM_AVATARS.map((avatar) => {
+              const active = avatar.id === avatarId;
+              return (
+                <li key={avatar.id}>
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => void chooseAvatar(avatar.id, avatar.label)}
+                    className={'group flex w-full flex-col items-center gap-1.5 rounded-2xl p-2 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ' + (active ? 'bg-sky-200/15' : 'hover:bg-sky-200/10')}
+                  >
+                    <span className={'relative rounded-full transition group-hover:scale-105 ' + (active ? 'ring-4 ring-rose-500 ring-offset-2 ring-offset-[#1b3b56]' : '')}>
+                      <FilmAvatar avatarId={avatar.id} name={avatar.label} className="h-14 w-14 sm:h-16 sm:w-16" />
+                      {active && <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-xs font-black text-white">✓</span>}
+                    </span>
+                    <span className={'text-center text-[11px] leading-tight ' + (active ? 'font-bold text-white' : 'text-sky-100/80')}>{avatar.label}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          {avatarStatus && <p role={avatarStatus.tone === 'error' ? 'alert' : 'status'} className={'text-sm ' + (avatarStatus.tone === 'error' ? 'text-rose-200' : 'text-emerald-200')}>{avatarStatus.text}</p>}
+        </section>
+
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
           <section aria-labelledby="profile-account" className={card}>
             <h2 id="profile-account" className="text-lg font-black tracking-tight">Mijn account</h2>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <label className={secondary + ' cursor-pointer focus-within:outline-2 focus-within:outline-sky-300'}>
-                {avatarSaving ? 'Foto opslaan…' : 'Profielfoto wijzigen'}
-                <input className="sr-only" type="file" accept={avatarTypes.join(',')} disabled={!avatarPath || avatarSaving} onChange={(event) => {
-                  const file = event.currentTarget.files?.[0];
-                  event.currentTarget.value = '';
-                  if (file) void uploadAvatar(file);
-                }} />
-              </label>
-            </div>
-            {avatarError && <p role="alert" className="text-sm text-rose-200">{avatarError}</p>}
 
             <label className="block space-y-1.5 text-sm font-semibold">
               <span>Gebruikersnaam</span>
@@ -380,3 +368,4 @@ export default function ProfileView({
     </main>
   );
 }
+ 

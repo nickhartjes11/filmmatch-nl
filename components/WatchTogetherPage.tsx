@@ -8,7 +8,7 @@ import StreamingLogo from './StreamingLogo';
 import type { Movie, StreamingPlatform } from './types';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
-import { avatarGradient } from '../lib/friends/useFriendData';
+import FilmAvatar from './FilmAvatar';
 
 interface PersonProfile {
   id: string;
@@ -24,6 +24,7 @@ interface WatchTogetherPageProps {
   initialFriendId?: string;
   currentUserId: string | null;
   currentUserName: string;
+  myAvatarId?: string | null;
   myWatchlist: Movie[];
   myStreamingServices: string[];
   // Jouw volledige smaakprofiel (dezelfde als bij Aanbevolen).
@@ -136,16 +137,8 @@ function imageUrl(path: string | undefined, size: 'original' | 'w500') {
   return path?.startsWith('/') ? 'https://image.tmdb.org/t/p/' + size + path : path;
 }
 
-function Avatar({ id, name, size = 'h-9 w-9 text-sm' }: { id: string; name: string; size?: string }) {
-  return (
-    <span aria-hidden="true" className={`flex shrink-0 items-center justify-center rounded-full bg-gradient-to-tr font-black text-white ${size} ${avatarGradient(id)}`}>
-      {name.trim().charAt(0).toUpperCase() || '?'}
-    </span>
-  );
-}
-
 export default function WatchTogetherPage({
-  initialFriendId = '', currentUserId, currentUserName, myWatchlist, myStreamingServices, myMatchPreferences, friends, platforms,
+  initialFriendId = '', currentUserId, currentUserName, myAvatarId, myWatchlist, myStreamingServices, myMatchPreferences, friends, platforms,
   onSelectMovieSpotlight, onToggleWatchlist,
 }: WatchTogetherPageProps) {
   const [memberIds, setMemberIds] = useState<string[]>(initialFriendId ? [initialFriendId] : []);
@@ -183,6 +176,23 @@ export default function WatchTogetherPage({
   const [results, setResults] = useState<{ query: string; movies: Movie[] | null } | null>(null);
   const [unseenCheck, setUnseenCheck] = useState<{ key: string; allowedIds: Set<number> | null; permissionDenied?: boolean } | null>(null);
   const [checkAttempt, setCheckAttempt] = useState(0);
+  const [friendAvatars, setFriendAvatars] = useState<Record<string, string>>({});
+  const friendIdKey = friends.map((friend) => friend.id).sort().join(',');
+
+  // Filmavatars van je vrienden (apart, zodat alles blijft werken zonder de kolom avatar_id).
+  useEffect(() => {
+    if (!friendIdKey) return;
+    let active = true;
+    void (async () => {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) return;
+      const { data: rows, error } = await supabase.from('profiles').select('id, avatar_id').in('id', friendIdKey.split(','));
+      if (!active || error) return;
+      const list: Array<{ id: string; avatar_id: string | null }> = rows ?? [];
+      setFriendAvatars(Object.fromEntries(list.flatMap((row) => row.avatar_id ? [[row.id, row.avatar_id]] : [])));
+    })().catch(() => {});
+    return () => { active = false; };
+  }, [friendIdKey]);
   const group = currentUserId && memberKey ? currentUserId + ':' + memberKey : '';
   const data = session?.group === group ? session : null;
 
@@ -494,12 +504,12 @@ export default function WatchTogetherPage({
         {friends.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 py-1 pl-1 pr-3 text-sm font-bold backdrop-blur-md">
-              <Avatar id={currentUserId || 'me'} name={currentUserName} size="h-8 w-8 text-sm" /> Jij
+              <FilmAvatar avatarId={myAvatarId} name={currentUserName} seed={currentUserId || undefined} className="h-8 w-8 text-sm" /> Jij
             </span>
             {members.map((member) => (
               <span key={member.id} className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 py-1 pl-1 pr-1.5 text-sm font-bold backdrop-blur-md">
                 <span aria-hidden="true" className="-ml-0.5 text-sky-200/70">+</span>
-                <Avatar id={member.id} name={member.name} size="h-8 w-8 text-sm" />
+                <FilmAvatar avatarId={friendAvatars[member.id]} name={member.name} seed={member.id} className="h-8 w-8 text-sm" />
                 <span className="max-w-32 truncate">{member.name}</span>
                 <button
                   type="button"

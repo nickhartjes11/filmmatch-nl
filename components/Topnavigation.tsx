@@ -14,6 +14,7 @@ import type {
   StreamingPlatform,
 } from './types';
 
+import FilmAvatar, { findFilmAvatar } from './FilmAvatar';
 export interface TopNavigationProps {
   libraryView: LibraryView;
   discoveryMode: DiscoveryMode;
@@ -21,6 +22,7 @@ export interface TopNavigationProps {
   watchTogetherActive: boolean;
   profileActive: boolean;
   displayName: string;
+  avatarId?: string | null;
   watchlistCount: number;
   selectedPlatforms: string[];
   minimumImdbRating: number;
@@ -107,6 +109,7 @@ export default function TopNavigation({
   watchTogetherActive,
   profileActive,
   displayName,
+  avatarId,
   watchlistCount,
   selectedPlatforms,
   platforms,
@@ -337,10 +340,14 @@ export default function TopNavigation({
               title="Jouw profiel en voorkeuren"
               onClick={() => navigate(onOpenProfile)}
             >
-              <span className="fm-avatar" aria-hidden="true">
-                {displayName.trim().slice(0, 1).toUpperCase() ||
-                  'U'}
-              </span>
+              {findFilmAvatar(avatarId) ? (
+                <FilmAvatar avatarId={avatarId} name={displayName} className="h-[30px] w-[30px]" />
+              ) : (
+                <span className="fm-avatar" aria-hidden="true">
+                  {displayName.trim().slice(0, 1).toUpperCase() ||
+                    'U'}
+                </span>
+              )}
 
               <span className="fm-profile-name">
                 {displayName || 'Jouw profiel'}

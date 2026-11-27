@@ -7,6 +7,8 @@ export interface MovieTasteSignals {
   rating?: string | number | null;
   rating_source?: 'IMDb' | 'TMDb' | null;
   imdb_votes?: number | null;
+  // Andere films uit dezelfde reeks (bijvoorbeeld alle Dune-films).
+  collection_movie_ids?: readonly number[];
 }
 
 export interface RatedMovieTasteSignals extends MovieTasteSignals {
@@ -40,6 +42,8 @@ const IMDB_RANGE = 1.5;
 const IMDB_VOTE_CONFIDENCE = 5000;
 // Eén aanbevelende film die je een 10 gaf, telt voor zoveel "zekerheid" (0 tot 1).
 const SEED_STRENGTH = 0.6;
+// Een nieuw deel in een reeks die je goed vond, zegt nog meer dan een losse aanbeveling.
+const COLLECTION_STRENGTH = 0.8;
 // Boven deze score stijgt hij nog maar half zo snel, zodat 90+ echt bijzonder blijft.
 const HIGH_SCORE_KNEE = 85;
 const HIGH_SCORE_SLOPE = 0.5;
@@ -136,14 +140,18 @@ function qualitySignal(movie: MovieTasteSignals): number | null {
 
 // 0 tot 1: hoe sterk deze film wordt aangeraden op basis van films die de gebruiker goed vond.
 function seedSignal(
-  movieId: number, recommendedBy: ReadonlyMap<number, readonly number[]> | undefined,
+  movie: MovieTasteSignals, recommendedBy: ReadonlyMap<number, readonly number[]> | undefined,
   judgments: Map<number, { movie: MovieTasteSignals; weight: number }>
 ): number {
-  const seeds = recommendedBy?.get(movieId) ?? [];
+  // Aanbevolen op basis van een film die je goed vond, of een nieuw deel in een reeks die je goed vond.
+  const strengths = new Map<number, number>();
+  (recommendedBy?.get(movie.id) ?? []).forEach((id) => strengths.set(id, SEED_STRENGTH));
+  (movie.collection_movie_ids ?? []).forEach((id) => strengths.set(id, COLLECTION_STRENGTH));
   let remainingDoubt = 1;
-  new Set(seeds).forEach((seedId) => {
+  strengths.forEach((strength, seedId) => {
+    if (seedId === movie.id) return;
     const weight = judgments.get(seedId)?.weight ?? 0;
-    if (weight > 0) remainingDoubt *= 1 - weight * SEED_STRENGTH;
+    if (weight > 0) remainingDoubt *= 1 - weight * strength;
   });
   return 1 - remainingDoubt;
 }
@@ -176,7 +184,7 @@ export function calculateMatchScore(movie: MovieTasteSignals, preferences: Match
   const confidence = 0.5 + 0.5 * (judgments.size / (judgments.size + 3));
 
   // 2. Aanbevolen door TMDB op basis van een film die de gebruiker goed vond.
-  const seed = seedSignal(movie.id, preferences?.recommendedBy, judgments);
+  const seed = seedSignal(movie, preferences?.recommendedBy, judgments);
 
   // 3. Kwaliteit volgens IMDb.
   const quality = qualitySignal(movie) ?? 0;
@@ -223,6 +231,17 @@ export function explainMatch(movie: MovieTasteSignals, preferences: MatchPrefere
   const excluded = new Set((preferences.dislikedGenres || []).map(normalize).filter(Boolean));
   const excludedGenre = (movie.genres || []).find((genre) => excluded.has(normalize(genre)));
   if (excludedGenre) return `Bevat ${excludedGenre.toLocaleLowerCase()}, een genre dat je liever niet ziet`;
+
+  // 1a. Nieuw deel in een reeks die de gebruiker goed vond.
+  const siblingIds = new Set(movie.collection_movie_ids ?? []);
+  const siblings = likedJudgments.filter(({ movie: judged }) => siblingIds.has(judged.id));
+  if (siblings.length) {
+    const best = siblings[0].movie;
+    const bestRating = ratings.find((item) => item.id === best.id)?.rating;
+    return bestRating !== undefined
+      ? `Nieuw deel in de reeks van ${best.title}, die je een ${formatRating(bestRating)} gaf`
+      : `Nieuw deel in de reeks van ${best.title}, die je leuk vond`;
+  }
 
   // 1. Aanbevolen op basis van films die de gebruiker goed vond.
   const seedIds = new Set(preferences.recommendedBy?.get(movie.id) ?? []);

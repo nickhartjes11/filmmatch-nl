@@ -241,6 +241,7 @@ export default function HeroSpotlight({
           rating: displayedMovie.rating,
           rating_source: displayedMovie.rating_source,
           imdb_votes: displayedMovie.imdb_votes,
+          collection_movie_ids: displayedMovie.collection_movie_ids,
         },
         matchPreferences
       )
@@ -258,6 +259,7 @@ export default function HeroSpotlight({
           rating: displayedMovie.rating,
           rating_source: displayedMovie.rating_source,
           imdb_votes: displayedMovie.imdb_votes,
+          collection_movie_ids: displayedMovie.collection_movie_ids,
         },
         matchPreferences
       )
@@ -579,3 +581,14 @@ export default function HeroSpotlight({
     </>
   );
 }
+
+
+
+
+
+
+
+
+
+
+ 

@@ -652,6 +652,7 @@ export default function MovieGrid({
           rating: movie.rating,
           rating_source: movie.rating_source,
           imdb_votes: movie.imdb_votes,
+          collection_movie_ids: movie.collection_movie_ids,
         },
         matchPreferences
       );
@@ -672,6 +673,7 @@ export default function MovieGrid({
           rating: movie.rating,
           rating_source: movie.rating_source,
           imdb_votes: movie.imdb_votes,
+          collection_movie_ids: movie.collection_movie_ids,
         },
         matchPreferences
       ),

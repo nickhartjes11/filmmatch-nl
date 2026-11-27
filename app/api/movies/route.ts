@@ -93,30 +93,56 @@ async function withImdbVotes<T extends { imdb_id?: string | null }>(movies: T[])
   return movies.map((movie) => ({ ...movie, imdb_votes: movie?.imdb_id ? votes.get(movie.imdb_id) ?? null : null }));
 }
 
-// TMDB geeft standaard de wereldwijde releasedatum (vaak de Amerikaanse). Voor de bioscooppagina
-// willen we de Nederlandse bioscooppremière, zodat "Nieuw deze week" en "Binnenkort" kloppen.
-async function withDutchReleaseDates<T extends { id: number }>(movies: T[], apiKey: string): Promise<Array<T & { nl_release_date: string | null }>> {
-  return Promise.all(movies.map(async (movie) => {
+// Extra informatie voor de bioscooppagina, in één aanvraag per film:
+// - de Nederlandse bioscooppremière (TMDB geeft standaard de wereldwijde, vaak Amerikaanse datum),
+//   zodat "Nieuw deze week" en "Binnenkort" kloppen;
+// - de andere films uit dezelfde reeks (bijvoorbeeld alle Dune-films), voor de matchscore.
+async function withCinemaDetails<T extends { id: number }>(movies: T[], apiKey: string): Promise<Array<T & { nl_release_date: string | null; collection_movie_ids: number[] }>> {
+  const details = await Promise.all(movies.map(async (movie) => {
     try {
       const response = await fetchWithTimeout(
-        `https://api.themoviedb.org/3/movie/${movie.id}/release_dates?api_key=${apiKey}`,
+        `https://api.themoviedb.org/3/movie/${movie.id}?api_key=${apiKey}&append_to_response=release_dates`,
         { next: { revalidate: 86400 } },
         2500
       );
-      if (!response.ok) return { ...movie, nl_release_date: null };
+      if (!response.ok) return { nlReleaseDate: null, collectionId: null };
       const data = await response.json();
-      const dutch = (data.results || []).find((entry: any) => entry.iso_3166_1 === 'NL');
+      const dutch = (data.release_dates?.results || []).find((entry: any) => entry.iso_3166_1 === 'NL');
       // Type 2 = beperkte bioscooprelease, type 3 = bioscooprelease.
       const theatrical = (dutch?.release_dates || [])
         .filter((release: any) => release.type === 2 || release.type === 3)
         .map((release: any) => String(release.release_date || '').slice(0, 10))
         .filter((date: string) => /^\d{4}-\d{2}-\d{2}$/.test(date))
         .sort();
-      return { ...movie, nl_release_date: theatrical[0] ?? null };
+      const collectionId = Number(data.belongs_to_collection?.id);
+      return { nlReleaseDate: theatrical[0] ?? null, collectionId: Number.isSafeInteger(collectionId) && collectionId > 0 ? collectionId : null };
     } catch {
-      return { ...movie, nl_release_date: null };
+      return { nlReleaseDate: null, collectionId: null };
     }
   }));
+
+  const collectionIds = [...new Set(details.map((item) => item.collectionId).filter((id): id is number => id !== null))];
+  const collectionParts = new Map<number, number[]>();
+  await Promise.all(collectionIds.map(async (collectionId) => {
+    try {
+      const response = await fetchWithTimeout(
+        `https://api.themoviedb.org/3/collection/${collectionId}?api_key=${apiKey}`,
+        { next: { revalidate: 86400 } },
+        2500
+      );
+      if (!response.ok) return;
+      const data = await response.json();
+      collectionParts.set(collectionId, (data.parts || []).map((part: any) => Number(part.id)).filter((id: number) => Number.isSafeInteger(id)));
+    } catch {
+      // Zonder reeks-info werkt de matchscore gewoon zoals voorheen.
+    }
+  }));
+
+  return movies.map((movie, index) => {
+    const { nlReleaseDate, collectionId } = details[index];
+    const parts = collectionId !== null ? collectionParts.get(collectionId) ?? [] : [];
+    return { ...movie, nl_release_date: nlReleaseDate, collection_movie_ids: parts.filter((id) => id !== movie.id) };
+  });
 }
 
 function todayInAmsterdam(): string {
@@ -784,7 +810,7 @@ export async function GET(request: Request) {
     if (cinemaList) {
       // Nu te zien: al in de Nederlandse bioscoop. Binnenkort: komt in Nederland nog uit.
       const today = todayInAmsterdam();
-      const dated = await withDutchReleaseDates(providerFilteredMovies, apiKey);
+      const dated = await withCinemaDetails(providerFilteredMovies, apiKey);
       finalMovies = dated.filter((movie: any) => {
         const release = movie.nl_release_date || movie.release_date || '';
         if (upcoming) return release > today;

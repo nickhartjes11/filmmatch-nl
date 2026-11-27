@@ -149,8 +149,6 @@ function FilmMatchApp() {
     setLibrarySort(sort);
     try { localStorage.setItem(LIBRARY_SORT_STORAGE_PREFIX + libraryView, sort); } catch { /* geen opslag beschikbaar */ }
   };
-  // Watchlist: alleen films tonen die op jouw aangevinkte diensten staan.
-  const [onlyAvailable, setOnlyAvailable] = useState(false);
   const [library, setLibrary] = useState<{ watchlist: Movie[]; watched: Movie[] }>({ watchlist: [], watched: [] });
 
   const [loadedMovies, setLoadedMovies] = useState<Movie[]>([]);
@@ -972,9 +970,6 @@ function FilmMatchApp() {
   const filteredMovies = useMemo(() => {
     const watchedIds = new Set(library.watched.map((m) => m.id));
     let catalog = libraryView === 'watchlist' ? [...library.watchlist] : libraryView === 'watched' ? [...library.watched] : movies;
-    if (libraryView === 'watchlist' && onlyAvailable && selectedPlatforms.length) {
-      catalog = catalog.filter((movie) => movie.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name)));
-    }
 
     if (librarySort === 'rating') {
       const sortRating = (movie: Movie) =>
@@ -998,7 +993,7 @@ function FilmMatchApp() {
       const isUnwatched = (libraryView !== 'discover' && !isCinema) || (libraryView === 'discover' && Boolean(searchQuery.trim())) || !watchedIds.has(m.id);
       return matchQuery && matchesFilters && isUnwatched;
     });
-  }, [movies, library, libraryView, searchQuery, selectedPerson, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, librarySort, ratingsByMovieId, matchPreferences, onlyAvailable]);
+  }, [movies, library, libraryView, searchQuery, selectedPerson, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, librarySort, ratingsByMovieId, matchPreferences]);
 
   const visibleMovies = filteredMovies.slice(0, visibleMovieLimit);
   const spotlightMovie = spotlightMovieId ? (selectedSpotlightMovie || visibleMovies.find((m) => m.id === spotlightMovieId) || null) : null;
@@ -1366,13 +1361,8 @@ function FilmMatchApp() {
               ) : visibleMovies.length === 0 && !showRecommendationRows && !((isCinemaRequest || isWatchlist) && selectedSpotlightMovie) ? (
                 <div className="py-24 text-center space-y-2">
                   <p className="text-sm font-bold text-white">
-                    {libraryView === 'watched' ? 'Je hebt nog geen films als gezien gemarkeerd' : libraryView === 'watchlist' ? (onlyAvailable && library.watchlist.length ? 'Geen films uit je watchlist op jouw diensten' : 'Je watchlist is leeg') : 'Geen films gevonden'}
+                    {libraryView === 'watched' ? 'Je hebt nog geen films als gezien gemarkeerd' : libraryView === 'watchlist' ? 'Je watchlist is leeg' : 'Geen films gevonden'}
                   </p>
-                  {libraryView === 'watchlist' && onlyAvailable && library.watchlist.length > 0 && (
-                    <button type="button" onClick={() => setOnlyAvailable(false)} className="text-xs font-semibold text-sky-200 underline underline-offset-2 hover:text-white">
-                      Toon alle films op je watchlist
-                    </button>
-                  )}
                 </div>
               ) : (
                 <>
@@ -1401,22 +1391,9 @@ function FilmMatchApp() {
                           {libraryView === 'watchlist' ? (showLibraryBanner ? 'Bewaarde films' : 'Watchlist') : isWatched ? (showLibraryBanner ? 'Bekeken films' : 'Gezien') : 'In de bioscoop'}
                         </h2>
                         <span className="text-xs text-slate-400">
-                          {libraryView === 'watchlist'
-                            ? (onlyAvailable ? `${filteredMovies.length} van ${library.watchlist.length}` : library.watchlist.length)
-                            : libraryView === 'watched' ? library.watched.length : visibleMovies.length} films
+                          {libraryView === 'watchlist' ? library.watchlist.length : libraryView === 'watched' ? library.watched.length : visibleMovies.length} films
                         </span>
                       </div>
-                      <div className="flex max-w-full flex-wrap items-center gap-1">
-                      {isWatchlist && selectedPlatforms.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setOnlyAvailable((current) => !current)}
-                          aria-pressed={onlyAvailable}
-                          className={`mr-2 rounded-full border px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${onlyAvailable ? 'border-emerald-300/50 bg-emerald-400/15 text-emerald-100' : 'border-white/15 text-slate-300 hover:bg-white/5 hover:text-white'}`}
-                        >
-                          {onlyAvailable && <span aria-hidden="true">✓ </span>}Alleen nu te kijken
-                        </button>
-                      )}
                       <div className="flex max-w-full flex-wrap items-center gap-1" role="group" aria-label="Films sorteren">
                         <button type="button" onClick={() => chooseLibrarySort('default')} aria-pressed={librarySort === 'default'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'default' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
                           {libraryView === 'cinema' ? 'Populair' : 'Recent'}
@@ -1427,7 +1404,6 @@ function FilmMatchApp() {
                         <button type="button" onClick={() => chooseLibrarySort('match')} aria-pressed={librarySort === 'match'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'match' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
                           Beste match
                         </button>
-                      </div>
                       </div>
                     </div>
                   )}

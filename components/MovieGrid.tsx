@@ -838,6 +838,15 @@ export default function MovieGrid({
   const availablePlatforms = new Set(selectedPlatforms);
   const isUnavailable = (movie: Movie) =>
     libraryView === 'watchlist' && availablePlatforms.size > 0 && !movie.providers?.some((provider) => availablePlatforms.has(provider.provider_name));
+  // Watchlist: eerst wat je nu kunt kijken, daaronder apart wat niet op jouw diensten staat.
+  const unavailableMovies = displayedMovies.filter(isUnavailable);
+  const movieSections: Array<{ key: string; title?: string; hint?: string; movies: Movie[] }> =
+    libraryView === 'watchlist' && unavailableMovies.length
+      ? [
+          { key: 'available', title: 'Nu te kijken', movies: displayedMovies.filter((movie) => !isUnavailable(movie)) },
+          { key: 'unavailable', title: 'Niet op jouw diensten', hint: 'vink een dienst aan in de menubalk om ze te kunnen kijken', movies: unavailableMovies },
+        ].filter((section) => section.movies.length > 0)
+      : [{ key: 'all', movies: displayedMovies }];
   const removeFromWatchlist = (movie: Movie) => {
     onToggleWatchlist(movie);
     setRemovedFromWatchlist(movie);
@@ -864,8 +873,17 @@ export default function MovieGrid({
         </div>
       )}
 
+      {movieSections.map((section) => (
+      <div key={section.key} className="space-y-3">
+      {section.title && (
+        <div className={`flex items-baseline gap-2.5 ${section.key === 'unavailable' && movieSections.length > 1 ? 'border-t border-sky-200/15 pt-6' : ''}`}>
+          <h3 className="text-base font-bold tracking-tight text-slate-100">{section.title}</h3>
+          <span className="text-xs text-slate-400">{section.movies.length} {section.movies.length === 1 ? 'film' : 'films'}</span>
+          {section.hint && <span className="text-xs text-slate-400">· {section.hint}</span>}
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4">
-        {displayedMovies.map((movie) => (
+        {section.movies.map((movie) => (
           <MovieCard
             key={movie.id}
             movie={movie}
@@ -885,6 +903,8 @@ export default function MovieGrid({
           />
         ))}
       </div>
+      </div>
+      ))}
     </section>
   );
 }

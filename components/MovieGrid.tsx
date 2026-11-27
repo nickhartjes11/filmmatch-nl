@@ -5,7 +5,7 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, 
 import MovieRatingControl from './MovieRatingControl';
 import StreamingLogo from './StreamingLogo';
 import type { DiscoveryMode, LibraryView, Movie } from './types';
-import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
+import { calculateMatchScore, explainMatch, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -236,6 +236,9 @@ export function MovieCard({
         <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[10px] text-slate-300">
           <span>{[movie.release_date?.split('-')[0], movie.genres?.[0] || 'Film', formatFilmRuntime(movie.runtime, movie.id)].filter(Boolean).join(' · ')}</span>
         </div>
+        {showMatchScore && movie.match_reason && (
+          <p className="line-clamp-2 text-[10px] font-medium leading-snug text-sky-200">{movie.match_reason}</p>
+        )}
         <div className="flex min-h-5 flex-wrap items-center gap-1.5">
           {movie.providers?.slice(0, 2).map((provider) => (
             <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className="h-5 w-5 rounded shadow-sm" />
@@ -575,6 +578,7 @@ export default function MovieGrid({
   const synchronizedMovies = useMemo(() => {
     return movies.map((movie) => ({
       ...movie,
+      match_reason: explainMatch({ ...movie, genres: movie.genres || [] }, matchPreferences),
       match_percentage: baseMatchMap.get(movie.id) ?? calculateMatchScore(
         {
           id: movie.id,
@@ -622,7 +626,7 @@ export default function MovieGrid({
           if (maxRuntimeMinutes !== null && runtime > maxRuntimeMinutes) continue;
         }
         const score = baseMatchMap.get(movie.id) ?? calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences);
-        row.push({ ...movie, match_percentage: score });
+        row.push({ ...movie, match_percentage: score, match_reason: explainMatch({ ...movie, genres: movie.genres || [] }, matchPreferences) });
       }
       row.sort((a, b) => {
         if (request.parameter === 'imdb') return Number(b.rating) - Number(a.rating);

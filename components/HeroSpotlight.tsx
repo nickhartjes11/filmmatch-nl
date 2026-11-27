@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import StreamingLogo from './StreamingLogo';
 import type { FriendActivityItem, Movie } from './types';
-import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
+import { calculateMatchScore, explainMatch, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -236,6 +236,20 @@ export default function HeroSpotlight({
     : displayedMovie.match_percentage ?? (friendActivity ? null : 88);
 
   const matchBand = matchScore === null ? null : getMatchColorBand(matchScore);
+  const matchReason = matchPreferences && !friendActivity
+    ? explainMatch(
+        {
+          id: displayedMovie.id,
+          title: displayedMovie.title,
+          genres: displayedMovie.genres || [],
+          director: displayedMovie.director,
+          cast: displayedMovie.cast,
+          rating: displayedMovie.rating,
+          rating_source: displayedMovie.rating_source,
+        },
+        matchPreferences
+      )
+    : null;
 
   const handlePrevTip = () => {
     setUserPausedTips(true);
@@ -423,6 +437,12 @@ export default function HeroSpotlight({
               )}
             </div>
 
+            {matchReason && matchScore !== null && (
+              <p className="max-w-xl rounded-xl border border-white/10 bg-[#133650]/75 px-3 py-2 text-sm leading-relaxed text-sky-50 backdrop-blur-md">
+                <span className="font-semibold text-white">Waarom deze film?</span> {matchReason}.
+              </p>
+            )}
+
             {friendActivity && (
               <div className="flex flex-wrap items-center gap-2 pt-1 text-sm text-sky-100">
                 <span aria-hidden="true" className={`flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr text-xs font-black text-white ${friendActivity.avatarGradient || 'from-sky-500 to-indigo-600'}`}>
@@ -551,3 +571,4 @@ export default function HeroSpotlight({
 
 
 
+ 

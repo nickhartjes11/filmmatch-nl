@@ -1,5 +1,6 @@
 export interface MovieTasteSignals {
   id: number;
+  title?: string;
   genres: readonly string[];
   director?: string | null;
   cast?: readonly string[];
@@ -177,5 +178,75 @@ export function calculateMatchScore(movie: MovieTasteSignals, preferences: Match
   if (ownJudgment !== undefined && ownJudgment < 0) score = Math.min(score, REJECTED_MOVIE_CEILING);
 
   return Math.round(clamp(score, 1, 99));
+}
+
+function listTitles(titles: readonly string[]): string {
+  if (titles.length <= 1) return titles[0] ?? '';
+  return titles.slice(0, -1).join(', ') + ' en ' + titles[titles.length - 1];
+}
+
+function formatRating(rating: number): string {
+  return String(Math.round(rating * 10) / 10).replace('.', ',');
+}
+
+// Eén korte zin die uitlegt waarom een film (niet) bij de gebruiker past, of null als er niets zinnigs te zeggen valt.
+export function explainMatch(movie: MovieTasteSignals, preferences: MatchPreferences | null | undefined): string | null {
+  if (!preferences) return null;
+  const favorites = Array.isArray(preferences.favoriteMovies) ? preferences.favoriteMovies : [];
+  const ratings = Array.isArray(preferences.ratedMovies) ? preferences.ratedMovies : [];
+  const dislikes = Array.isArray(preferences.dislikedMovies) ? preferences.dislikedMovies : [];
+  const judgments = collectJudgments(favorites, ratings, dislikes);
+  const likedJudgments = [...judgments.values()]
+    .filter(({ movie: judged, weight }) => weight > 0 && judged.id !== movie.id && Boolean(judged.title))
+    .sort((a, b) => b.weight - a.weight);
+
+  // Eerst de negatieve redenen: die wil je als gebruiker zeker weten.
+  const ownJudgment = judgments.get(movie.id)?.weight;
+  if (ownJudgment !== undefined && ownJudgment < 0) return 'Je gaf eerder aan dat deze film niet bij je past';
+  const excluded = new Set((preferences.dislikedGenres || []).map(normalize).filter(Boolean));
+  const excludedGenre = (movie.genres || []).find((genre) => excluded.has(normalize(genre)));
+  if (excludedGenre) return `Bevat ${excludedGenre.toLocaleLowerCase()}, een genre dat je liever niet ziet`;
+
+  // 1. Aanbevolen op basis van films die de gebruiker goed vond.
+  const seedIds = new Set(preferences.recommendedBy?.get(movie.id) ?? []);
+  const seeds = likedJudgments.filter(({ movie: judged }) => seedIds.has(judged.id));
+  if (seeds.length) {
+    const ownRating = ratings.find((item) => item.id === seeds[0].movie.id)?.rating;
+    if (seeds.length === 1 && ownRating !== undefined && ownRating >= 8) return `Omdat je ${seeds[0].movie.title} een ${formatRating(ownRating)} gaf`;
+    return `Omdat je ${listTitles(seeds.slice(0, 2).map(({ movie: judged }) => judged.title!))} leuk vond`;
+  }
+
+  // 2. Regisseur.
+  if (movie.director) {
+    const director = normalize(movie.director);
+    if ((preferences.favoriteDirectors || []).some((name) => normalize(name) === director)) return `Van ${movie.director}, een van je favoriete regisseurs`;
+    const sameDirector = likedJudgments.find(({ movie: judged }) => judged.director && normalize(judged.director) === director);
+    if (sameDirector) return `Van ${movie.director}, de regisseur van ${sameDirector.movie.title}`;
+  }
+
+  // 3. Acteurs, in volgorde van de aftiteling.
+  const favoriteCast = new Set((preferences.favoriteCast || []).map(normalize));
+  for (const actor of movie.cast || []) {
+    if (favoriteCast.has(normalize(actor))) return `Met ${actor}, een van je favoriete acteurs`;
+  }
+  for (const actor of (movie.cast || []).slice(0, 4)) {
+    const sameActor = likedJudgments.find(({ movie: judged }) => (judged.cast || []).some((name) => normalize(name) === normalize(actor)));
+    if (sameActor) return `Met ${actor}, bekend uit ${sameActor.movie.title}`;
+  }
+
+  // 4. Genres die de gebruiker vaak goed vindt.
+  const genreWeights = balanceGenreExposure(createTraitWeights(judgments, (item) => item.genres || []), preferences.offeredMovies || []);
+  const likedGenres = [...new Set(movie.genres || [])]
+    .map((genre) => ({ genre, weight: genreWeights.get(normalize(genre)) ?? 0 }))
+    .filter(({ weight }) => weight >= 0.15)
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, 2)
+    .map(({ genre }) => genre.toLocaleLowerCase());
+  if (likedGenres.length) return `Past bij je smaak voor ${listTitles(likedGenres)}`;
+
+  // 5. Kwaliteit.
+  const quality = qualitySignal(movie);
+  if (quality !== null && quality >= 0.8) return `Hoog gewaardeerd op IMDb (${String(movie.rating).replace('.', ',')})`;
+  return null;
 }
  

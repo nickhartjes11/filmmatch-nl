@@ -33,6 +33,13 @@ function formatFilmRuntime(runtime: unknown, movieId: number): string | null {
   return minutes ? `${Math.round(minutes)} min` : null;
 }
 
+// Bijvoorbeeld 1.260.529 -> "1,3 mln", 28.485 -> "28k", 640 -> "640".
+function formatVotes(votes: number): string {
+  if (votes >= 1_000_000) return `${(votes / 1_000_000).toFixed(1).replace('.', ',')} mln`;
+  if (votes >= 1_000) return `${Math.round(votes / 1_000)}k`;
+  return String(votes);
+}
+
 export interface EditorialTip {
   tmdbId: number;
   headline: string;
@@ -422,6 +429,9 @@ export default function HeroSpotlight({
                     IMDb
                   </span>
                   <span>{displayedMovie.rating}</span>
+                  {typeof displayedMovie.imdb_votes === 'number' && displayedMovie.imdb_votes > 0 && (
+                    <span className="font-medium text-sky-100/80">· {formatVotes(displayedMovie.imdb_votes)} stemmen</span>
+                  )}
                 </span>
               )}
 
@@ -563,14 +573,3 @@ export default function HeroSpotlight({
     </>
   );
 }
-
-
-
-
-
-
-
-
-
-
- 

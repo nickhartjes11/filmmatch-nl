@@ -1306,6 +1306,7 @@ function FilmMatchApp() {
               currentUserName={displayName || 'Jij'}
               myWatchlist={library.watchlist}
               myStreamingServices={selectedPlatforms}
+              myMatchPreferences={matchPreferences}
               friends={friendsList}
               platforms={FIVE_PLATFORMS}
               onSelectMovieSpotlight={(id) => {

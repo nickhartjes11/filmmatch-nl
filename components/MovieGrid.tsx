@@ -93,7 +93,7 @@ interface MovieRailProps extends Omit<MovieCardProps, 'movie' | 'railCard'> {
 interface DynamicMovieRailRequest {
   key: string;
   title: string;
-  parameter: 'genre' | 'similarTo' | 'imdb' | 'popular';
+  parameter: 'genre' | 'similarTo' | 'imdb' | 'popular' | 'short';
   value: string;
   excludedMovieId?: number;
 }
@@ -112,13 +112,12 @@ const MAX_RAIL_PAGES = 20;
 const MATCH_DISCOVERY_PAGES = 4;
 // Minimaal aantal IMDb-stemmen voor de rij "Beste IMDb".
 const MIN_IMDB_RAIL_VOTES = 5000;
+// "Kort & goed": films tot zoveel minuten.
+const SHORT_RUNTIME_MINUTES = 100;
+const SHORT_MIN_IMDB = 6.5;
+// Genres die als knopjes boven de genrerij staan.
+const GENRE_CHIPS = ['Actie', 'Komedie', 'Drama', 'Thriller', 'Sciencefiction', 'Horror', 'Romantiek', 'Misdaad', 'Animatie', 'Avontuur', 'Fantasy', 'Documentaire', 'Familie', 'Oorlog'];
 type RailPool = { movies: Movie[]; nextPage: number; lastPage: number; failed?: boolean };
-
-const MOVIE_GENRES = [
-  'Actie', 'Avontuur', 'Animatie', 'Komedie', 'Misdaad', 'Documentaire', 'Drama', 'Familie',
-  'Fantasy', 'Historisch', 'Horror', 'Muziek', 'Mysterie', 'Romantiek', 'Sciencefiction',
-  'Thriller', 'Oorlog', 'Western',
-];
 
 function hasImdbRating(movie: Movie) {
   const rating = Number(movie.rating);
@@ -430,7 +429,6 @@ function MovieRail({
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h2 className="text-lg font-semibold tracking-tight text-slate-100 md:text-xl">{title}</h2>
           {headerAction}
-          <span className="text-[10px] text-neutral-300">{movies.length}</span>
         </div>
         <div className="flex shrink-0 gap-2">
           <button type="button" onClick={() => scrollRail(-1)} aria-label={`Vorige films: ${title}`} className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/15 bg-[#2c5779] text-sm text-blue-100 transition hover:border-blue-400/50 hover:bg-blue-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">←</button>
@@ -528,8 +526,6 @@ export default function MovieGrid({
   };
   const defaultGenre = preferredGenres[0] || 'Drama';
   const [selectedGenres, setSelectedGenres] = useState<string[]>([defaultGenre]);
-  const [draftGenres, setDraftGenres] = useState<string[]>([defaultGenre]);
-  const [isGenreMenuOpen, setIsGenreMenuOpen] = useState(false);
 
   const positiveRecentMovies = useMemo(() => {
     return recentlyWatchedMovies
@@ -565,7 +561,9 @@ export default function MovieGrid({
 
   const similarRailRequests: DynamicMovieRailRequest[] = similarSourceMovies.map((movie) => ({
     key: 'similar:' + movie.id + ':' + railFilterKey,
-    title: 'Meer films zoals ' + movie.title,
+    title: typeof ratings[movie.id] === 'number'
+      ? `Omdat je ${movie.title} een ${String(ratings[movie.id]).replace('.', ',')} gaf`
+      : 'Meer films zoals ' + movie.title,
     parameter: 'similarTo',
     value: String(movie.id),
     excludedMovieId: movie.id,
@@ -574,91 +572,35 @@ export default function MovieGrid({
   const selectedGenreRailRequest: DynamicMovieRailRequest | null = selectedGenres.length > 0
     ? {
         key: 'genre:' + selectedGenresKey + ':' + railFilterKey,
-        title: selectedGenres.length === 1
-          ? 'Meer ' + selectedGenres[0] + ' films'
-          : 'Meer films in ' + selectedGenres.length + ' genres',
+        title: 'Ontdek per genre',
         parameter: 'genre',
         value: selectedGenres.join('|'),
       }
     : null;
 
-  const toggleGenreMenu = () => {
-    if (!isGenreMenuOpen) setDraftGenres(selectedGenres);
-    setIsGenreMenuOpen((open) => !open);
-  };
-
-  const toggleDraftGenre = (genre: string) => {
-    setDraftGenres((current) =>
-      current.includes(genre)
-        ? current.filter((item) => item !== genre)
-        : [...current, genre]
-    );
-  };
-
-  const applyGenreSelection = () => {
-    setSelectedGenres(draftGenres.length > 0 ? draftGenres : [defaultGenre]);
-    setIsGenreMenuOpen(false);
-  };
-
+  // Eén klik op een genre wisselt de rij.
   const genreFilterControl = (
-    <div className="relative z-50">
-      <button
-        type="button"
-        onClick={toggleGenreMenu}
-        aria-expanded={isGenreMenuOpen}
-        aria-haspopup="dialog"
-        className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[10px] font-semibold text-neutral-200 transition hover:border-blue-400/60 hover:text-white"
-      >
-        Genres <span className="text-sky-200">{selectedGenres.length}</span>
-        <span aria-hidden="true">{isGenreMenuOpen ? '⌃' : '⌄'}</span>
-      </button>
-      {isGenreMenuOpen && (
-        <div
-          role="dialog"
-          aria-label="Kies filmgenres"
-          className="absolute left-0 top-full z-50 mt-2 w-64 rounded-xl border border-white/15 bg-[#244967] p-3 shadow-2xl shadow-black/60 sm:w-72"
-        >
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-white">Kies genres</span>
-            <button
-              type="button"
-              onClick={() => setDraftGenres([defaultGenre])}
-              className="text-[10px] font-semibold text-sky-200 hover:text-sky-100"
-            >
-              Standaard
-            </button>
-          </div>
-          <div className="grid max-h-56 grid-cols-2 gap-x-3 gap-y-1 overflow-y-auto pr-1">
-            {MOVIE_GENRES.map((genre) => (
-              <label key={genre} className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-[11px] text-neutral-200 hover:bg-white/[0.06]">
-                <input
-                  type="checkbox"
-                  checked={draftGenres.includes(genre)}
-                  onChange={() => toggleDraftGenre(genre)}
-                  className="accent-blue-400"
-                />
-                {genre}
-              </label>
-            ))}
-          </div>
-          <div className="mt-3 flex items-center justify-between border-t border-white/10 pt-2">
-            <span className="text-[10px] text-sky-100/80">{draftGenres.length} geselecteerd</span>
-            <button
-              type="button"
-              onClick={applyGenreSelection}
-              className="rounded-full bg-blue-400 px-3 py-1.5 text-[10px] font-bold text-slate-950 transition hover:bg-blue-300"
-            >
-              Toepassen
-            </button>
-          </div>
-        </div>
-      )}
+    <div role="group" aria-label="Kies een genre" className="-mx-1 flex w-full gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+      {[...new Set([defaultGenre, ...GENRE_CHIPS])].map((genre) => {
+        const active = selectedGenres.includes(genre);
+        return (
+          <button
+            key={genre}
+            type="button"
+            aria-pressed={active}
+            onClick={() => setSelectedGenres([genre])}
+            className={'shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ' + (active ? 'border-rose-400 bg-rose-500 text-white' : 'border-sky-200/25 bg-[#15354f] text-sky-100 hover:bg-sky-200/15')}
+          >
+            {genre}
+          </button>
+        );
+      })}
     </div>
   );
 
   const imdbRailRequest: DynamicMovieRailRequest = {
     key: 'imdb:' + railFilterKey,
-    title: 'Beste IMDb',
+    title: 'Topfilms die je nog niet zag',
     parameter: 'imdb',
     value: 'imdbCatalog',
   };
@@ -711,7 +653,13 @@ export default function MovieGrid({
     parameter: 'popular',
     value: '',
   };
-  const requests = [hitsRequest, imdbRailRequest, ...similarRailRequests, ...(selectedGenreRailRequest ? [selectedGenreRailRequest] : [])];
+  const shortRailRequest: DynamicMovieRailRequest = {
+    key: 'short:' + railFilterKey,
+    title: 'Kort & goed: onder de ' + SHORT_RUNTIME_MINUTES + ' minuten',
+    parameter: 'short',
+    value: String(SHORT_RUNTIME_MINUTES),
+  };
+  const requests = [hitsRequest, ...similarRailRequests, shortRailRequest, imdbRailRequest, ...(selectedGenreRailRequest ? [selectedGenreRailRequest] : [])];
   const railByKey = new Map<string, RecommendationRail>();
   const loadingPlan: Array<{ request: DynamicMovieRailRequest; page: number }> = [];
   if (showRecommendations && hidden.key === storageKey) {
@@ -736,6 +684,11 @@ export default function MovieGrid({
           if (minimumImdbRating > 0 && (movie.rating_source !== 'IMDb' || !(imdb >= minimumImdbRating))) continue;
           if (releaseYearBefore !== null && year > releaseYearBefore) continue;
           if (maxRuntimeMinutes !== null && runtime > maxRuntimeMinutes) continue;
+        }
+        // Kort & goed: niet te lang en een goed IMDb-cijfer (als we die kennen).
+        if (request.parameter === 'short') {
+          if (Number.isFinite(runtime) && (runtime > SHORT_RUNTIME_MINUTES || runtime < 60)) continue;
+          if (movie.rating_source === 'IMDb' && Number.isFinite(imdb) && imdb < SHORT_MIN_IMDB) continue;
         }
         const score = baseMatchMap.get(movie.id) ?? calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences);
         row.push({ ...movie, match_percentage: score });
@@ -868,7 +821,7 @@ export default function MovieGrid({
               />
             ) : rail.loading ? (
               <section key={rail.id} className="space-y-3" aria-label={rail.title}>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-semibold tracking-tight text-slate-100 md:text-xl">{rail.title}</h2>
                   {rail.headerAction}
                 </div>
@@ -883,15 +836,15 @@ export default function MovieGrid({
               </section>
             ) : (
               <section className="space-y-2" aria-label={rail.title}>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-lg font-semibold tracking-tight text-slate-100 md:text-xl">{rail.title}</h2>
                   {rail.headerAction}
                 </div>
               </section>
             )}
-            {rail.movies.length < TARGET_RAIL_COUNT && (
+            {rail.failed && (
               <div className="flex items-center gap-2 text-xs text-sky-100/80">
-                <p role="status">{rail.failed ? 'Films ophalen is niet gelukt.' : rail.loading ? 'Meer films zoeken…' : 'Minder dan 25 unieke films gevonden voor deze rij.'}</p>
+                <p role="status">Films ophalen is niet gelukt.</p>
                 {rail.failed && (
                   <button type="button" className="font-bold underline" onClick={() => setRailPools((current) => ({ ...current, [rail.id]: { ...current[rail.id], failed: false } }))}>Opnieuw proberen</button>
                 )}

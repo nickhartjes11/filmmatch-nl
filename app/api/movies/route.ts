@@ -236,6 +236,9 @@ export async function GET(request: Request) {
   const upcoming = searchParams.get('upcoming') === 'true';
   const cinemaList = nowPlaying || upcoming;
   const sortBy = searchParams.get('sortBy');
+  // "Kort & goed": alleen films tot zoveel minuten (60-180), met genoeg stemmen.
+  const shortParam = Number.parseInt(searchParams.get('short') || '', 10);
+  const shortMax = Number.isFinite(shortParam) && shortParam >= 60 && shortParam <= 180 ? shortParam : null;
   const discoverySortQuery =
     sortBy === 'imdbCandidates'
       ? 'vote_average.desc&vote_count.gte=200'
@@ -605,7 +608,8 @@ export async function GET(request: Request) {
         `https://api.themoviedb.org/3/discover/movie?api_key=${apiKey}` +
         '&language=nl-NL&sort_by=' + discoverySortQuery + '&watch_region=NL' +
         `&with_watch_providers=${providerIdsQuery}` +
-        `&with_watch_monetization_types=flatrate&page=${page}&include_adult=false`;
+        `&with_watch_monetization_types=flatrate&page=${page}&include_adult=false` +
+        (shortMax ? `&with_runtime.gte=60&with_runtime.lte=${shortMax}&vote_count.gte=300` : '');
       const discoverResponse = await fetchWithTimeout(discoverUrl, {
         next: { revalidate: 3600 },
       });

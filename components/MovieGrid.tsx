@@ -119,8 +119,25 @@ function hasImdbRating(movie: Movie) {
   return movie.rating_source === 'IMDb' && rating > 0 && rating <= 10;
 }
 
-function RatingBadge({ rating, source }: { rating?: string | null; source?: Movie['rating_source'] }) {
+// Jouw cijfer als schoolcijfer: onvoldoende rood, 8+ groen, daartussen geel.
+function userRatingColors(rating?: number): string {
+  if (rating === undefined) return 'bg-amber-300 text-slate-950 hover:bg-amber-200';
+  if (rating < 5.5) return 'bg-rose-500 text-white hover:bg-rose-400';
+  if (rating >= 8) return 'bg-emerald-400 text-slate-950 hover:bg-emerald-300';
+  return 'bg-amber-300 text-slate-950 hover:bg-amber-200';
+}
+
+function RatingBadge({ rating, source, large = false }: { rating?: string | null; source?: Movie['rating_source']; large?: boolean }) {
   if (!rating || source !== 'IMDb') return null;
+
+  if (large) {
+    return (
+      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-[#10283e]/95 py-1 pl-1.5 pr-2.5 shadow-md backdrop-blur-md">
+        <span className="rounded-sm bg-[#f5c518] px-1 text-[10px] font-black leading-4 text-black">IMDb</span>
+        <span className="text-sm font-black text-white">{String(rating).replace('.', ',')}</span>
+      </span>
+    );
+  }
 
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-white/15 bg-[#10283e]/95 px-1.5 py-1 shadow-md backdrop-blur-md">
@@ -202,17 +219,17 @@ export function MovieCard({
               onClick={() => onEditRating?.(movie)}
               aria-label={userRating === undefined ? `Geef ${movie.title} een cijfer` : `Jouw cijfer voor ${movie.title}: ${userRating.toFixed(1)}. Klik om te wijzigen`}
               title={userRating === undefined ? 'Geef een cijfer' : 'Wijzig je cijfer'}
-              className="pointer-events-auto inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-300 px-2 py-1 text-[11px] font-black text-slate-950 shadow-md transition hover:bg-amber-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
+              className={`pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-sm font-black shadow-md transition focus-visible:outline ${userRatingColors(userRating)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200`}
             >
               <span aria-hidden="true">★</span>
-              {userRating === undefined ? 'Beoordeel' : <>Jij {userRating.toFixed(1).replace('.', ',')}</>}
+              {userRating === undefined ? 'Beoordeel' : <><span className="text-[11px] font-bold">Jij</span> {userRating.toFixed(1).replace('.', ',')}</>}
             </button>
           ) : showMatchScore && <span className={`whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-bold shadow-md backdrop-blur-md ${matchBand === 'strong' ? 'border-emerald-300/30 bg-emerald-950/90 text-emerald-200' : matchBand === 'medium' ? 'border-amber-300/30 bg-amber-950/90 text-amber-200' : 'border-red-300/30 bg-red-950/90 text-red-200'}`}>
             {matchScore}% match
           </span>}
           {movie.rating && movie.rating_source === 'IMDb' && (
             <div className="ml-auto">
-              <RatingBadge rating={movie.rating} source={movie.rating_source} />
+              <RatingBadge rating={movie.rating} source={movie.rating_source} large={variant === 'watched'} />
             </div>
           )}
         </div>

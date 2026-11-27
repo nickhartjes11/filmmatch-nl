@@ -995,7 +995,8 @@ function FilmMatchApp() {
     });
   }, [movies, library, libraryView, searchQuery, selectedPerson, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, librarySort, ratingsByMovieId, matchPreferences]);
 
-  const visibleMovies = filteredMovies.slice(0, visibleMovieLimit);
+  // Watchlist en Gezien zijn je eigen lijsten: toon ze helemaal, zonder "meer laden".
+  const visibleMovies = libraryView === 'watchlist' || libraryView === 'watched' ? filteredMovies : filteredMovies.slice(0, visibleMovieLimit);
   const spotlightMovie = spotlightMovieId ? (selectedSpotlightMovie || visibleMovies.find((m) => m.id === spotlightMovieId) || null) : null;
   const topMatch = spotlightMovie;
   // Statistieken voor de Gezien-banner.

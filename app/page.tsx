@@ -216,6 +216,8 @@ function FilmMatchApp() {
   const [library, setLibrary] = useState<{ watchlist: Movie[]; watched: Movie[] }>({ watchlist: [], watched: [] });
 
   const [loadedMovies, setLoadedMovies] = useState<Movie[]>([]);
+  // Slim zoeken: titel waarvan we denken dat je hem bedoelde (bij een typfout).
+  const [searchSuggestion, setSearchSuggestion] = useState<{ query: string; title: string } | null>(null);
   const [friendsActivity, setFriendsActivity] = useState<FriendActivityItem[]>([]);
   const [friendsList, setFriendsList] = useState<Array<{ id: string; display_name: string }>>([]);
   const [loading, setLoading] = useState(false);
@@ -337,6 +339,7 @@ function FilmMatchApp() {
   const resetAuthenticatedState = () => {
     authUserRef.current = null;
     onboardingDraftRef.current = false;
+    setShowWelcome(false);
     setAuthUserId(null);
     setAccountEmail('');
     setDisplayName('');
@@ -1029,6 +1032,8 @@ function FilmMatchApp() {
 
         const results = await Promise.all(requests);
         if (!isActive) return;
+        const suggestion = results.find((data) => data?.didYouMean)?.didYouMean;
+        setSearchSuggestion(movieQuery && typeof suggestion === 'string' ? { query: movieQuery, title: suggestion } : null);
 
         results.forEach((data) => {
           if (!data) return;
@@ -1666,6 +1671,11 @@ function FilmMatchApp() {
                   )}
 
                   <div className="min-w-0 space-y-4">
+                  {libraryView === 'discover' && searchQuery.trim() && searchSuggestion && searchSuggestion.query === movieQuery && (
+                    <p role="status" className="rounded-xl border border-sky-200/20 bg-[#17354f] px-4 py-2.5 text-sm text-sky-100">
+                      <span aria-hidden="true">🔎 </span>Niets gevonden voor <strong className="text-white">“{searchSuggestion.query}”</strong>. Bedoelde je <strong className="text-white">{searchSuggestion.title}</strong>? Dit lijkt er het meest op:
+                    </p>
+                  )}
                   <MovieGrid
                     sectionAction={isWatchlist || isWatched || isCinemaRequest ? librarySortControls : undefined}
                     insertAfterFirstRail={showRecommendationRows && friendsList.length > 0 ? (

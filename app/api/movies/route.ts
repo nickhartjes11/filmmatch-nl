@@ -110,6 +110,88 @@ const CINEMA_EXCLUDED_GENRE_NAMES = new Set(['Documentaire', 'Muziek', 'TV Film'
 // Bioscoop: films korter dan dit (in minuten) tonen we niet.
 const CINEMA_MIN_RUNTIME = 70;
 
+// --- Slim zoeken ---------------------------------------------------------------
+const SEARCH_STOPWORDS = new Set(['the', 'de', 'het', 'een', 'of', 'and', 'en', 'a', 'an', 'van', 'der', 'la', 'le']);
+const normalizeSearch = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+function bigrams(value: string): string[] {
+  const text = ` ${value} `;
+  const pairs: string[] = [];
+  for (let index = 0; index < text.length - 1; index++) pairs.push(text.slice(index, index + 2));
+  return pairs;
+}
+// Hoe erg lijken twee teksten op elkaar (0 = niet, 1 = gelijk), ook met een typfout of omgedraaide letters.
+function similarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const left = bigrams(a);
+  const right = bigrams(b);
+  const counts = new Map<string, number>();
+  right.forEach((pair) => counts.set(pair, (counts.get(pair) || 0) + 1));
+  let overlap = 0;
+  left.forEach((pair) => {
+    const count = counts.get(pair) || 0;
+    if (count > 0) { overlap++; counts.set(pair, count - 1); }
+  });
+  return (2 * overlap) / (left.length + right.length);
+}
+function titleScore(query: string, title: string): number {
+  const q = normalizeSearch(query);
+  const t = normalizeSearch(title);
+  const qWords = q.split(' ').filter((word) => word && !SEARCH_STOPWORDS.has(word));
+  const tWords = t.split(' ').filter((word) => word && !SEARCH_STOPWORDS.has(word));
+  const whole = Math.max(similarity(q, t), similarity(qWords.join(' '), tWords.join(' ')));
+  if (!qWords.length || !tWords.length) return whole;
+  // Elk woord uit je zoekopdracht vergelijken met het best passende woord uit de titel.
+  const perWord = qWords.reduce((sum, word) => sum + Math.max(...tWords.map((titleWord) => similarity(word, titleWord))), 0) / qWords.length;
+  return Math.max(whole, perWord * 0.95);
+}
+async function fuzzySearchMovies(query: string, apiKey: string): Promise<{ movies: any[]; suggestion: string | null }> {
+  const allWords = normalizeSearch(query).split(' ').filter(Boolean);
+  const words = allWords.filter((word) => word.length >= 3 && !SEARCH_STOPWORDS.has(word));
+  const queries = new Set<string>();
+  // 1. Twee letters omgedraaid ("loin" -> "lion"), steeds in één woord van de hele zoekopdracht.
+  allWords.forEach((word, wordIndex) => {
+    if (word.length < 4) return;
+    for (let index = 0; index < word.length - 1; index++) {
+      const swapped = word.slice(0, index) + word[index + 1] + word[index] + word.slice(index + 2);
+      if (swapped !== word) queries.add(allWords.map((item, i) => i === wordIndex ? swapped : item).join(' '));
+    }
+  });
+  // 2. Losse woorden, en het begin van lange woorden.
+  words.forEach((word) => {
+    queries.add(word);
+    if (word.length >= 6) queries.add(word.slice(0, 4));
+  });
+  const list = [...queries].slice(0, 16);
+  if (!list.length) return { movies: [], suggestion: null };
+  const pages = await Promise.all(list.map(async (term) => {
+    try {
+      const response = await fetchWithTimeout(
+        `https://api.themoviedb.org/3/search/movie?api_key=${apiKey}&language=nl-NL&query=${encodeURIComponent(term)}&page=1&include_adult=false`,
+        { next: { revalidate: 3600 } },
+        2500
+      );
+      return response.ok ? ((await response.json()).results || []) : [];
+    } catch {
+      return [];
+    }
+  }));
+  const byId = new Map<number, any>();
+  pages.flat().forEach((movie: any) => { if (movie?.id && !byId.has(movie.id)) byId.set(movie.id, movie); });
+  const scored = [...byId.values()]
+    .map((movie: any) => ({
+      movie,
+      score: Math.max(titleScore(query, movie.title || ''), titleScore(query, movie.original_title || '')),
+    }))
+    .filter((item) => item.score >= 0.5)
+    .sort((a, b) => (b.score - a.score) || ((b.movie.popularity || 0) - (a.movie.popularity || 0)));
+  const best = scored[0];
+  return {
+    movies: scored.slice(0, 20).map((item) => item.movie),
+    suggestion: best ? (best.movie.title || best.movie.original_title || null) : null,
+  };
+}
+
 async function withImdbVotes<T extends { imdb_id?: string | null }>(movies: T[]): Promise<Array<T & { imdb_votes: number | null }>> {
   const ids = [...new Set(movies.map((movie) => movie?.imdb_id).filter((id): id is string => Boolean(id)))];
   const votes = new Map<string, number>();
@@ -531,6 +613,7 @@ export async function GET(request: Request) {
     }
 
     let rawMovies: any[] = [];
+    let didYouMean: string | null = null;
     let totalPages = 1;
 
     if (cinemaList) {
@@ -605,6 +688,14 @@ export async function GET(request: Request) {
       const searchData = await searchResponse.json();
       rawMovies = searchData.results || [];
       totalPages = searchData.total_pages || 1;
+      // Slim zoeken: niets gevonden (bijvoorbeeld door een typfout als "loin king")?
+      // Zoek dan op losse woorden en kies de titels die het meest op je zoekopdracht lijken.
+      if (!rawMovies.length && Number(page) === 1 && !onboardingSearch) {
+        const fuzzy = await fuzzySearchMovies(query!.trim(), apiKey);
+        rawMovies = fuzzy.movies;
+        totalPages = 1;
+        didYouMean = fuzzy.suggestion;
+      }
     } else if (genreIds.length > 0) {
       const discoverUrl =
         `https://api.themoviedb.org/3/discover/movie?api_key=${apiKey}` +
@@ -882,6 +973,7 @@ export async function GET(request: Request) {
     return NextResponse.json({
       page: Number(page),
       totalPages,
+      ...(didYouMean ? { didYouMean } : {}),
       movies: await withImdbVotes(finalMovies),
     });
   } catch {

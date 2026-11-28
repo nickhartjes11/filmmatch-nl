@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ALTERNATIVE_MOVIES, toOnboardingMovie, type MovieReaction, type OnboardingMovie } from '@/lib/recommendations/onboardingCatalog';
+import { ALTERNATIVE_MOVIES, canFinishTasteSelection, toOnboardingMovie, type MovieReaction, type OnboardingMovie } from '@/lib/recommendations/onboardingCatalog';
 
 interface Props {
   movies: readonly OnboardingMovie[];
@@ -13,46 +13,56 @@ interface Props {
   onMetadata?: (movies: OnboardingMovie[]) => void;
 }
 
+// Films beoordelen in rondes van 5: pas als alle films van een ronde een reactie hebben, komt de volgende.
+const ROUND_SIZE = 5;
+
 export default function OnboardingFilmPicker({ movies, savedMovies = [], likedIds, dislikedIds, unseenIds, onReact, onMetadata }: Props) {
-  const [view, setView] = useState<'start' | 'alternative' | 'responses'>('start');
-  const [page, setPage] = useState(0);
-  const [pageSize, setPageSize] = useState(5);
+  const [round, setRound] = useState(0);
   const [refreshAttempt, setRefreshAttempt] = useState(0);
   const [metadata, setMetadata] = useState<Record<number, OnboardingMovie>>({});
   const [brokenImages, setBrokenImages] = useState<Set<number>>(new Set());
-  const [metadataLoading, setMetadataLoading] = useState(false);
   const [error, setError] = useState('');
   const metadataCallback = useRef(onMetadata);
   metadataCallback.current = onMetadata;
-  const responseIds = Array.from(new Set([...likedIds, ...dislikedIds, ...unseenIds]));
+  const reacted = new Set([...likedIds, ...dislikedIds, ...unseenIds]);
+  const ready = canFinishTasteSelection(likedIds, dislikedIds);
   const allKnown = useMemo(() => new Map([...movies, ...ALTERNATIVE_MOVIES, ...savedMovies, ...Object.values(metadata)].map((movie) => [movie.id, movie])), [movies, savedMovies, metadata]);
-  const baseMovies = view === 'alternative' ? ALTERNATIVE_MOVIES : view === 'responses'
-    ? responseIds.map((id) => allKnown.get(id)).filter((movie): movie is OnboardingMovie => Boolean(movie)) : movies;
-  const idsKey = baseMovies.map((movie) => movie.id).join(',');
+  // Na alle startfilms nog niet genoeg om je smaak te kennen? Dan komen er extra films bij.
+  const mainDone = movies.every((movie) => reacted.has(movie.id));
+  const list = mainDone && !ready ? [...movies, ...ALTERNATIVE_MOVIES.filter((movie) => !movies.some((item) => item.id === movie.id))] : [...movies];
+  const roundCount = Math.max(1, Math.ceil(list.length / ROUND_SIZE));
+  // De eerste ronde waarin nog een film zonder reactie zit; verder kun je niet.
+  const firstOpenRound = (() => {
+    const index = list.findIndex((movie) => !reacted.has(movie.id));
+    return index === -1 ? roundCount - 1 : Math.floor(index / ROUND_SIZE);
+  })();
+  const currentRound = Math.min(round, firstOpenRound, roundCount - 1);
+  const displayed = list.slice(currentRound * ROUND_SIZE, (currentRound + 1) * ROUND_SIZE).map((movie) => allKnown.get(movie.id) || movie);
+  const roundComplete = displayed.every((movie) => reacted.has(movie.id));
+  const allDone = list.every((movie) => reacted.has(movie.id));
+  const idsKey = list.map((movie) => movie.id).join(',');
+
+  // Ronde net af? Dan na een tel automatisch door naar de volgende.
+  // (Alleen als je in deze ronde de laatste film beoordeelt, niet als je terugbladert.)
+  const previous = useRef({ round: currentRound, complete: roundComplete });
+  useEffect(() => {
+    const justCompleted = previous.current.round === currentRound && !previous.current.complete && roundComplete;
+    previous.current = { round: currentRound, complete: roundComplete };
+    if (!justCompleted || currentRound + 1 >= roundCount) return;
+    const timer = setTimeout(() => setRound(currentRound + 1), 450);
+    return () => clearTimeout(timer);
+  }, [roundComplete, currentRound, roundCount]);
 
   useEffect(() => {
-    const narrow = window.matchMedia('(max-width: 639px)');
-    const resize = () => { setPageSize(narrow.matches ? 4 : 5); setPage(0); };
-    resize();
-    narrow.addEventListener('change', resize);
-    return () => narrow.removeEventListener('change', resize);
-  }, []);
-
-  useEffect(() => {
-    if (!idsKey) { setMetadataLoading(false); return; }
+    if (!idsKey) return;
     const controller = new AbortController();
-    setMetadataLoading(true);
     setError('');
     const ids = idsKey.split(',');
     void (async () => {
       try {
         for (let offset = 0; offset < ids.length; offset += 25) {
           const response = await fetch(`/api/movies?metadataIds=${ids.slice(offset, offset + 25).join(',')}`, { signal: controller.signal });
-          if (!response.ok) {
-            const detail = await response.json().catch(() => null);
-            console.warn('Filmbeelden konden niet worden opgehaald:', response.status, detail?.error || 'Onbekende fout');
-            throw new Error('metadata');
-          }
+          if (!response.ok) throw new Error('metadata');
           const data = await response.json();
           const details = (Array.isArray(data.movies) ? data.movies : []).map(toOnboardingMovie).filter((movie: OnboardingMovie | null): movie is OnboardingMovie => movie !== null);
           if (controller.signal.aborted) return;
@@ -61,42 +71,38 @@ export default function OnboardingFilmPicker({ movies, savedMovies = [], likedId
         }
       } catch {
         if (!controller.signal.aborted) setError('De filmbeelden konden niet worden geladen. Probeer het opnieuw. Je reacties blijven bewaard.');
-      } finally {
-        if (!controller.signal.aborted) setMetadataLoading(false);
       }
     })();
     return () => controller.abort();
   }, [idsKey, refreshAttempt]);
 
-  const pageCount = Math.max(1, Math.ceil(baseMovies.length / pageSize));
-  const currentPage = Math.min(page, pageCount - 1);
-  const displayed = baseMovies.slice(currentPage * pageSize, (currentPage + 1) * pageSize).map((movie) => allKnown.get(movie.id) || movie);
-  const switchView = (next: typeof view) => { setView(next); setPage(0); setError(''); };
-
   return (
     <div className="space-y-4">
-      <p className="text-center text-sm leading-relaxed text-sky-100">Geef minstens 5 films een ❤️ of ✕, waarvan 3 keer ❤️. Niet gezien? Klik op Niet gezien of sla hem over.</p>
-      <div className="space-y-3">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filmselectie">
-          {([['start', 'Startselectie'], ['alternative', 'Toon andere films'], ['responses', 'Jouw reacties']] as const).map(([key, label]) => (
-            <button key={key} type="button" aria-pressed={view === key} onClick={() => switchView(key)} className={`min-h-10 rounded-full border px-3 py-2 text-xs font-semibold ${view === key ? 'border-sky-200 bg-sky-200/15 text-white' : 'border-sky-200/25 text-sky-100 hover:bg-white/10'}`}>{label}{key === 'responses' ? ` (${responseIds.length})` : ''}</button>
-          ))}
+      <p className="text-center text-sm leading-relaxed text-sky-100">
+        Geef elke film een ❤️ of ✕. Niet gezien? Klik op <strong className="text-white">Niet gezien</strong>. Hoe meer films, hoe beter je matchscore.
+      </p>
+
+      {/* Voortgang: 5 rondes van 5 films */}
+      <div className="flex flex-col items-center gap-2" aria-live="polite">
+        <div className="flex items-center gap-1.5" aria-hidden="true">
+          {Array.from({ length: roundCount }, (_, index) => {
+            const done = list.slice(index * ROUND_SIZE, (index + 1) * ROUND_SIZE).every((movie) => reacted.has(movie.id));
+            return <span key={index} className={`h-2 rounded-full transition-all ${index === currentRound ? 'w-8 bg-rose-400' : done ? 'w-2 bg-rose-300/70' : 'w-2 bg-sky-100/20'}`} />;
+          })}
         </div>
+        <p className="text-xs text-sky-100/85">
+          {allDone && ready ? <><span aria-hidden="true">🎉 </span>Klaar! Ga verder om je account aan te maken.</>
+            : mainDone && !ready ? <><span aria-hidden="true">🍿 </span>Nog niet genoeg films met ❤️. Hier zijn er nog een paar.</>
+            : <>Ronde {currentRound + 1} van {roundCount}</>}
+        </p>
       </div>
+
       {error && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/20 bg-amber-200/5 px-4 py-3">
         <p className="text-sm text-amber-100">{error}</p>
         <button type="button" onClick={() => { setBrokenImages(new Set()); setRefreshAttempt((attempt) => attempt + 1); }} className="min-h-10 rounded-full border border-sky-200/40 px-4 py-2 text-xs font-semibold text-white">Opnieuw laden</button>
       </div>}
-      {metadataLoading && <p role="status" className="text-xs text-sky-100/75">Posters laden…</p>}
-      {baseMovies.length === 0 && <p className="py-6 text-center text-sm text-sky-100">Je hebt nog geen reacties gegeven.</p>}
-      {baseMovies.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3" aria-label="Pagina met films">
-        <p className="text-xs text-sky-100/80" aria-live="polite">Films {currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, baseMovies.length)} van {baseMovies.length}</p>
-        <div className="flex items-center gap-2">
-          <button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} className="min-h-11 rounded-full border border-sky-200/30 px-4 py-2 text-xs font-semibold text-sky-100 transition hover:bg-white/10 disabled:opacity-35">← Vorige films</button>
-          <button type="button" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)} className="min-h-11 rounded-full border border-sky-200/30 px-4 py-2 text-xs font-semibold text-sky-100 transition hover:bg-white/10 disabled:opacity-35">Volgende films →</button>
-        </div>
-      </div>}
-      <div className="grid grid-cols-2 gap-3 p-1 sm:grid-cols-3 md:grid-cols-5 lg:gap-4">
+
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {displayed.map((movie) => {
           const reaction: MovieReaction | null = likedIds.includes(movie.id) ? 'like' : dislikedIds.includes(movie.id) ? 'dislike' : unseenIds.includes(movie.id) ? 'unseen' : null;
           return (
@@ -120,9 +126,16 @@ export default function OnboardingFilmPicker({ movies, savedMovies = [], likedId
           );
         })}
       </div>
+
+      <div className="flex items-center justify-between gap-3">
+        <button type="button" disabled={currentRound === 0} onClick={() => setRound(currentRound - 1)} className="min-h-10 rounded-full px-3 py-2 text-xs font-semibold text-sky-100 transition hover:bg-white/10 disabled:invisible">← Vorige 5</button>
+        {currentRound + 1 < roundCount && (
+          <button type="button" disabled={!roundComplete} onClick={() => setRound(currentRound + 1)} className="min-h-10 rounded-full border border-sky-200/30 px-4 py-2 text-xs font-semibold text-sky-100 transition hover:bg-white/10 disabled:opacity-40">
+            {roundComplete ? 'Volgende 5 →' : `Nog ${displayed.filter((movie) => !reacted.has(movie.id)).length} in deze ronde`}
+          </button>
+        )}
+      </div>
     </div>
   );
 }
-
-
  

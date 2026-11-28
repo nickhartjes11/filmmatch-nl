@@ -119,11 +119,15 @@ export default function RegisterFlow({
 }: RegisterFlowProps) {
   // Nieuwe volgorde: eerst je smaak, dan pas een account. Ingelogd? Dan alleen de eerste twee stappen.
   const stepLabels = isLoggedIn ? ['Diensten', 'Films'] : ['Diensten', 'Films', 'Account'];
-  const tasteReady = canFinishTasteSelection(selectedFavorites, dislikedMovieIds);
+  // Stap 2 is klaar als alle startfilms een reactie hebben (❤️, ✕ of niet gezien) en je smaak duidelijk genoeg is.
+  const reactedIds = new Set([...selectedFavorites, ...dislikedMovieIds, ...unseenMovieIds]);
+  const filmsLeft = onboardingFavorites.filter((movie) => !reactedIds.has(movie.id)).length;
+  const tasteReady = filmsLeft === 0 && canFinishTasteSelection(selectedFavorites, dislikedMovieIds);
   // Wat er nog nodig is in stap 2 (staat op de knop, zodat er geen extra balk nodig is).
   const likeCount = new Set(selectedFavorites).size;
   const judgedCount = new Set([...selectedFavorites, ...dislikedMovieIds]).size;
-  const tasteHint = judgedCount < 5 ? `Nog ${5 - judgedCount} ${5 - judgedCount === 1 ? 'film' : 'films'}` : `Nog ${3 - likeCount} keer ❤️`;
+  const tasteHint = filmsLeft > 0 ? `Nog ${filmsLeft} ${filmsLeft === 1 ? 'film' : 'films'}`
+    : judgedCount < 5 ? `Nog ${5 - judgedCount} keer ❤️ of ✕` : `Nog ${Math.max(1, 3 - likeCount)} keer ❤️`;
   const canContinue = registerStep === 1 ? chosenPlatforms.length > 0 : registerStep === 2 ? tasteReady : true;
   const next = () => setRegisterStep((registerStep + 1) as 1 | 2 | 3 | 4 | 5);
   const previous = () => setRegisterStep((registerStep - 1) as 1 | 2 | 3 | 4 | 5);

@@ -15,9 +15,24 @@ export default function SiteFooter({ className = '' }: SiteFooterProps) {
           Privacyverklaring
         </Link>
       </nav>
-      <p className="mx-auto mt-2 max-w-md text-[11px] text-sky-100/65">
-        Filmgegevens en afbeeldingen via TMDB. Dit product gebruikt de TMDB API, maar is niet goedgekeurd of gecertificeerd door TMDB.
-      </p>
+      <div className="mx-auto mt-2 max-w-lg space-y-1 text-[11px] text-sky-100/65">
+        <p>
+          Filmgegevens en afbeeldingen via{' '}
+          <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">TMDB</a>.
+          Dit product gebruikt de TMDB API, maar is niet goedgekeurd of gecertificeerd door TMDB.
+        </p>
+        <p>
+          Streaminggegevens (waar je een film kunt kijken) via{' '}
+          <a href="https://www.justwatch.com/nl" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">JustWatch</a>.
+        </p>
+        <p>
+          IMDb-cijfers: informatie met dank aan{' '}
+          <a href="https://www.imdb.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">IMDb</a>{' '}
+          (imdb.com), voor niet-commercieel gebruik, en de{' '}
+          <a href="https://www.omdbapi.com" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">OMDb API</a>.
+        </p>
+      </div>
     </footer>
   );
 }
+ 

@@ -3,6 +3,7 @@
 import { startTransition, useState, useEffect, useMemo, useRef, type FormEvent } from 'react';
 import type { User } from '@supabase/supabase-js';
 import LandingView from '../components/LandingView';
+import SiteFooter from '../components/SiteFooter';
 import RegisterFlow from '../components/RegisterFlow';
 import { ONBOARDING_MOVIES, canFinishTasteSelection, toOnboardingMovie, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
 import ProfileView from '../components/ProfileView';
@@ -1725,6 +1726,8 @@ function FilmMatchApp() {
               )}
             </>
           )}
+          {/* Bronvermelding (TMDB, JustWatch, IMDb) ook onderaan de site zelf. */}
+          <SiteFooter className="mt-10 border-t border-sky-200/10 pt-6" />
         </main>
       </div>
 

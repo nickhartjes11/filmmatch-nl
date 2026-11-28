@@ -71,6 +71,9 @@ async function fetchWithTimeout(
 
 // Voeg het aantal IMDb-stemmen toe (uit de nachtelijke IMDb-import), zodat de matchscore
 // en de rij "Beste IMDb" weten hoe betrouwbaar een cijfer is.
+// Zoeken: films buiten jouw diensten tonen we alleen met minstens zoveel stemmen op TMDB.
+const MIN_SEARCH_VOTES_ELSEWHERE = 250;
+
 // Zoeken: voor films die niet op jouw diensten staan, vertellen waar je ze wel kunt zien.
 async function withWatchNotes<T extends { id: number; providers?: Array<{ provider_name: string }> }>(
   movies: T[], selected: Set<string> | null, apiKey: string
@@ -841,9 +844,17 @@ export async function GET(request: Request) {
           );
         });
 
-    let finalMovies: any[] = isSearch && !onboardingSearch
-      ? await withWatchNotes(providerFilteredMovies, selectedProviderNames, apiKey)
-      : providerFilteredMovies;
+    let finalMovies: any[] = providerFilteredMovies;
+    if (isSearch && !onboardingSearch) {
+      // Films die niet op jouw diensten staan alleen tonen als ze bekend genoeg zijn,
+      // zodat "harry potter" geen rij obscure documentaires en fanfilms oplevert.
+      const voteCounts = new Map<number, number>(rawMovies.map((movie: any) => [movie.id, Number(movie.vote_count) || 0]));
+      const isAvailable = (movie: any) => (movie.providers || []).some((provider: any) =>
+        !selectedProviderNames || selectedProviderNames.size === 0 || selectedProviderNames.has(provider.provider_name));
+      const relevant = providerFilteredMovies.filter((movie: any) =>
+        isAvailable(movie) || (voteCounts.get(movie.id) ?? 0) >= MIN_SEARCH_VOTES_ELSEWHERE);
+      finalMovies = await withWatchNotes(relevant, selectedProviderNames, apiKey);
+    }
     if (cinemaList) {
       // Nu te zien: al in de Nederlandse bioscoop. Binnenkort: komt in Nederland nog uit.
       const today = todayInAmsterdam();

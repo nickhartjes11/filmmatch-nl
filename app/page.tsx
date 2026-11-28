@@ -116,6 +116,38 @@ const FIVE_PLATFORMS: StreamingPlatform[] = [
 
 const ONBOARDING_FAVORITES = ONBOARDING_MOVIES;
 
+// Registratie: je smaak wordt eerst op dit apparaat bewaard. Zodra je account bestaat
+// (ook als je eerst je e-mail moet bevestigen) slaan we hem op in je profiel.
+const ONBOARDING_DRAFT_KEY = 'filmmatch:onboarding-draft';
+const ONBOARDING_DRAFT_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
+interface OnboardingDraft {
+  savedAt: number;
+  displayName: string;
+  services: string[];
+  favorites: number[];
+  dislikes: number[];
+  unseen: number[];
+  dislikedGenres: string[];
+  metadata: Record<string, unknown>;
+}
+function storeOnboardingDraft(draft: OnboardingDraft) {
+  try { localStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(draft)); } catch { /* geen opslag beschikbaar */ }
+}
+function readOnboardingDraft(): OnboardingDraft | null {
+  try {
+    const value = JSON.parse(localStorage.getItem(ONBOARDING_DRAFT_KEY) || 'null');
+    if (!value || typeof value !== 'object' || !Array.isArray(value.services) || !Array.isArray(value.favorites)) return null;
+    if (Date.now() - Number(value.savedAt || 0) > ONBOARDING_DRAFT_MAX_AGE_MS) return null;
+    if (!value.services.length || !canFinishTasteSelection(value.favorites, value.dislikes || [])) return null;
+    return value as OnboardingDraft;
+  } catch {
+    return null;
+  }
+}
+function clearOnboardingDraft() {
+  try { localStorage.removeItem(ONBOARDING_DRAFT_KEY); } catch { /* geen opslag beschikbaar */ }
+}
+
 type LibrarySort = 'default' | 'rating' | 'match';
 const LIBRARY_SORT_STORAGE_PREFIX = 'filmmatch:sort:';
 const LIBRARY_SORT_DEFAULTS: Record<Exclude<LibraryView, 'discover'>, LibrarySort> = { watchlist: 'match', watched: 'default', cinema: 'match' };
@@ -159,7 +191,11 @@ function FilmMatchApp() {
     setCurrentView(prev);
   };
 
+  // Registratie: 1 = diensten, 2 = films, 3 = account (alleen als je nog niet bent ingelogd).
   const [registerStep, setRegisterStep] = useState<1 | 2 | 3 | 4 | 5>(1);
+  const [signupEmailSent, setSignupEmailSent] = useState(false);
+  // Welkomstbericht op Aanbevolen, direct na het afronden van de registratie.
+  const [showWelcome, setShowWelcome] = useState(false);
   const [libraryView, setLibraryView] = useState<LibraryView>('discover');
   const [previousLibraryView, setPreviousLibraryView] = useState<LibraryView>('discover');
   const [discoveryMode, setDiscoveryMode] = useState<DiscoveryMode>('recommended');
@@ -639,32 +675,93 @@ function FilmMatchApp() {
     }
   };
 
+  const tasteMetadataFor = (ids: Iterable<number>) => Object.fromEntries([...new Set(ids)].map((id) => {
+    const stored = toOnboardingMovie(tasteMovieMetadata[id]) || ONBOARDING_FAVORITES.find((movie) => movie.id === id);
+    return [id, stored];
+  }).filter((entry) => Boolean(entry[1])));
+
+  const buildOnboardingDraft = (): OnboardingDraft => ({
+    savedAt: Date.now(),
+    displayName: displayName.trim(),
+    services: chosenPlatforms,
+    favorites: [...new Set(selectedFavorites)],
+    dislikes: [...new Set(dislikedMovieIds)].filter((id) => !selectedFavorites.includes(id)),
+    unseen: [...new Set(unseenMovieIds)].filter((id) => !selectedFavorites.includes(id) && !dislikedMovieIds.includes(id)),
+    dislikedGenres,
+    metadata: tasteMetadataFor([...selectedFavorites, ...dislikedMovieIds, ...unseenMovieIds]),
+  });
+
+  // Sla een bewaarde registratie op in het profiel van deze gebruiker.
+  const saveOnboardingDraft = async (userId: string, draft: OnboardingDraft): Promise<boolean> => {
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return false;
+    const { error } = await supabase.from('profiles').upsert({
+      id: userId,
+      ...(draft.displayName ? { display_name: draft.displayName } : {}),
+      streaming_services: draft.services,
+      favorite_movie_ids: draft.favorites,
+      disliked_movie_ids: draft.dislikes,
+      unseen_movie_ids: draft.unseen,
+      taste_movie_metadata: draft.metadata,
+      disliked_genres: draft.dislikedGenres,
+      onboarding_completed: true,
+    });
+    return !error;
+  };
+
+  // Ingelogd maar nog niet klaar met registreren? Gebruik dan de bewaarde smaak als die er is.
+  // Geeft true terug als het profiel daarmee compleet is.
+  const finishFromStoredDraft = async (user: User): Promise<boolean> => {
+    const draft = readOnboardingDraft();
+    if (!draft || !(await saveOnboardingDraft(user.id, draft))) return false;
+    clearOnboardingDraft();
+    await loadAuthenticatedUser(user);
+    setShowWelcome(true);
+    return true;
+  };
+
   const handleSignUp = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setAuthError('');
     setAuthNotice('');
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
+    const draft = buildOnboardingDraft();
+    storeOnboardingDraft(draft);
     setAuthLoading(true);
     const { data, error } = await supabase.auth.signUp({
       email: accountEmail.trim(),
       password: accountPassword,
       options: { data: { display_name: displayName.trim() }, emailRedirectTo: `${window.location.origin}/auth/callback` },
     });
-    setAuthLoading(false);
-    if (error) return setAuthError(error.message);
+    if (error) {
+      setAuthLoading(false);
+      return setAuthError(error.message);
+    }
     if (data.session && data.user) {
       authRevision.current++;
       authUserRef.current = data.user.id;
+      onboardingDraftRef.current = true;
       setAuthUserId(data.user.id);
+      const saved = await saveOnboardingDraft(data.user.id, draft);
+      if (saved) clearOnboardingDraft();
       await loadAuthenticatedUser(data.user);
+      setAuthLoading(false);
       if (authUserRef.current !== data.user.id) return;
       setAuthReady(true);
-      onboardingDraftRef.current = true;
-      setRegisterStep(2);
-      setCurrentView('register');
+      if (saved) {
+        onboardingDraftRef.current = false;
+        setShowWelcome(true);
+        setCurrentView('dashboard');
+      } else {
+        setAuthError('Je account is aangemaakt, maar je smaak kon niet worden opgeslagen. Probeer het opnieuw.');
+        setRegisterStep(2);
+        setCurrentView('register');
+      }
     } else {
-      setAuthNotice('Controleer je e-mail om je account te bevestigen.');
+      setAuthLoading(false);
+      // E-mail moet eerst bevestigd worden; de smaak staat veilig op dit apparaat.
+      setSignupEmailSent(true);
     }
   };
 
@@ -682,10 +779,12 @@ function FilmMatchApp() {
       authRevision.current++;
       authUserRef.current = data.user.id;
       setAuthUserId(data.user.id);
-      const onboardingCompleted = await loadAuthenticatedUser(data.user);
+      let onboardingCompleted = await loadAuthenticatedUser(data.user);
+      if (authUserRef.current !== data.user.id) return;
+      if (!onboardingCompleted) onboardingCompleted = await finishFromStoredDraft(data.user);
       if (authUserRef.current !== data.user.id) return;
       setAuthReady(true);
-      if (!onboardingCompleted) { onboardingDraftRef.current = true; setRegisterStep(2); }
+      if (!onboardingCompleted) { onboardingDraftRef.current = true; setRegisterStep(1); }
       setCurrentView(onboardingCompleted ? 'dashboard' : 'register');
     }
   };
@@ -717,11 +816,7 @@ function FilmMatchApp() {
     setAuthError('');
     setAuthNotice('');
     try {
-      const reactionIds = new Set([...selectedFavorites, ...dislikedMovieIds, ...unseenMovieIds]);
-      const metadata = Object.fromEntries([...reactionIds].map((id) => {
-        const stored = toOnboardingMovie(tasteMovieMetadata[id]) || ONBOARDING_FAVORITES.find((movie) => movie.id === id);
-        return [id, stored];
-      }).filter((entry) => Boolean(entry[1])));
+      const metadata = tasteMetadataFor([...selectedFavorites, ...dislikedMovieIds, ...unseenMovieIds]);
       const { error } = await supabase.from('profiles').upsert({
         id: authUserId, display_name: displayName.trim(), streaming_services: services,
         favorite_movie_ids: [...new Set(selectedFavorites)],
@@ -785,9 +880,12 @@ function FilmMatchApp() {
         if (authUserRef.current === data.user.id && onboardingDraftRef.current) return;
         authUserRef.current = data.user.id;
         setAuthUserId(data.user.id);
-        const onboardingCompleted = await loadAuthenticatedUser(data.user);
+        let onboardingCompleted = await loadAuthenticatedUser(data.user);
         if (!active || revision !== authRevision.current || authUserRef.current !== data.user.id) return;
-        if (!onboardingCompleted) { onboardingDraftRef.current = true; setRegisterStep((step) => step === 1 ? 2 : step); }
+        // Net je e-mail bevestigd? Dan staat je smaak nog op dit apparaat: meteen opslaan.
+        if (!onboardingCompleted) onboardingCompleted = await finishFromStoredDraft(data.user);
+        if (!active || revision !== authRevision.current || authUserRef.current !== data.user.id) return;
+        if (!onboardingCompleted) { onboardingDraftRef.current = true; setRegisterStep((step) => step > 2 ? 1 : step); }
         setCurrentView((view) => view === 'login' || view === 'landing' ? (onboardingCompleted ? 'dashboard' : 'register') : view);
       } catch {
         if (!active || revision !== authRevision.current) return;
@@ -1115,7 +1213,7 @@ function FilmMatchApp() {
   }
 
   if (currentView === 'landing') {
-    return <LandingView platforms={FIVE_PLATFORMS} onOpenRegister={() => { setRegisterStep(1); setCurrentView('register'); }} onOpenLogin={() => setCurrentView('login')} />;
+    return <LandingView platforms={FIVE_PLATFORMS} onOpenRegister={() => { setRegisterStep(1); setSignupEmailSent(false); setCurrentView('register'); }} onOpenLogin={() => setCurrentView('login')} />;
   }
 
   if (currentView === 'register') {
@@ -1151,9 +1249,11 @@ function FilmMatchApp() {
         onMovieMetadata={rememberOnboardingMovies}
         toggleFavorite={(id) => setSelectedFavorites((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))}
         onSignUp={handleSignUp}
-        onCompleteOnboarding={async () => { if (await persistProfile()) setRegisterStep(5); }}
+        onCompleteOnboarding={async () => { if (await persistProfile()) { setShowWelcome(true); setCurrentView('dashboard'); } }}
         onOpenDashboard={() => setCurrentView('dashboard')}
-        onCancel={() => setCurrentView('login')}
+        onCancel={() => { setSignupEmailSent(false); setCurrentView(authUserId ? 'dashboard' : 'landing'); }}
+        isLoggedIn={Boolean(authUserId)}
+        emailSent={signupEmailSent}
       />
     );
   }
@@ -1191,11 +1291,11 @@ function FilmMatchApp() {
         onToggleFavorite={(id) => setSelectedFavorites((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))}
         onPreviousStep={() => setRegisterStep((s) => (s - 1) as 1 | 2 | 3 | 4 | 5)}
         onNextStep={() => setRegisterStep((s) => (s + 1) as 1 | 2 | 3 | 4 | 5)}
-        onCompleteOnboarding={async () => { if (await persistProfile()) setRegisterStep(5); }}
+        onCompleteOnboarding={async () => { if (await persistProfile()) { setShowWelcome(true); setCurrentView('dashboard'); } }}
         onOpenDashboard={() => setCurrentView('dashboard')}
         onCancelRegistration={() => setCurrentView('login')}
         onOpenLogin={() => setCurrentView('login')}
-        onOpenRegister={() => { setRegisterStep(1); setCurrentView('register'); }}
+        onOpenRegister={() => { setRegisterStep(1); setSignupEmailSent(false); setCurrentView('register'); }}
         onOpenLanding={() => setCurrentView('landing')}
       />
     );
@@ -1297,6 +1397,16 @@ function FilmMatchApp() {
 
       <div className="flex-1 flex flex-col min-w-0">
         <main className="dashboard-content flex-1 p-4 md:p-8 space-y-6 overflow-y-auto">
+          {showWelcome && (
+            <div role="status" className="flex items-start gap-3 rounded-2xl border border-emerald-300/30 bg-gradient-to-r from-emerald-500/15 to-sky-500/10 px-4 py-3 text-sm text-sky-50">
+              <span aria-hidden="true" className="text-2xl leading-none">🎉</span>
+              <p className="flex-1 leading-relaxed">
+                <strong className="text-white">Welkom bij FilmMatch!</strong> Het percentage op elke poster is je matchscore: hoe hoger, hoe beter de film bij je past.
+                Geef films die je gezien hebt een cijfer, dan worden je tips steeds beter.
+              </p>
+              <button type="button" onClick={() => setShowWelcome(false)} aria-label="Welkomstbericht sluiten" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sky-100 transition hover:bg-white/10">✕</button>
+            </div>
+          )}
           {currentView === 'profile' ? (
             <ProfileView
               avatarId={avatarId}
@@ -1321,7 +1431,7 @@ function FilmMatchApp() {
                 setSearchQuery(''); setSelectedPerson(null); setSpotlightMovieId(null); setSelectedSpotlightMovie(null);
                 setVisibleMovieLimit(TARGET_DISCOVERY_COUNT);
               }}
-              onOpenFavoritesOnboarding={() => { onboardingDraftRef.current = true; setRegisterStep(3); setCurrentView('register'); }}
+              onOpenFavoritesOnboarding={() => { onboardingDraftRef.current = true; setRegisterStep(2); setCurrentView('register'); }}
               onSelectMovieSpotlight={(id) => {
                 const movie = library.watched.find((item) => item.id === id);
                 setCurrentView('dashboard'); setLibraryView('watched'); setPreviousLibraryView('watched');
@@ -1601,10 +1711,10 @@ function LocalRegistrationPreview({ initialStep }: { initialStep: 1 | 2 | 3 | 4 
       <nav aria-label="Lokale registratiepreview" className="relative z-50 flex flex-wrap items-center justify-center gap-2 border-b border-sky-200/25 bg-[#173553] px-4 py-3">
         <p className="w-full text-center text-xs text-sky-100">Lokale preview — geen account- of profielgegevens opgeslagen</p>
         <button type="button" disabled={step === 1} onClick={() => changeStep((step - 1) as 1 | 2 | 3 | 4 | 5)} className="min-h-11 rounded-full border border-sky-200/30 px-3 text-sm disabled:opacity-40">← Vorige</button>
-        {[1, 2, 3, 4, 5].map((number) => (
+        {[1, 2, 3].map((number) => (
           <button key={number} type="button" aria-label={`Bekijk stap ${number}`} aria-pressed={step === number} onClick={() => changeStep(number as 1 | 2 | 3 | 4 | 5)} className={`h-11 w-11 rounded-full text-sm font-semibold ${step === number ? 'bg-rose-500 text-white' : 'bg-sky-100/10 text-sky-100'}`}>{number}</button>
         ))}
-        <button type="button" disabled={step === 5} onClick={() => changeStep((step + 1) as 1 | 2 | 3 | 4 | 5)} className="min-h-11 rounded-full border border-sky-200/30 px-3 text-sm disabled:opacity-40">Volgende →</button>
+        <button type="button" disabled={step === 3} onClick={() => changeStep((step + 1) as 1 | 2 | 3 | 4 | 5)} className="min-h-11 rounded-full border border-sky-200/30 px-3 text-sm disabled:opacity-40">Volgende →</button>
         <button type="button" onClick={leavePreview} className="min-h-11 rounded-full px-3 text-xs text-sky-100 underline underline-offset-4">Preview sluiten</button>
       </nav>
       <RegisterFlow
@@ -1637,8 +1747,8 @@ function LocalRegistrationPreview({ initialStep }: { initialStep: 1 | 2 | 3 | 4 
         onMovieReaction={reactToMovie}
         onMovieMetadata={remember}
         toggleFavorite={(id) => setFavorites((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])}
-        onSignUp={(event) => { event.preventDefault(); changeStep(2); }}
-        onCompleteOnboarding={() => changeStep(5)}
+        onSignUp={(event) => { event.preventDefault(); leavePreview(); }}
+        onCompleteOnboarding={leavePreview}
         onOpenDashboard={leavePreview}
         onCancel={leavePreview}
       />

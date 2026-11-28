@@ -17,12 +17,12 @@ const STEPS = [
     text: 'Geef aan welke abonnementen je hebt. Je ziet alleen films die je daar nu kunt kijken.',
   },
   {
-    title: 'Vertel wat je mooi vindt',
-    text: 'Beoordeel een paar bekende films. Zo leert FilmMatch jouw smaak kennen.',
+    title: 'Vertel wat je leuk vindt',
+    text: 'Geef een paar bekende films een hartje of een kruis. Zo leert FilmMatch jouw smaak kennen.',
   },
   {
-    title: 'Krijg jouw match',
-    text: 'Je krijgt persoonlijke tips met een matchscore, IMDb-cijfer en waar je de film kunt zien.',
+    title: 'Krijg jouw persoonlijke matchscore',
+    text: 'Bij elke film zie je hoe goed hij bij jou past, en op welke dienst je hem vanavond kunt kijken.',
   },
 ];
 

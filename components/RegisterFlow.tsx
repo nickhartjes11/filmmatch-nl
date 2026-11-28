@@ -46,6 +46,8 @@ interface RegisterFlowProps {
   isLoggedIn?: boolean;
   // Account aangemaakt, wacht op bevestiging via e-mail.
   emailSent?: boolean;
+  // "Ik heb mijn mail bevestigd": meteen controleren (bijvoorbeeld na bevestigen op je telefoon).
+  onCheckConfirmed?: () => Promise<void>;
 }
 
 function RegistrationPasswordField({ label, value, onChange, hint }: {
@@ -116,7 +118,9 @@ export default function RegisterFlow({
   onCancel,
   isLoggedIn = false,
   emailSent = false,
+  onCheckConfirmed,
 }: RegisterFlowProps) {
+  const [checking, setChecking] = useState(false);
   // Nieuwe volgorde: eerst je smaak, dan pas een account. Ingelogd? Dan alleen de eerste twee stappen.
   const stepLabels = isLoggedIn ? ['Diensten', 'Films'] : ['Diensten', 'Films', 'Account'];
   // Stap 2 is klaar als alle startfilms een reactie hebben (❤️, ✕ of niet gezien) en je smaak duidelijk genoeg is.
@@ -299,9 +303,19 @@ export default function RegisterFlow({
                 We hebben een mail gestuurd naar <strong className="text-white">{accountEmail}</strong>. Klik op de link in die mail, dan staan je filmtips meteen klaar.
               </p>
               <div className="rounded-xl border border-sky-200/25 bg-[#133650]/65 p-4 text-left text-xs leading-relaxed text-sky-100">
-                <p><span aria-hidden="true">💾 </span>Je diensten en filmsmaak zijn bewaard op dit apparaat. Open de link het liefst hier, dan hoef je niets opnieuw te doen.</p>
+                <p><span aria-hidden="true">📱 </span>Bevestig je gerust op je telefoon. Deze pagina merkt het vanzelf en gaat dan verder met je filmtips.</p>
                 <p className="mt-2"><span aria-hidden="true">🔎 </span>Geen mail gezien? Kijk ook even in je spam of ongewenste e-mail.</p>
               </div>
+              {onCheckConfirmed && (
+                <button
+                  type="button"
+                  disabled={checking}
+                  onClick={async () => { setChecking(true); try { await onCheckConfirmed(); } finally { setChecking(false); } }}
+                  className="min-h-12 w-full rounded-full bg-rose-500 px-5 py-3 text-base font-bold text-white shadow-lg shadow-rose-950/20 transition hover:bg-rose-400 disabled:cursor-wait disabled:opacity-60"
+                >
+                  {checking ? 'Even kijken…' : 'Ik heb mijn mail bevestigd →'}
+                </button>
+              )}
             </div>
           )}
         </div>

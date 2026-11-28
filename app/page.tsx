@@ -775,18 +775,37 @@ function FilmMatchApp() {
     const { data, error } = await supabase.auth.signInWithPassword({ email: loginEmail.trim(), password: loginPassword });
     setAuthLoading(false);
     if (error) return setAuthError(error.message);
-    if (data.session && data.user) {
-      authRevision.current++;
-      authUserRef.current = data.user.id;
-      setAuthUserId(data.user.id);
-      let onboardingCompleted = await loadAuthenticatedUser(data.user);
-      if (authUserRef.current !== data.user.id) return;
-      if (!onboardingCompleted) onboardingCompleted = await finishFromStoredDraft(data.user);
-      if (authUserRef.current !== data.user.id) return;
-      setAuthReady(true);
-      if (!onboardingCompleted) { onboardingDraftRef.current = true; setRegisterStep(1); }
-      setCurrentView(onboardingCompleted ? 'dashboard' : 'register');
+    if (data.session && data.user) await finishSignedIn(data.user);
+  };
+
+  // Na het inloggen: bewaarde smaak opslaan (als die er is) en naar Aanbevolen of de registratie.
+  const finishSignedIn = async (user: User) => {
+    authRevision.current++;
+    authUserRef.current = user.id;
+    setAuthUserId(user.id);
+    let onboardingCompleted = await loadAuthenticatedUser(user);
+    if (authUserRef.current !== user.id) return;
+    if (!onboardingCompleted) onboardingCompleted = await finishFromStoredDraft(user);
+    if (authUserRef.current !== user.id) return;
+    setAuthReady(true);
+    setSignupEmailSent(false);
+    if (!onboardingCompleted) { onboardingDraftRef.current = true; setRegisterStep(1); }
+    setCurrentView(onboardingCompleted ? 'dashboard' : 'register');
+  };
+
+  // Wachten op bevestiging (bijvoorbeeld via je telefoon): probeer op de achtergrond in te loggen
+  // met de gegevens die je net invulde. Lukt dat, dan is je e-mail bevestigd en gaat deze pagina vanzelf verder.
+  const tryLoginAfterConfirmation = async (manual = false): Promise<void> => {
+    if (!accountEmail.trim() || !accountPassword) return;
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+    const { data, error } = await supabase.auth.signInWithPassword({ email: accountEmail.trim(), password: accountPassword });
+    if (error || !data.session || !data.user) {
+      if (manual) setAuthNotice('Je e-mail is nog niet bevestigd. Klik eerst op de knop in de mail, en probeer het dan opnieuw.');
+      return;
     }
+    setAuthNotice('');
+    await finishSignedIn(data.user);
   };
 
   const handleSignOut = async () => {
@@ -840,6 +859,29 @@ function FilmMatchApp() {
   };
 
   const saveProfile = async (): Promise<void> => { await persistProfile(); };
+
+  // Elke 15 seconden (en zodra je terugkomt naar dit tabblad) kijken of je e-mail al bevestigd is.
+  const confirmationCheckRef = useRef(tryLoginAfterConfirmation);
+  confirmationCheckRef.current = tryLoginAfterConfirmation;
+  useEffect(() => {
+    if (!signupEmailSent || currentView !== 'register') return;
+    const startedAt = Date.now();
+    let busy = false;
+    const check = async () => {
+      if (busy || document.visibilityState !== 'visible' || Date.now() - startedAt > 30 * 60 * 1000) return;
+      busy = true;
+      try { await confirmationCheckRef.current(); } finally { busy = false; }
+    };
+    const timer = setInterval(() => { void check(); }, 15000);
+    const onReturn = () => { void check(); };
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
+    };
+  }, [signupEmailSent, currentView]);
 
   // Avatar meteen opslaan zodra je er een kiest.
   const changeAvatar = async (id: string): Promise<boolean> => {
@@ -1279,6 +1321,7 @@ function FilmMatchApp() {
         onCancel={() => { setSignupEmailSent(false); setCurrentView(authUserId ? 'dashboard' : 'landing'); }}
         isLoggedIn={Boolean(authUserId)}
         emailSent={signupEmailSent}
+        onCheckConfirmed={() => tryLoginAfterConfirmation(true)}
       />
     );
   }

@@ -122,6 +122,29 @@ const LIBRARY_SORT_DEFAULTS: Record<Exclude<LibraryView, 'discover'>, LibrarySor
 // Opslagsleutel per pagina. Bioscoop heeft een nieuwe sleutel, zodat iedereen opnieuw op "Beste match" begint.
 const librarySortKey = (view: string) => LIBRARY_SORT_STORAGE_PREFIX + (view === 'cinema' ? 'cinema-v2' : view);
 
+// Bioscoop: alleen de grote films tonen.
+// - Nu: geen heruitbrengingen van oude films, en alleen de populairste titels.
+// - Binnenkort: alleen wat in de komende maanden uitkomt, en alleen de populairste titels.
+const CINEMA_NOW_LIMIT = 24;
+const CINEMA_UPCOMING_LIMIT = 20;
+const CINEMA_UPCOMING_DAYS = 120;
+function curateCinemaMovies(movies: Movie[], mode: 'now' | 'upcoming'): Movie[] {
+  const today = new Date();
+  const thisYear = today.getFullYear();
+  const horizon = new Date(today.getTime() + CINEMA_UPCOMING_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const fitting = movies.filter((movie) => {
+    if (mode === 'now') {
+      const year = Number.parseInt(movie.release_date?.slice(0, 4) || '', 10);
+      return !Number.isFinite(year) || year >= thisYear - 1;
+    }
+    const release = movie.nl_release_date || movie.release_date || '';
+    return !release || release <= horizon;
+  });
+  return [...fitting]
+    .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
+    .slice(0, mode === 'now' ? CINEMA_NOW_LIMIT : CINEMA_UPCOMING_LIMIT);
+}
+
 function FilmMatchApp() {
   const [currentView, setCurrentView] = useState<AppView>('landing');
   const [watchTogetherFriendId, setWatchTogetherFriendId] = useState('');
@@ -849,7 +872,7 @@ function FilmMatchApp() {
           candidateMovies.push(...mapped.filter((m) => !existingIds.has(m.id)));
         });
 
-        setLoadedMovies(candidateMovies);
+        setLoadedMovies(isCinemaRequest ? curateCinemaMovies(candidateMovies, cinemaMode) : candidateMovies);
       } catch (e) {
         if (isActive) setMovieLoadError('Films konden niet worden geladen.');
       } finally {

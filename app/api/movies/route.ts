@@ -866,7 +866,9 @@ export async function GET(request: Request) {
     if (cinemaList) {
       // Nu te zien: al in de Nederlandse bioscoop. Binnenkort: komt in Nederland nog uit.
       const today = todayInAmsterdam();
-      const dated = await withCinemaDetails(providerFilteredMovies, apiKey);
+      const popularity = new Map<number, number>(rawMovies.map((movie: any) => [movie.id, Number(movie.popularity) || 0]));
+      const dated = (await withCinemaDetails(providerFilteredMovies, apiKey))
+        .map((movie: any) => ({ ...movie, popularity: popularity.get(movie.id) ?? null }));
       finalMovies = dated.filter((movie: any) => {
         const release = movie.nl_release_date || movie.release_date || '';
         // Korte films en registraties (bijvoorbeeld een concert van 10 minuten) overslaan.

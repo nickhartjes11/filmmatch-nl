@@ -14,6 +14,7 @@ import type {
   StreamingPlatform,
 } from './types';
 
+import { createPortal } from 'react-dom';
 import FilmAvatar, { findFilmAvatar } from './FilmAvatar';
 export interface TopNavigationProps {
   libraryView: LibraryView;
@@ -124,6 +125,9 @@ export default function TopNavigation({
   children,
 }: TopNavigationProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // De balk onderin kan pas na het laden op de pagina worden gezet.
+  const [portalReady, setPortalReady] = useState(false);
+  useEffect(() => { setPortalReady(true); }, []);
 
   const menuId = useId();
 
@@ -365,7 +369,9 @@ export default function TopNavigation({
         </div>
       </div>
 
-      {/* Telefoon: vaste balk onderin met de belangrijkste pagina's en zoeken. */}
+      {/* Telefoon: vaste balk onderin met de belangrijkste pagina's en zoeken.
+          Buiten de kop geplaatst (portal), anders blijft hij aan de kop vastzitten in plaats van onderin het scherm. */}
+      {portalReady && createPortal(
       <nav aria-label="Snelmenu" className="fixed inset-x-0 bottom-0 z-40 border-t border-sky-200/15 bg-[#132c43]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
         <ul className="grid grid-cols-5">
           {[
@@ -403,7 +409,8 @@ export default function TopNavigation({
             );
           })}
         </ul>
-      </nav>
+      </nav>,
+      document.body)}
     </header>
   );
 }

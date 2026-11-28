@@ -104,6 +104,12 @@ async function withWatchNotes<T extends { id: number; providers?: Array<{ provid
   }));
 }
 
+// Bioscoop: TMDB-genres die we overslaan (99 documentaire, 10402 muziek, 10770 tv-film).
+const CINEMA_EXCLUDED_GENRES = new Set([99, 10402, 10770]);
+const CINEMA_EXCLUDED_GENRE_NAMES = new Set(['Documentaire', 'Muziek', 'TV Film', 'Documentary', 'Music', 'TV Movie']);
+// Bioscoop: films korter dan dit (in minuten) tonen we niet.
+const CINEMA_MIN_RUNTIME = 70;
+
 async function withImdbVotes<T extends { imdb_id?: string | null }>(movies: T[]): Promise<Array<T & { imdb_votes: number | null }>> {
   const ids = [...new Set(movies.map((movie) => movie?.imdb_id).filter((id): id is string => Boolean(id)))];
   const votes = new Map<string, number>();
@@ -543,7 +549,9 @@ export async function GET(request: Request) {
       }
 
       const cinemaData = await cinemaResponse.json();
-      rawMovies = cinemaData.results || [];
+      // Alleen echte bioscoopfilms: geen concerten, documentaires, tv-films of evenementen zonder poster.
+      rawMovies = (cinemaData.results || []).filter((movie: any) =>
+        movie.poster_path && !(movie.genre_ids || []).some((id: number) => CINEMA_EXCLUDED_GENRES.has(id)));
       totalPages = cinemaData.total_pages || 1;
     } else if (personId) {
       const creditsUrl =
@@ -861,6 +869,9 @@ export async function GET(request: Request) {
       const dated = await withCinemaDetails(providerFilteredMovies, apiKey);
       finalMovies = dated.filter((movie: any) => {
         const release = movie.nl_release_date || movie.release_date || '';
+        // Korte films en registraties (bijvoorbeeld een concert van 10 minuten) overslaan.
+        if (movie.runtime_minutes && movie.runtime_minutes < CINEMA_MIN_RUNTIME) return false;
+        if ((movie.genres || []).some((genre: string) => CINEMA_EXCLUDED_GENRE_NAMES.has(genre))) return false;
         if (upcoming) return release > today;
         return !release || release <= today;
       });

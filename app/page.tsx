@@ -866,7 +866,20 @@ function FilmMatchApp() {
 
     let active = true;
     let scheduledCheck: ReturnType<typeof setTimeout> | undefined;
+    // Terug van de bevestigingslink in je mail (?auth=confirmed of ?auth=confirmation-failed)?
+    // Eén keer uitlezen en daarna uit de adresbalk halen.
+    let authResult: string | null = null;
+    try {
+      const url = new URL(window.location.href);
+      authResult = url.searchParams.get('auth');
+      if (authResult) {
+        url.searchParams.delete('auth');
+        window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+      }
+    } catch { /* geen geldige url */ }
     const verifySession = async () => {
+      const result = authResult;
+      authResult = null;
       const revision = ++authRevision.current;
       try {
         // Validate the user with Supabase before showing a personal dashboard.
@@ -874,6 +887,14 @@ function FilmMatchApp() {
         if (!active || revision !== authRevision.current) return;
         if (error || !data.user) {
           resetAuthenticatedState();
+          if (result === 'confirmed' || result === 'confirmation-failed') {
+            // Bevestigd, maar niet automatisch ingelogd (bijvoorbeeld link geopend in een andere browser of app).
+            setAuthNotice(result === 'confirmed'
+              ? 'Je e-mailadres is bevestigd 🎉 Log hieronder in om verder te gaan.'
+              : 'We konden je niet automatisch inloggen. Heb je je e-mail net bevestigd? Log dan hieronder in met je e-mailadres en wachtwoord.');
+            setCurrentView('login');
+            return;
+          }
           setCurrentView((view) => view === 'register' || view === 'login' ? view : 'landing');
           return;
         }
@@ -885,7 +906,11 @@ function FilmMatchApp() {
         // Net je e-mail bevestigd? Dan staat je smaak nog op dit apparaat: meteen opslaan.
         if (!onboardingCompleted) onboardingCompleted = await finishFromStoredDraft(data.user);
         if (!active || revision !== authRevision.current || authUserRef.current !== data.user.id) return;
-        if (!onboardingCompleted) { onboardingDraftRef.current = true; setRegisterStep((step) => step > 2 ? 1 : step); }
+        if (!onboardingCompleted) {
+          onboardingDraftRef.current = true;
+          setRegisterStep((step) => step > 2 ? 1 : step);
+          if (result === 'confirmed') setAuthNotice('Je e-mailadres is bevestigd 🎉 Stel nog even je smaak in, dan staan je filmtips klaar.');
+        }
         setCurrentView((view) => view === 'login' || view === 'landing' ? (onboardingCompleted ? 'dashboard' : 'register') : view);
       } catch {
         if (!active || revision !== authRevision.current) return;

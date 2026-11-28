@@ -118,7 +118,9 @@ const ONBOARDING_FAVORITES = ONBOARDING_MOVIES;
 
 type LibrarySort = 'default' | 'rating' | 'match';
 const LIBRARY_SORT_STORAGE_PREFIX = 'filmmatch:sort:';
-const LIBRARY_SORT_DEFAULTS: Record<Exclude<LibraryView, 'discover'>, LibrarySort> = { watchlist: 'match', watched: 'default', cinema: 'default' };
+const LIBRARY_SORT_DEFAULTS: Record<Exclude<LibraryView, 'discover'>, LibrarySort> = { watchlist: 'match', watched: 'default', cinema: 'match' };
+// Opslagsleutel per pagina. Bioscoop heeft een nieuwe sleutel, zodat iedereen opnieuw op "Beste match" begint.
+const librarySortKey = (view: string) => LIBRARY_SORT_STORAGE_PREFIX + (view === 'cinema' ? 'cinema-v2' : view);
 
 function FilmMatchApp() {
   const [currentView, setCurrentView] = useState<AppView>('landing');
@@ -139,18 +141,18 @@ function FilmMatchApp() {
   const [previousLibraryView, setPreviousLibraryView] = useState<LibraryView>('discover');
   const [discoveryMode, setDiscoveryMode] = useState<DiscoveryMode>('recommended');
   const [librarySort, setLibrarySort] = useState<LibrarySort>('default');
-  // Onthoud per pagina hoe er gesorteerd werd; de watchlist begint op "Beste match".
+  // Onthoud per pagina hoe er gesorteerd werd; watchlist en bioscoop beginnen op "Beste match".
   useEffect(() => {
     if (libraryView === 'discover') return;
     let stored: string | null = null;
-    try { stored = localStorage.getItem(LIBRARY_SORT_STORAGE_PREFIX + libraryView); } catch { /* geen opslag beschikbaar */ }
+    try { stored = localStorage.getItem(librarySortKey(libraryView)); } catch { /* geen opslag beschikbaar */ }
     setLibrarySort(stored === 'default' || stored === 'rating' || stored === 'match' ? stored : LIBRARY_SORT_DEFAULTS[libraryView]);
   }, [libraryView]);
   // Bioscoop: wat nu draait, of wat binnenkort uitkomt.
   const [cinemaMode, setCinemaMode] = useState<'now' | 'upcoming'>('now');
   const chooseLibrarySort = (sort: LibrarySort) => {
     setLibrarySort(sort);
-    try { localStorage.setItem(LIBRARY_SORT_STORAGE_PREFIX + libraryView, sort); } catch { /* geen opslag beschikbaar */ }
+    try { localStorage.setItem(librarySortKey(libraryView), sort); } catch { /* geen opslag beschikbaar */ }
   };
   const [library, setLibrary] = useState<{ watchlist: Movie[]; watched: Movie[] }>({ watchlist: [], watched: [] });
 

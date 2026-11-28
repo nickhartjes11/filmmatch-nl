@@ -380,7 +380,7 @@ export default function HeroSpotlight({
             </p>}
 
             {/* Regisseur & Cast (klikbaar) */}
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs pt-0.5">
+            <div className="hidden flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-xs sm:flex">
               {displayedMovie.director && (
                 <div className="flex items-center gap-1.5">
                   <span className="text-sky-100/80">Regie:</span>
@@ -583,3 +583,13 @@ export default function HeroSpotlight({
   );
 }
 
+
+
+
+
+
+
+
+
+
+ 

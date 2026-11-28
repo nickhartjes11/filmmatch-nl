@@ -102,7 +102,7 @@ export default function OnboardingFilmPicker({ movies, savedMovies = [], likedId
         <button type="button" onClick={() => { setBrokenImages(new Set()); setRefreshAttempt((attempt) => attempt + 1); }} className="min-h-10 rounded-full border border-sky-200/40 px-4 py-2 text-xs font-semibold text-white">Opnieuw laden</button>
       </div>}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-5">
         {displayed.map((movie) => {
           const reaction: MovieReaction | null = likedIds.includes(movie.id) ? 'like' : dislikedIds.includes(movie.id) ? 'dislike' : unseenIds.includes(movie.id) ? 'unseen' : null;
           return (
@@ -112,15 +112,15 @@ export default function OnboardingFilmPicker({ movies, savedMovies = [], likedId
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`} alt={movie.title} loading="lazy" className={`h-full w-full object-cover transition ${reaction === 'unseen' || reaction === 'dislike' ? 'opacity-45 grayscale' : ''}`} onError={() => setBrokenImages((current) => new Set([...current, movie.id]))} />
                 ) : <div className="flex h-full items-center justify-center p-3 text-center text-xs font-semibold text-sky-100">{movie.title}</div>}
-                {reaction && <span className={`absolute left-1.5 top-1.5 rounded-full px-2 py-1 text-[11px] font-bold text-white ${reaction === 'like' ? 'bg-rose-500' : reaction === 'dislike' ? 'bg-slate-600' : 'bg-[#102f49]/95'}`}>{reaction === 'like' ? '❤️ Leuk' : reaction === 'dislike' ? '✕ Niet mijn smaak' : '👀 Niet gezien'}</span>}
+                {reaction && <span className={`absolute left-1 top-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold text-white sm:left-1.5 sm:top-1.5 sm:px-2 sm:py-1 sm:text-[11px] ${reaction === 'like' ? 'bg-rose-500' : reaction === 'dislike' ? 'bg-slate-600' : 'bg-[#102f49]/95'}`}>{reaction === 'like' ? '❤️ Leuk' : reaction === 'dislike' ? '✕ Niet mijn smaak' : '👀 Niet gezien'}</span>}
               </div>
-              <div className="space-y-2 p-2">
-                <h3 className="line-clamp-2 min-h-8 text-xs font-semibold leading-4 text-white">{movie.title}</h3>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button type="button" aria-pressed={reaction === 'like'} aria-label={`Vind ${movie.title} leuk`} title="Leuk" onClick={() => onReact(movie, reaction === 'like' ? null : 'like')} className={`flex min-h-11 items-center justify-center rounded-lg text-xl transition ${reaction === 'like' ? 'bg-rose-500 text-white shadow-md shadow-rose-950/30' : 'bg-sky-100/10 text-rose-300 hover:bg-rose-500/25'}`}><span aria-hidden="true">{reaction === 'like' ? '❤️' : '♡'}</span></button>
-                  <button type="button" aria-pressed={reaction === 'dislike'} aria-label={`${movie.title} is niet mijn smaak`} title="Niet mijn smaak" onClick={() => onReact(movie, reaction === 'dislike' ? null : 'dislike')} className={`flex min-h-11 items-center justify-center rounded-lg text-lg font-black transition ${reaction === 'dislike' ? 'bg-slate-500 text-white' : 'bg-sky-100/10 text-sky-100 hover:bg-slate-500/40'}`}><span aria-hidden="true">✕</span></button>
+              <div className="space-y-1.5 p-1.5 sm:space-y-2 sm:p-2">
+                <h3 className="line-clamp-2 min-h-8 text-[11px] font-semibold leading-4 text-white sm:text-xs">{movie.title}</h3>
+                <div className="grid grid-cols-2 gap-1 sm:gap-1.5">
+                  <button type="button" aria-pressed={reaction === 'like'} aria-label={`Vind ${movie.title} leuk`} title="Leuk" onClick={() => onReact(movie, reaction === 'like' ? null : 'like')} className={`flex min-h-10 items-center justify-center rounded-lg text-lg transition sm:min-h-11 sm:text-xl ${reaction === 'like' ? 'bg-rose-500 text-white shadow-md shadow-rose-950/30' : 'bg-sky-100/10 text-rose-300 hover:bg-rose-500/25'}`}><span aria-hidden="true">{reaction === 'like' ? '❤️' : '♡'}</span></button>
+                  <button type="button" aria-pressed={reaction === 'dislike'} aria-label={`${movie.title} is niet mijn smaak`} title="Niet mijn smaak" onClick={() => onReact(movie, reaction === 'dislike' ? null : 'dislike')} className={`flex min-h-10 items-center justify-center rounded-lg text-base font-black transition sm:min-h-11 sm:text-lg ${reaction === 'dislike' ? 'bg-slate-500 text-white' : 'bg-sky-100/10 text-sky-100 hover:bg-slate-500/40'}`}><span aria-hidden="true">✕</span></button>
                 </div>
-                <button type="button" aria-pressed={reaction === 'unseen'} aria-label={`${movie.title} niet gezien`} onClick={() => onReact(movie, reaction === 'unseen' ? null : 'unseen')} className={`min-h-10 w-full rounded-lg border text-xs font-semibold transition ${reaction === 'unseen' ? 'border-sky-200 bg-sky-200/25 text-white' : 'border-sky-200/30 text-sky-100 hover:bg-white/10'}`}><span aria-hidden="true">👀 </span>Niet gezien</button>
+                <button type="button" aria-pressed={reaction === 'unseen'} aria-label={`${movie.title} niet gezien`} onClick={() => onReact(movie, reaction === 'unseen' ? null : 'unseen')} className={`min-h-9 w-full rounded-lg border px-0.5 text-[10px] font-semibold leading-tight transition sm:min-h-10 sm:text-xs ${reaction === 'unseen' ? 'border-sky-200 bg-sky-200/25 text-white' : 'border-sky-200/30 text-sky-100 hover:bg-white/10'}`}><span aria-hidden="true">👀 </span>Niet gezien</button>
               </div>
             </article>
           );

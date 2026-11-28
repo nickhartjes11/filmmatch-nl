@@ -72,7 +72,7 @@ export default function FriendPicksRail({
             Aanraders van je vrienden <span aria-hidden="true">💬</span>
           </h2>
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="hidden shrink-0 gap-2 md:flex">
           <button type="button" onClick={() => scrollRail(-1)} aria-label="Vorige films: Aanraders van je vrienden" className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/15 bg-[#2c5779] text-sm text-blue-100 transition hover:border-blue-400/50 hover:bg-blue-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">←</button>
           <button type="button" onClick={() => scrollRail(1)} aria-label="Volgende films: Aanraders van je vrienden" className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/15 bg-[#2c5779] text-sm text-blue-100 transition hover:border-blue-400/50 hover:bg-blue-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">→</button>
         </div>

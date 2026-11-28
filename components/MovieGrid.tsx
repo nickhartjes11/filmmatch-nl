@@ -204,7 +204,7 @@ export function MovieCard({
   );
 
   return (
-    <article className={`fm-movie-card group relative isolate aspect-[2/3] overflow-hidden rounded-2xl bg-[#244967] shadow-lg shadow-black/20 ring-1 ring-white/10 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-sky-950/50 hover:ring-sky-300/40 focus-within:ring-2 focus-within:ring-sky-300 motion-reduce:transform-none ${railCard ? 'w-[164px] shrink-0 snap-start sm:w-[196px] lg:w-[212px]' : 'w-full'}`}>
+    <article className={`fm-movie-card group relative isolate aspect-[2/3] overflow-hidden rounded-2xl bg-[#244967] shadow-lg shadow-black/20 ring-1 ring-white/10 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-sky-950/50 hover:ring-sky-300/40 focus-within:ring-2 focus-within:ring-sky-300 motion-reduce:transform-none ${railCard ? 'w-[140px] shrink-0 snap-start sm:w-[196px] lg:w-[212px]' : 'w-full'}`}>
       <button
         type="button"
         onClick={() => onSelectMovie(movie)}
@@ -299,7 +299,7 @@ export function MovieCard({
             title={isWatched ? 'Verwijder markering gezien' : 'Markeer als gezien'}
             aria-label={isWatched ? `Verwijder markering gezien voor ${movie.title}` : `Markeer ${movie.title} als gezien`}
             aria-pressed={isWatched}
-            className={`fm-card-action pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border text-sm font-bold shadow-md backdrop-blur-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 ${isWatched ? 'border-emerald-200/50 bg-emerald-400 text-slate-950' : 'border-white/20 bg-[#285475]/85 text-white hover:bg-[#376c92]'}`}
+            className={`fm-card-action fm-card-secondary pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border text-sm font-bold shadow-md backdrop-blur-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 ${isWatched ? 'border-emerald-200/50 bg-emerald-400 text-slate-950' : 'border-white/20 bg-[#285475]/85 text-white hover:bg-[#376c92]'}`}
           >
             <span aria-hidden="true">✓</span>
           </button>}
@@ -311,7 +311,7 @@ export function MovieCard({
               title="Verberg uit Aanbevolen"
               aria-label={`Verberg ${movie.title} uit Aanbevolen`}
               aria-pressed={false}
-              className="fm-card-action pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-[#285475]/85 text-lg font-bold text-white shadow-md backdrop-blur-md transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-sky-200"
+              className="fm-card-action fm-card-secondary pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-[#285475]/85 text-lg font-bold text-white shadow-md backdrop-blur-md transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-sky-200"
             >
               <span aria-hidden="true">×</span>
             </button>
@@ -357,6 +357,11 @@ export function MovieCard({
           .fm-card-action[aria-pressed="false"] { opacity: 0; pointer-events: none; transform: translateY(-4px); }
           .fm-movie-card:hover .fm-card-action,
           .fm-movie-card:focus-within .fm-card-action { opacity: 1; pointer-events: auto; transform: translateY(0); }
+        }
+        /* Telefoon en tablet: alleen de knop "bewaren" op de poster, zodat die niet vol knoppen staat. */
+        @media (hover: none) {
+          .fm-card-secondary[aria-pressed="false"] { display: none; }
+          .fm-card-action { height: 2rem; width: 2rem; }
         }
         @media (prefers-reduced-motion: reduce) {
           .fm-card-action { transition: none; transform: none; }
@@ -430,7 +435,7 @@ function MovieRail({
           <h2 className="text-lg font-semibold tracking-tight text-slate-100 md:text-xl">{title}</h2>
           {headerAction}
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="hidden shrink-0 gap-2 md:flex">
           <button type="button" onClick={() => scrollRail(-1)} aria-label={`Vorige films: ${title}`} className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/15 bg-[#2c5779] text-sm text-blue-100 transition hover:border-blue-400/50 hover:bg-blue-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">←</button>
           <button type="button" onClick={() => scrollRail(1)} aria-label={`Volgende films: ${title}`} className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/15 bg-[#2c5779] text-sm text-blue-100 transition hover:border-blue-400/50 hover:bg-blue-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">→</button>
         </div>
@@ -829,7 +834,7 @@ export default function MovieGrid({
                   {[1, 2, 3, 4, 5].map((skeletonId) => (
                     <div
                       key={skeletonId}
-                      className="w-[164px] sm:w-[196px] lg:w-[212px] aspect-[2/3] shrink-0 rounded-2xl bg-[#2c5274] motion-safe:animate-pulse border border-blue-200/10"
+                      className="w-[140px] sm:w-[196px] lg:w-[212px] aspect-[2/3] shrink-0 rounded-2xl bg-[#2c5274] motion-safe:animate-pulse border border-blue-200/10"
                     />
                   ))}
                 </div>

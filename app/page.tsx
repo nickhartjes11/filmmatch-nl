@@ -198,6 +198,12 @@ function FilmMatchApp() {
   // Welkomstbericht op Aanbevolen, direct na het afronden van de registratie.
   const [showWelcome, setShowWelcome] = useState(false);
   const [libraryView, setLibraryView] = useState<LibraryView>('discover');
+  // Naar een andere pagina? Dan bovenaan beginnen (vooral op telefoons stond je anders halverwege).
+  const pageKey = `${currentView}:${libraryView}`;
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+    document.querySelector('.dashboard-content')?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [pageKey]);
   const [previousLibraryView, setPreviousLibraryView] = useState<LibraryView>('discover');
   const [discoveryMode, setDiscoveryMode] = useState<DiscoveryMode>('recommended');
   const [librarySort, setLibrarySort] = useState<LibrarySort>('default');
@@ -1470,7 +1476,7 @@ function FilmMatchApp() {
       </TopNavigation>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <main className="dashboard-content flex-1 p-4 md:p-8 space-y-6 overflow-y-auto">
+        <main className="dashboard-content flex-1 space-y-6 overflow-y-auto p-4 pb-24 md:p-8">
           {showWelcome && (
             <div role="status" className="flex items-start gap-3 rounded-2xl border border-emerald-300/30 bg-gradient-to-r from-emerald-500/15 to-sky-500/10 px-4 py-3 text-sm text-sky-50">
               <span aria-hidden="true" className="text-2xl leading-none">🎉</span>

@@ -365,6 +365,45 @@ export default function TopNavigation({
         </div>
       </div>
 
+      {/* Telefoon: vaste balk onderin met de belangrijkste pagina's en zoeken. */}
+      <nav aria-label="Snelmenu" className="fixed inset-x-0 bottom-0 z-40 border-t border-sky-200/15 bg-[#132c43]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+        <ul className="grid grid-cols-5">
+          {[
+            { label: 'Tips', icon: '🏠', item: items[0] },
+            { label: 'Watchlist', icon: '🔖', item: items[1] },
+            { label: 'Zoeken', icon: '🔎', item: null },
+            { label: 'Vrienden', icon: '👯', item: items[4] },
+            { label: 'Samen', icon: '🍿', item: items[5] },
+          ].map(({ label, icon, item }) => {
+            const active = item ? item.active : menuOpen;
+            return (
+              <li key={label}>
+                <button
+                  type="button"
+                  aria-current={item?.active ? 'page' : undefined}
+                  onClick={() => {
+                    if (item) {
+                      navigate(item.action);
+                      return;
+                    }
+                    // Zoeken zit in het menu: open het en zet de cursor meteen in het zoekveld.
+                    setMenuOpen(true);
+                    window.setTimeout(() => {
+                      root.current?.querySelector<HTMLInputElement>('input[type="search"], input[type="text"]')?.focus();
+                    }, 60);
+                  }}
+                  className={`relative flex w-full flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition ${active ? 'text-white' : 'text-sky-100/70'}`}
+                >
+                  {active && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-rose-400" />}
+                  <span aria-hidden="true" className="text-lg leading-none">{icon}</span>
+                  {label}
+                  {item?.count ? <span className="absolute right-[18%] top-1 rounded-full bg-rose-500 px-1.5 text-[9px] font-bold leading-4 text-white">{item.count}</span> : null}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
     </header>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import StreamingLogo from './StreamingLogo';
 import OnboardingFilmPicker from './OnboardingFilmPicker';
 import { canFinishTasteSelection, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
@@ -121,6 +121,10 @@ export default function RegisterFlow({
   onCheckConfirmed,
 }: RegisterFlowProps) {
   const [checking, setChecking] = useState(false);
+  // Elke nieuwe stap begint bovenaan (op telefoons stond je anders halverwege de pagina).
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }, [registerStep, emailSent]);
   // Nieuwe volgorde: eerst je smaak, dan pas een account. Ingelogd? Dan alleen de eerste twee stappen.
   const stepLabels = isLoggedIn ? ['Diensten', 'Films'] : ['Diensten', 'Films', 'Account'];
   // Stap 2 is klaar als alle startfilms een reactie hebben (❤️, ✕ of niet gezien) en je smaak duidelijk genoeg is.
@@ -184,7 +188,7 @@ export default function RegisterFlow({
                 Kies de diensten waarop je een abonnement hebt. Je kunt dit later aanpassen.
               </p>
 
-              <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2" role="group" aria-label="Jouw streamingdiensten">
+              <div className="grid grid-cols-2 gap-2.5 pt-2 sm:gap-3" role="group" aria-label="Jouw streamingdiensten">
                 {platforms.map((p) => {
                   const active = chosenPlatforms.includes(p.name);
                   return (
@@ -193,21 +197,21 @@ export default function RegisterFlow({
                       key={p.name}
                       onClick={() => toggleRegisterPlatform(p.name)}
                       aria-pressed={active}
-                      className={`min-h-24 w-full p-4 rounded-2xl border-2 transition flex items-center justify-between text-left ${
+                      className={`min-h-16 w-full p-2.5 rounded-2xl border-2 transition flex items-center justify-between text-left sm:min-h-24 sm:p-4 ${
                         active
                           ? 'bg-sky-300/20 border-sky-200 text-white shadow-md shadow-sky-950/15'
                           : 'bg-[#173b57]/70 border-sky-200/20 text-sky-100/80 hover:border-sky-200/50'
                       }`}
                     >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <StreamingLogo name={p.name} logoPath={p.logo_path} mark={p.mark} color={p.color} className="h-12 w-12 shrink-0 rounded-xl" />
+                      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                        <StreamingLogo name={p.name} logoPath={p.logo_path} mark={p.mark} color={p.color} className="h-9 w-9 shrink-0 rounded-lg sm:h-12 sm:w-12 sm:rounded-xl" />
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold">{p.name}</span>
-                          <span className="mt-1 block text-xs text-sky-100/80">{active ? 'Geselecteerd' : 'Niet geselecteerd'}</span>
+                          <span className="block text-xs font-semibold leading-tight sm:text-sm">{p.name}</span>
+                          <span className="mt-1 hidden text-xs text-sky-100/80 sm:block">{active ? 'Geselecteerd' : 'Niet geselecteerd'}</span>
                         </span>
                       </div>
                       <div
-                        className={`ml-2 w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-sm font-bold ${
+                        className={`ml-1 w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold sm:ml-2 sm:h-7 sm:w-7 sm:text-sm ${
                           active ? 'bg-sky-200 text-[#173553]' : 'border border-sky-200/35 text-sky-100/60'
                         }`}
                       >

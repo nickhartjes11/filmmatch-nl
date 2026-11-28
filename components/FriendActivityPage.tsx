@@ -4,8 +4,8 @@ import LibraryBannerArt from './LibraryBannerArt';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import HeroSpotlight from './HeroSpotlight';
-import FriendsOverview from './FriendsOverview';
-import { buildDisagreements } from '../lib/friends/friendInsights';
+import FilmAvatar from './FilmAvatar';
+import { buildDisagreements, buildFriendInsights } from '../lib/friends/friendInsights';
 import { avatarGradient, formatRating, useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
 import { MovieCard } from './MovieGrid';
 import type { FriendActivityItem, Movie } from './types';
@@ -43,11 +43,17 @@ interface FriendActivityPageProps {
 const EMPTY_FRIENDS: FriendProfile[] = [];
 const EMPTY_MOVIE_IDS: number[] = [];
 const EMPTY_RATINGS: Record<number, number> = {};
-const EMPTY_SERVICES: string[] = [];
 const AVATAR_COLORS = 'from-sky-500 to-indigo-600';
 const requestButton = 'rounded-full border border-sky-200/25 px-3 py-2 text-xs font-bold hover:bg-sky-200/15 disabled:opacity-50';
 
 type FriendRequest = { person_id: string; display_name: string; incoming: boolean };
+
+const SITE_URL = 'https://www.filmmatch.nl';
+const STEPS = [
+  { emoji: '✉️', title: 'Nodig je vrienden uit', text: 'Stuur een uitnodiging of zoek iemand op gebruikersnaam.', colors: 'from-rose-500/30 to-amber-400/20' },
+  { emoji: '🎯', title: 'Ontdek jullie smaakmatch', text: 'Hoe meer films jullie allebei beoordelen, hoe beter je ziet of jullie smaak past.', colors: 'from-sky-500/30 to-indigo-500/20' },
+  { emoji: '🍿', title: 'Zie wat zij kijken', text: 'Hier verschijnen de films die je vrienden kijken en welk cijfer ze gaven.', colors: 'from-emerald-500/30 to-teal-400/20' },
+];
 
 function FriendRequests({ friends, onChanged }: { friends: FriendProfile[]; onChanged?: () => void }) {
   const [requests, setRequests] = useState<FriendRequest[]>([]);
@@ -120,59 +126,45 @@ function FriendRequests({ friends, onChanged }: { friends: FriendProfile[]; onCh
   const incoming = requests.filter((request) => request.incoming);
   const outgoing = requests.filter((request) => !request.incoming);
   const hasRequests = incoming.length > 0 || outgoing.length > 0;
-  const requestsSection = hasRequests && (
-    <section aria-label="Vriendschapsverzoeken" className="space-y-3 rounded-2xl border border-rose-300/40 bg-gradient-to-br from-rose-900/40 to-[#17354f] p-4 sm:p-5">
-      {incoming.length > 0 && (
-        <>
-          <h2 className="text-lg font-bold"><span aria-hidden="true">👋 </span>Vriendschapsverzoeken ({incoming.length})</h2>
-          {incoming.map((request) => (
-            <div key={request.person_id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="font-semibold">{request.display_name}</span>
-              <div className="flex gap-2">
-                <button type="button" disabled={busy} className={requestButton + ' bg-rose-600 hover:bg-rose-500'} onClick={() => void answer(request.person_id, true)}>Accepteren</button>
-                <button type="button" disabled={busy} className={requestButton} onClick={() => void answer(request.person_id, false)}>Weigeren</button>
-              </div>
-            </div>
-          ))}
-        </>
-      )}
-      {outgoing.length > 0 && (
-        <>
-          <h2 className="text-sm font-bold text-sky-100">Verstuurd, wacht op antwoord</h2>
-          {outgoing.map((request) => <p key={request.person_id} className="text-sm text-sky-100/85">{request.display_name}</p>)}
-        </>
-      )}
-    </section>
-  );
 
   return (
-    <div className={hasRequests ? 'grid gap-4 lg:grid-cols-2' : ''}>
-      <section className="space-y-3 rounded-2xl border border-sky-200/20 bg-[#17354f] p-4 sm:p-5">
-        <div>
-          <h2 className="text-lg font-bold"><span aria-hidden="true">🔎 </span>Vriend toevoegen</h2>
-          <p className="text-xs text-sky-100/75">Zoek je vriend op de gebruikersnaam waarmee hij of zij zich heeft aangemeld.</p>
-        </div>
-        <form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
-          <input type="search" aria-label="Gebruikersnaam" placeholder="Zoek op gebruikersnaam" value={query} maxLength={100} disabled={busy} onChange={(event) => { setQuery(event.target.value); setMatches(null); }} className="min-w-36 flex-1 rounded-lg border border-sky-200/25 bg-[#10283e] px-3 py-2 text-sm" />
-          <button type="submit" className={requestButton} disabled={busy || query.trim().length < 3}>Zoeken</button>
-        </form>
-        {matches?.length === 0 && <p role="status" className="text-sm text-sky-100/80">Geen gebruikers gevonden.</p>}
-        {matches?.map((person) => {
-          const request = requests.find((item) => item.person_id === person.id);
-          return (
-            <div key={person.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span>{person.display_name}</span>
-              {friends.some((friend) => friend.id === person.id) ? <span>Al vrienden</span> :
-                request ? <span>{request.incoming ? 'Verzoek ontvangen' : 'In afwachting'}</span> :
-                <button type="button" className={requestButton + ' bg-rose-600 hover:bg-rose-500'} disabled={busy} onClick={() => void send(person.id)}>Verzoek sturen</button>}
+    <section aria-labelledby="vriend-toevoegen" className="space-y-3 rounded-2xl border border-sky-200/20 bg-[#17354f] p-4">
+      <h2 id="vriend-toevoegen" className="text-base font-bold"><span aria-hidden="true">🔎 </span>Vriend toevoegen</h2>
+      <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void search(); }}>
+        <input type="search" aria-label="Gebruikersnaam" placeholder="Gebruikersnaam" value={query} maxLength={100} disabled={busy} onChange={(event) => { setQuery(event.target.value); setMatches(null); }} className="min-w-0 flex-1 rounded-lg border border-sky-200/25 bg-[#10283e] px-3 py-2 text-sm" />
+        <button type="submit" className={requestButton} disabled={busy || query.trim().length < 3}>Zoek</button>
+      </form>
+      {matches?.length === 0 && <p role="status" className="text-sm text-sky-100/80">Geen gebruikers gevonden.</p>}
+      {matches?.map((person) => {
+        const request = requests.find((item) => item.person_id === person.id);
+        return (
+          <div key={person.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="truncate">{person.display_name}</span>
+            {friends.some((friend) => friend.id === person.id) ? <span className="text-xs text-sky-100/75">Al vrienden</span> :
+              request ? <span className="text-xs text-sky-100/75">{request.incoming ? 'Verzoek ontvangen' : 'In afwachting'}</span> :
+              <button type="button" className={requestButton + ' bg-rose-600 hover:bg-rose-500'} disabled={busy} onClick={() => void send(person.id)}>Verzoek sturen</button>}
+          </div>
+        );
+      })}
+      {hasRequests && (
+        <div className="space-y-2 border-t border-sky-200/15 pt-3">
+          {incoming.length > 0 && <p className="text-xs font-bold text-rose-200"><span aria-hidden="true">👋 </span>Wil je vriend worden ({incoming.length})</p>}
+          {incoming.map((request) => (
+            <div key={request.person_id} className="flex items-center gap-2 text-sm">
+              <FilmAvatar name={request.display_name} seed={request.person_id} className="h-7 w-7 text-xs" />
+              <span className="min-w-0 flex-1 truncate font-semibold">{request.display_name}</span>
+              <button type="button" disabled={busy} className="rounded-full bg-emerald-500 px-2.5 py-1 text-xs font-bold text-slate-950 hover:bg-emerald-400 disabled:opacity-50" onClick={() => void answer(request.person_id, true)}>Ja</button>
+              <button type="button" disabled={busy} className="rounded-full border border-sky-200/25 px-2.5 py-1 text-xs font-bold hover:bg-sky-200/15 disabled:opacity-50" onClick={() => void answer(request.person_id, false)}>Nee</button>
             </div>
-          );
-        })}
-        {status && <p role="status" className="text-sm text-sky-100">{status}</p>}
-        {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
-      </section>
-      {requestsSection}
-    </div>
+          ))}
+          {outgoing.length > 0 && (
+            <p className="text-xs text-sky-100/75"><span aria-hidden="true">⏳ </span>Wacht op antwoord: {outgoing.map((request) => request.display_name).join(', ')}</p>
+          )}
+        </div>
+      )}
+      {status && <p role="status" className="text-sm text-sky-100">{status}</p>}
+      {error && <p role="alert" className="text-sm text-rose-200">{error}</p>}
+    </section>
   );
 }
 
@@ -259,10 +251,6 @@ function getFriendKey(item: FriendActivityItem) {
   return String(item.friendId ?? item.name);
 }
 
-function normalizeFriendName(name: string) {
-  return name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLocaleLowerCase('nl');
-}
-
 function formatElapsedTime(minutesAgo: number) {
   if (minutesAgo < 1) return 'Zojuist';
   if (minutesAgo < 60) return `${minutesAgo} min geleden`;
@@ -274,10 +262,8 @@ function formatElapsedTime(minutesAgo: number) {
 export default function FriendActivityPage({
   currentUserId,
   currentUserName,
-  myStreamingServices = EMPTY_SERVICES,
   myRatings = EMPTY_RATINGS,
   onFriendshipChanged,
-  onWatchTogether,
   allMovies,
   myWatchlistIds,
   myWatchedIds = EMPTY_MOVIE_IDS,
@@ -288,11 +274,8 @@ export default function FriendActivityPage({
   onToggleWatched,
   onSelectPerson,
 }: FriendActivityPageProps) {
-  const [view, setView] = useState<'friends' | 'activity'>('friends');
   const [selectedFriendFilter, setSelectedFriendFilter] = useState<string>('all');
-  const [friendPickerOpen, setFriendPickerOpen] = useState(false);
-  const [friendQuery, setFriendQuery] = useState('');
-  const friendPickerButtonRef = useRef<HTMLButtonElement>(null);
+  const [inviteStatus, setInviteStatus] = useState('');
   const [sortOrder, setSortOrder] = useState<'recent' | 'rating'>('recent');
   // Alleen films tonen die je zelf nog niet gezien of beoordeeld hebt.
   const [onlyUnseen, setOnlyUnseen] = useState(false);
@@ -331,14 +314,41 @@ export default function FriendActivityPage({
   }, [activities, friends]);
   const activeFriend = friendList.find((friend) => friend.id === selectedFriendFilter);
   const activeFriendId = activeFriend?.id;
-  const searchName = normalizeFriendName(friendQuery);
-  const visibleFriends = friendPickerOpen ? friendList.filter((friend) => normalizeFriendName(friend.name).includes(searchName)) : [];
+  // Smaakmatch per vriend (uit de cijfers die jullie allebei gaven).
+  const friendIds = useMemo(() => friends.map((friend) => friend.id), [friends]);
+  const { rows: friendRatingRows, avatars: friendAvatars, loading: friendsLoading } = useFriendRatings(friendIds);
+  const insights = useMemo(() => buildFriendInsights(friendRatingRows, myRatings, friendIds), [friendRatingRows, myRatings, friendIds]);
+  const sortedFriends = [...friendList].sort((a, b) =>
+    (insights.get(b.id)?.tasteMatch ?? -1) - (insights.get(a.id)?.tasteMatch ?? -1) || a.name.localeCompare(b.name, 'nl'));
+  const bestMatch = sortedFriends.find((friend) => insights.get(friend.id)?.tasteMatch != null);
 
   const selectFriend = (id: string) => {
     setSelectedFriendFilter(id);
     if (id !== 'all' && spotlightActivity && getFriendKey(spotlightActivity) !== id) setSpotlightActivity(null);
-    setFriendPickerOpen(false);
-    friendPickerButtonRef.current?.focus();
+  };
+
+  const invite = async () => {
+    const text = `Ik gebruik FilmMatch om te kiezen welke film we kijken. Maak ook een account en voeg me toe, mijn gebruikersnaam is ${currentUserName || ''}.`;
+    setInviteStatus('');
+    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+      try { await navigator.share({ title: 'FilmMatch.nl', text, url: SITE_URL }); } catch { /* geannuleerd */ }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(`${text} ${SITE_URL}`);
+      setInviteStatus('Uitnodiging gekopieerd. Plak hem in een bericht.');
+    } catch {
+      window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${SITE_URL}`)}`, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const copyUsername = async () => {
+    try {
+      await navigator.clipboard.writeText(currentUserName || '');
+      setInviteStatus('Gebruikersnaam gekopieerd.');
+    } catch {
+      setInviteStatus(`Je gebruikersnaam is ${currentUserName}.`);
+    }
   };
 
   const displayedActivities = useMemo(() => {
@@ -443,135 +453,10 @@ export default function FriendActivityPage({
   };
   const spotlightMovie = spotlightActivity ? (spotlightMovieOverride ?? resolveMovie(spotlightActivity)) : null;
 
-  return (
-    <div className="space-y-4 pb-6 text-sky-50">
-      {currentUserId && (
-        <nav aria-label="Mijn vrienden" className="flex gap-5 border-b border-sky-200/20">
-          {(['friends', 'activity'] as const).map((item) => (
-            <button key={item} type="button" aria-pressed={view === item} onClick={() => { setView(item); closeSpotlight(); }} className="border-b-2 border-transparent px-1 pb-2.5 text-sm font-bold text-sky-100/80 hover:text-white aria-pressed:border-rose-500 aria-pressed:text-white">
-              {item === 'friends' ? 'Mijn vrienden' : 'Vriendenactiviteit'}
-            </button>
-          ))}
-        </nav>
-      )}
-      {!currentUserId && !spotlightMovie && (
-        <header className="relative isolate flex min-h-24 flex-col justify-center overflow-hidden rounded-2xl border border-sky-200/20 bg-[#10283e] px-5 py-4 sm:min-h-28 sm:px-8">
-          <LibraryBannerArt src="/friends-cinema.png" />
-          <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Vriendenactiviteit</h1>
-          <p className="mt-1 text-sm text-sky-100">Wat je vrienden onlangs keken en welk cijfer ze gaven.</p>
-        </header>
-      )}
-      {currentUserId && view === 'friends' ? (
-        <FriendsOverview
-          currentUserName={currentUserName || 'mij'}
-          friends={friends}
-          myRatings={myRatings}
-          myStreamingServices={myStreamingServices}
-          onWatchTogether={onWatchTogether}
-          onShowFriendActivity={(friendId) => {
-            setSelectedFriendFilter(friendId);
-            setOnlyUnseen(false);
-            setView('activity');
-            closeSpotlight();
-            scrollToTop();
-          }}
-          addFriendPanel={<FriendRequests key={currentUserId} friends={friends} onChanged={onFriendshipChanged} />}
-        />
-      ) : (
-        <>
-      <section aria-labelledby="mijn-vrienden-titel" className="relative flex flex-wrap items-center gap-x-4 gap-y-1">
-        <h1 id="mijn-vrienden-titel" className="sr-only">Vriendenactiviteit</h1>
+  const firstName = (name: string) => name.split(/\s+/)[0];
 
-        {friendList.length > 0 && (
-          <div
-            className="min-w-0 sm:relative"
-            onBlur={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) setFriendPickerOpen(false);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== 'Escape' || !friendPickerOpen) return;
-              event.stopPropagation();
-              setFriendPickerOpen(false);
-              friendPickerButtonRef.current?.focus();
-            }}
-          >
-            <button
-              ref={friendPickerButtonRef}
-              type="button"
-              aria-expanded={friendPickerOpen}
-              aria-controls={friendPickerOpen ? 'mijn-vrienden-filter' : undefined}
-              onClick={() => {
-                setFriendQuery('');
-                setFriendPickerOpen(!friendPickerOpen);
-              }}
-              className={'flex max-w-48 items-center gap-2 rounded-full border border-sky-200/25 px-3 py-2 text-xs font-bold transition hover:bg-sky-200/15 ' + (activeFriend ? 'bg-sky-200/15' : '')}
-            >
-              <span className="truncate">{activeFriend?.name ?? 'Alle vrienden'}</span>
-              <span aria-hidden="true" className="text-sky-200">⌄</span>
-            </button>
-            {friendPickerOpen && (
-              <div id="mijn-vrienden-filter" role="group" aria-label="Filter op vriend" className="absolute inset-x-0 top-full z-30 mt-2 rounded-xl border border-sky-200/25 bg-[#17354f] p-2 shadow-xl shadow-black/30 sm:inset-x-auto sm:left-0 sm:w-64">
-                <label>
-                  <span className="sr-only">Zoek een vriend</span>
-                  <input
-                    type="search"
-                    autoFocus
-                    value={friendQuery}
-                    onChange={(event) => setFriendQuery(event.target.value)}
-                    placeholder="Zoek een vriend…"
-                    className="w-full rounded-lg border border-sky-200/25 bg-[#10283e] px-3 py-2 text-base placeholder:text-sky-100/55 focus-visible:outline-2 focus-visible:outline-sky-300 sm:text-sm"
-                  />
-                </label>
-                <button type="button" aria-pressed={!activeFriend} onClick={() => selectFriend('all')} className="mt-1 w-full rounded-lg px-2.5 py-2 text-left text-xs font-bold hover:bg-sky-200/10 aria-pressed:bg-sky-200/15">
-                  Alle vrienden
-                </button>
-                {visibleFriends.length ? (
-                  <ul className="max-h-56 space-y-0.5 overflow-y-auto overscroll-contain">
-                    {visibleFriends.map((friend) => (
-                      <li key={friend.id}>
-                        <button
-                          type="button"
-                          aria-pressed={friend.id === activeFriendId}
-                          onClick={() => selectFriend(friend.id)}
-                          className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-bold hover:bg-sky-200/10 aria-pressed:bg-sky-200/15"
-                        >
-                          <span aria-hidden="true" className={'flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr text-[10px] font-black text-white ' + friend.colors}>{friend.initial}</span>
-                          <span className="truncate">{friend.name}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : <p role="status" className="px-2.5 py-2 text-xs text-sky-100/75">Geen vrienden gevonden.</p>}
-              </div>
-            )}
-          </div>
-        )}
-
-        <button
-          type="button"
-          onClick={() => setOnlyUnseen((current) => !current)}
-          aria-pressed={onlyUnseen}
-          className={'rounded-full border px-3 py-2 text-xs font-bold transition ' + (onlyUnseen ? 'border-emerald-300/50 bg-emerald-400/15 text-emerald-100' : 'border-sky-200/25 hover:bg-sky-200/15')}
-        >
-          {onlyUnseen && <span aria-hidden="true">✓ </span>}Nog niet gezien
-        </button>
-
-        {displayedActivities.length > 1 && (
-          <div role="group" aria-label="Sorteer activiteiten" className="flex flex-wrap gap-0.5 rounded-full sm:ml-auto border border-sky-200/20 bg-[#15354f] p-0.5">
-            {([
-              ['recent', 'Recent'],
-              ['rating', 'Hoogste cijfer'],
-            ] as const).map(([order, label]) => (
-              <button key={order} type="button" onClick={() => setSortOrder(order)} aria-pressed={sortOrder === order} className="rounded-full px-3 py-1.5 text-xs font-semibold text-sky-100 transition hover:bg-sky-200/10 aria-pressed:bg-sky-200/20 aria-pressed:text-white">
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
-
-
-
+  const activityContent = (
+    <>
       {spotlightMovie && spotlightActivity && (
         <HeroSpotlight
           movie={spotlightMovie}
@@ -585,26 +470,60 @@ export default function FriendActivityPage({
         />
       )}
 
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <h2 className="mr-auto text-lg font-bold tracking-tight text-white">
+          <span aria-hidden="true">🎬 </span>{activeFriend ? `Wat ${firstName(activeFriend.name)} kijkt` : 'Wat je vrienden kijken'}
+        </h2>
+        {activeFriend && (
+          <button type="button" onClick={() => selectFriend('all')} className="rounded-full border border-sky-200/25 px-3 py-1.5 text-xs font-bold hover:bg-sky-200/15">
+            × Alle vrienden
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => setOnlyUnseen((current) => !current)}
+          aria-pressed={onlyUnseen}
+          className={'rounded-full border px-3 py-1.5 text-xs font-bold transition ' + (onlyUnseen ? 'border-emerald-300/50 bg-emerald-400/15 text-emerald-100' : 'border-sky-200/25 hover:bg-sky-200/15')}
+        >
+          {onlyUnseen ? '✓ ' : '👀 '}Nog niet gezien
+        </button>
+        {displayedActivities.length > 1 && (
+          <div role="group" aria-label="Sorteer activiteiten" className="flex gap-0.5 rounded-full border border-sky-200/20 bg-[#15354f] p-0.5">
+            {([
+              ['recent', 'Recent'],
+              ['rating', 'Hoogste cijfer'],
+            ] as const).map(([order, label]) => (
+              <button key={order} type="button" onClick={() => setSortOrder(order)} aria-pressed={sortOrder === order} className="rounded-full px-3 py-1 text-xs font-semibold text-sky-100 transition hover:bg-sky-200/10 aria-pressed:bg-sky-200/20 aria-pressed:text-white">
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       <section aria-label="Beoordelingen van vrienden">
         {displayedActivities.length === 0 ? (
-          <p role="status" className="rounded-xl border border-sky-200/20 bg-[#21445e] px-4 py-3 text-sm text-sky-100/90">
-            {onlyUnseen
-              ? 'Je hebt alles al gezien wat ' + (activeFriend ? activeFriend.name : 'je vrienden') + ' onlangs beoordeelden.'
-              : activeFriend
-                ? activeFriend.name + ' heeft nog geen beoordelingen in dit overzicht.'
-                : 'Zodra je vrienden films beoordelen, zie je die hier.'}
-          </p>
+          <div role="status" className="flex items-center gap-3 rounded-2xl border border-sky-200/20 bg-[#17354f] px-4 py-5 text-sm text-sky-100/90">
+            <span aria-hidden="true" className="text-3xl">{onlyUnseen ? '🏆' : '🍿'}</span>
+            <p>
+              {onlyUnseen
+                ? 'Je hebt alles al gezien wat ' + (activeFriend ? activeFriend.name : 'je vrienden') + ' onlangs beoordeelden.'
+                : activeFriend
+                  ? activeFriend.name + ' heeft nog geen films beoordeeld.'
+                  : 'Zodra je vrienden films beoordelen, zie je die hier.'}
+            </p>
+          </div>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-5">
             {activityGroups.map((group) => (
-              <div key={group.title || 'alles'} className="space-y-3">
+              <div key={group.title || 'alles'} className="space-y-2.5">
                 {group.title && (
-                  <h2 className="flex items-baseline gap-2.5 text-lg font-bold tracking-tight text-white">
+                  <h3 className="flex items-baseline gap-2 text-sm font-bold uppercase tracking-wider text-sky-100/80">
                     {group.title}
-                    <span className="text-xs font-normal text-slate-400">{group.items.length} {group.items.length === 1 ? 'film' : 'films'}</span>
-                  </h2>
+                    <span className="text-xs font-normal normal-case tracking-normal text-slate-400">{group.items.length} {group.items.length === 1 ? 'film' : 'films'}</span>
+                  </h3>
                 )}
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
                   {group.items.map((item) => {
                     const movie = resolveMovie(item);
                     return (
@@ -645,8 +564,110 @@ export default function FriendActivityPage({
           }}
         />
       )}
-        </>
-      )}
+    </>
+  );
+
+  if (!currentUserId) {
+    return (
+      <div className="space-y-4 pb-6 text-sky-50">
+        {!spotlightMovie && (
+          <header className="relative isolate flex min-h-24 flex-col justify-center overflow-hidden rounded-2xl border border-sky-200/20 bg-[#10283e] px-5 py-4 sm:min-h-28 sm:px-8">
+            <LibraryBannerArt src="/friends-cinema.png" />
+            <h1 className="text-2xl font-black tracking-tight sm:text-3xl">Vrienden</h1>
+            <p className="mt-1 text-sm text-sky-100">Wat je vrienden onlangs keken en welk cijfer ze gaven.</p>
+          </header>
+        )}
+        {activityContent}
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4 pb-6 text-sky-50">
+      {/* Compacte kop */}
+      <header className="relative isolate overflow-hidden rounded-2xl border border-sky-200/20 bg-gradient-to-r from-[#1d4a6e] via-[#173553] to-[#3b1d3f] px-5 py-4 sm:px-6">
+        <LibraryBannerArt src="/friends-cinema.png" />
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="text-2xl font-black tracking-tight text-white">Vrienden <span aria-hidden="true">🍿</span></h1>
+            <p className="text-sm text-sky-100/90">Wat je vrienden kijken en hoe goed jullie smaak past.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => void invite()} className="rounded-full bg-rose-500 px-4 py-2 text-sm font-bold text-white shadow-lg shadow-rose-950/30 transition hover:bg-rose-400">
+              <span aria-hidden="true">✉️ </span>Nodig uit
+            </button>
+            <button type="button" onClick={() => void copyUsername()} title="Kopieer je gebruikersnaam" className="rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs text-sky-50 backdrop-blur-md transition hover:bg-white/15">
+              Jouw naam: <strong className="text-white">{currentUserName}</strong> <span aria-hidden="true">📋</span>
+            </button>
+          </div>
+        </div>
+        {inviteStatus && <p role="status" className="mt-2 text-xs text-emerald-200">{inviteStatus}</p>}
+      </header>
+
+      <div className="grid items-start gap-4 lg:grid-cols-[18.5rem_minmax(0,1fr)]">
+        {/* Links: vrienden toevoegen en je vriendenlijst */}
+        <aside className="space-y-4 lg:sticky lg:top-24">
+          <FriendRequests key={currentUserId} friends={friends} onChanged={onFriendshipChanged} />
+
+          {friendList.length > 0 && (
+            <section aria-labelledby="jouw-vrienden" className="rounded-2xl border border-sky-200/20 bg-[#17354f] p-3">
+              <h2 id="jouw-vrienden" className="px-1 pb-2 text-base font-bold"><span aria-hidden="true">👯 </span>Jouw vrienden <span className="text-xs font-normal text-slate-400">{friendList.length}</span></h2>
+              <ul className="space-y-0.5">
+                <li>
+                  <button type="button" aria-pressed={!activeFriend} onClick={() => selectFriend('all')} className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm font-semibold transition hover:bg-sky-200/10 aria-pressed:bg-sky-200/15">
+                    <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-200/15 text-lg">🌍</span>
+                    Alle vrienden
+                  </button>
+                </li>
+                {sortedFriends.map((friend) => {
+                  const insight = insights.get(friend.id);
+                  const match = insight?.tasteMatch ?? null;
+                  return (
+                    <li key={friend.id}>
+                      <button type="button" aria-pressed={friend.id === activeFriendId} onClick={() => selectFriend(friend.id)} className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition hover:bg-sky-200/10 aria-pressed:bg-sky-200/15">
+                        <FilmAvatar avatarId={friendAvatars[friend.id]} name={friend.name} seed={friend.id} className="h-9 w-9 text-sm" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold text-white">{friend.name}</span>
+                          <span className="block text-[11px] text-sky-100/70">{friendsLoading ? 'Laden…' : `${insight?.ratedCount ?? 0} films beoordeeld`}</span>
+                        </span>
+                        {match !== null ? (
+                          <span title="Smaakmatch" className={'rounded-full px-2 py-0.5 text-xs font-black ' + (match >= 70 ? 'bg-emerald-400 text-slate-950' : match >= 50 ? 'bg-amber-300 text-slate-950' : 'bg-rose-500 text-white')}>{match}%</span>
+                        ) : (
+                          <span title="Nog te weinig dezelfde films beoordeeld" className="text-xs text-sky-100/50">🎯 ?</span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              {bestMatch && (
+                <p className="mt-2 rounded-xl bg-emerald-400/10 px-3 py-2 text-xs text-emerald-100">
+                  <span aria-hidden="true">🎯 </span>Je smaaktweeling: <strong className="text-white">{bestMatch.name}</strong> ({insights.get(bestMatch.id)?.tasteMatch}%)
+                </p>
+              )}
+            </section>
+          )}
+        </aside>
+
+        {/* Rechts: wat je vrienden kijken */}
+        <div className="min-w-0 space-y-4">
+          {friends.length === 0 ? (
+            <section aria-labelledby="stappen-titel" className="rounded-2xl border border-sky-200/20 bg-[#17354f] p-5">
+              <h2 id="stappen-titel" className="text-lg font-bold text-white">Zo werkt FilmMatch met vrienden <span aria-hidden="true">✨</span></h2>
+              <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+                {STEPS.map((step, index) => (
+                  <li key={step.title} className={`rounded-2xl border border-white/10 bg-gradient-to-br ${step.colors} p-4`}>
+                    <span aria-hidden="true" className="text-3xl">{step.emoji}</span>
+                    <p className="mt-2 text-[11px] font-bold uppercase tracking-wider text-sky-100/80">Stap {index + 1}</p>
+                    <h3 className="font-bold text-white">{step.title}</h3>
+                    <p className="mt-1 text-xs leading-relaxed text-sky-50">{step.text}</p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : activityContent}
+        </div>
+      </div>
     </div>
   );
 }

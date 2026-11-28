@@ -120,6 +120,10 @@ export default function RegisterFlow({
   // Nieuwe volgorde: eerst je smaak, dan pas een account. Ingelogd? Dan alleen de eerste twee stappen.
   const stepLabels = isLoggedIn ? ['Diensten', 'Films'] : ['Diensten', 'Films', 'Account'];
   const tasteReady = canFinishTasteSelection(selectedFavorites, dislikedMovieIds);
+  // Wat er nog nodig is in stap 2 (staat op de knop, zodat er geen extra balk nodig is).
+  const likeCount = new Set(selectedFavorites).size;
+  const judgedCount = new Set([...selectedFavorites, ...dislikedMovieIds]).size;
+  const tasteHint = judgedCount < 5 ? `Nog ${5 - judgedCount} ${5 - judgedCount === 1 ? 'film' : 'films'}` : `Nog ${3 - likeCount} keer ❤️`;
   const canContinue = registerStep === 1 ? chosenPlatforms.length > 0 : registerStep === 2 ? tasteReady : true;
   const next = () => setRegisterStep((registerStep + 1) as 1 | 2 | 3 | 4 | 5);
   const previous = () => setRegisterStep((registerStep - 1) as 1 | 2 | 3 | 4 | 5);
@@ -316,7 +320,7 @@ export default function RegisterFlow({
               onClick={next}
               type="button" className={`min-h-12 rounded-full px-6 py-3 text-sm font-bold transition ${canContinue ? 'bg-rose-500 text-white shadow-lg shadow-rose-950/20 hover:bg-rose-400' : 'cursor-not-allowed bg-sky-100/10 text-sky-100/45'}`}
             >
-              Verder &rarr;
+              {registerStep === 2 && !tasteReady ? tasteHint : 'Verder →'}
             </button>
           ) : registerStep === 2 && isLoggedIn ? (
             <button
@@ -324,7 +328,7 @@ export default function RegisterFlow({
               onClick={onCompleteOnboarding}
               type="button" className="min-h-12 rounded-full bg-rose-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-rose-950/20 transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {authLoading ? 'Profiel opslaan…' : 'Bekijk mijn filmtips →'}
+              {authLoading ? 'Profiel opslaan…' : tasteReady ? 'Bekijk mijn filmtips →' : tasteHint}
             </button>
           ) : null}
         </div>

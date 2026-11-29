@@ -14,6 +14,14 @@ const MONTHLY_RUNTIME_MINUTES: Record<number, number> = {
   438631: 155,
   693134: 167,
   771: 103,
+  772: 120,
+  360920: 86,
+  10719: 97,
+  508: 135,
+  1581: 136,
+  5255: 100,
+  508965: 97,
+  845781: 123,
 };
 
 function formatFilmRuntime(runtime: unknown, movieId: number): string | null {
@@ -49,33 +57,40 @@ export interface EditorialTip {
   reason: string;
 }
 
+// Vaste tips: die ziet iedereen.
 export const MONTHLY_TIPS: EditorialTip[] = [
   {
     tmdbId: 671, // Harry Potter and the Philosopher's Stone
-    headline: 'Deze kerst verschijnt de nieuwe Harry Potter-serie op HBO Max.',
-    reason: 'Kijk de eerste film opnieuw en beleef het originele begin voordat je aan de serie begint.',
+    headline: 'Op eerste kerstdag start de nieuwe Harry Potter-serie op HBO Max.',
+    reason: 'Kijk eerst waar de magie begon, en beleef Hogwarts opnieuw voordat de serie begint.',
   },
   {
     tmdbId: 299534, // Avengers: Endgame
-    headline: 'In december verschijnt Avengers: Doomsday in de bioscoop.',
-    reason: 'Kom alvast in de Marvel-sfeer en beleef Endgame opnieuw voordat het nieuwe avontuur begint.',
-  },
-  {
-    tmdbId: 438631, // Dune (Part One)
-    headline: 'In december verschijnt Dune: Part Three in de bioscoop.',
-    reason: 'Kijk nu het eerste deel en fris je geheugen op voor het nieuwe hoofdstuk.',
+    headline: 'Avengers: Doomsday draait vanaf 16 december in de bioscoop.',
+    reason: 'Zie eerst hoe het vorige hoofdstuk eindigde, dan ben je helemaal klaar voor het nieuwe avontuur.',
   },
   {
     tmdbId: 693134, // Dune: Part Two
-    headline: 'Binnenkort verder met Dune: Part Three?',
-    reason: 'Kijk eerst deel twee opnieuw, zodat je het verhaal weer scherp hebt voordat je naar de bioscoop gaat.',
-  },
-  {
-    tmdbId: 771, // Home Alone
-    headline: 'Al zin in kerst?',
-    reason: 'Begin de voorpret met Home Alone: een huis vol kerstversiering, twee onhandige inbrekers en Kevin die ze te slim af is.',
+    headline: 'Dune: Part Three draait vanaf 16 december in de bioscoop, ook in IMAX.',
+    reason: 'Fris het verhaal op met deel twee, zodat je precies weet waar Paul Atreides staat.',
   },
 ];
+
+// Kersttips: per gebruiker de 2 beste die op zijn eigen streamingdiensten staan.
+export const CHRISTMAS_TIP_COUNT = 2;
+export const CHRISTMAS_TIPS: EditorialTip[] = [
+  { tmdbId: 771, headline: 'Al zin in kerst? 🎄', reason: 'Een huis vol kerstversiering, twee onhandige inbrekers en Kevin die ze te slim af is. Dé kerstklassieker.' },
+  { tmdbId: 772, headline: 'Kevin is terug, nu in New York 🎄', reason: 'Alleen in de grote stad met een creditcard van papa. Minstens zo grappig als deel één.' },
+  { tmdbId: 360920, headline: 'Kerst met een mopperkont 🎄', reason: 'De Grinch wil kerst stelen van de vrolijke Who\'s. Hartverwarmend en leuk voor jong en oud.' },
+  { tmdbId: 10719, headline: 'De vrolijkste kerstfilm ooit? 🎄', reason: 'Will Ferrell als opgegroeide elf in New York. Gegarandeerd lachen met een kop warme chocomel.' },
+  { tmdbId: 508, headline: 'Kerst en de liefde 🎄', reason: 'Tien liefdesverhalen in de weken voor kerst in Londen. De ultieme feelgood-kerstfilm.' },
+  { tmdbId: 1581, headline: 'Huisje ruilen met kerst 🎄', reason: 'Twee vrouwen ruilen rond de feestdagen van huis en vinden onverwacht de liefde. Knus en romantisch.' },
+  { tmdbId: 5255, headline: 'Instappen voor de kerstexpress 🎄', reason: 'Een magische treinreis naar de Noordpool. Perfect voor een kerstavond met het hele gezin.' },
+  { tmdbId: 508965, headline: 'Hoe de Kerstman ontstond 🎄', reason: 'Prachtig getekend verhaal over een postbode, een houtbewerker en een besneeuwd eiland. Een moderne klassieker.' },
+  { tmdbId: 845781, headline: 'Actie op de Noordpool 🎄', reason: 'De Kerstman is ontvoerd, en Dwayne Johnson moet hem redden. Kerst met knallen.' },
+];
+
+const ALL_TIP_IDS = [...MONTHLY_TIPS, ...CHRISTMAS_TIPS].map((tip) => tip.tmdbId);
 
 interface HeroSpotlightProps {
   movie?: Movie | null;
@@ -83,6 +98,8 @@ interface HeroSpotlightProps {
   watchlistIds?: number[];
   watchedIds?: number[];
   matchPreferences?: MatchPreferences;
+  // Streamingdiensten van de gebruiker: bepaalt welke kersttips hij ziet.
+  selectedPlatforms?: string[];
   friendActivity?: Pick<FriendActivityItem, 'name' | 'initial' | 'avatarGradient' | 'rating'>;
   onToggleWatchlist: (movie: Movie) => void;
   onToggleWatched: (movie: Movie) => void;
@@ -96,6 +113,7 @@ export default function HeroSpotlight({
   watchlistIds = [],
   watchedIds = [],
   matchPreferences,
+  selectedPlatforms = [],
   friendActivity,
   onToggleWatchlist,
   onToggleWatched,
@@ -115,7 +133,7 @@ export default function HeroSpotlight({
   const [showFullOverview, setShowFullOverview] = useState(false);
 
   useEffect(() => {
-    const tipIds = MONTHLY_TIPS.map((tip) => tip.tmdbId);
+    const tipIds = ALL_TIP_IDS;
     let isMounted = true;
 
     fetch(`/api/movies?metadataIds=${tipIds.join(',')}`)
@@ -139,7 +157,42 @@ export default function HeroSpotlight({
     };
   }, []);
 
-  const availableTips = MONTHLY_TIPS.filter(({ tmdbId }) => editorialMovies?.[tmdbId]);
+  const availableTips = (() => {
+    const fixed = MONTHLY_TIPS.filter(({ tmdbId }) => editorialMovies?.[tmdbId]);
+    // Kersttips: alleen op jouw diensten, niet al gezien, beste matchscore eerst.
+    const christmas = CHRISTMAS_TIPS
+      .map((tip, order) => ({ tip, order, movie: editorialMovies?.[tip.tmdbId] }))
+      .filter(({ movie }) => movie
+        && !watchedIds.includes(movie.id)
+        && selectedPlatforms.length > 0
+        && movie.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name)))
+      .map(({ tip, order, movie }) => ({
+        tip,
+        order,
+        score: matchPreferences && movie
+          ? calculateMatchScore({
+              id: movie.id,
+              genres: movie.genres || [],
+              director: movie.director,
+              cast: movie.cast,
+              rating: movie.rating,
+              rating_source: movie.rating_source,
+              imdb_votes: movie.imdb_votes,
+              collection_movie_ids: movie.collection_movie_ids,
+            }, matchPreferences)
+          : 0,
+      }))
+      .sort((a, b) => b.score - a.score || a.order - b.order)
+      .slice(0, CHRISTMAS_TIP_COUNT)
+      .map(({ tip }) => tip);
+    // Wissel af: vaste tip, kersttip, vaste tip, kersttip, vaste tip.
+    const mixed: EditorialTip[] = [];
+    fixed.forEach((tip, index) => {
+      mixed.push(tip);
+      if (christmas[index]) mixed.push(christmas[index]);
+    });
+    return mixed.concat(christmas.slice(fixed.length));
+  })();
   const tipCount = availableTips.length;
   const currentTipConfig = tipCount ? availableTips[tipIndex % tipCount] : undefined;
   const activeTipMovie = currentTipConfig ? editorialMovies?.[currentTipConfig.tmdbId] : undefined;
@@ -582,14 +635,3 @@ export default function HeroSpotlight({
     </>
   );
 }
-
-
-
-
-
-
-
-
-
-
- 

@@ -212,7 +212,9 @@ function FilmMatchApp() {
     if (libraryView === 'discover') return;
     let stored: string | null = null;
     try { stored = localStorage.getItem(librarySortKey(libraryView)); } catch { /* geen opslag beschikbaar */ }
-    setLibrarySort(stored === 'default' || stored === 'rating' || stored === 'match' ? stored : LIBRARY_SORT_DEFAULTS[libraryView]);
+    // Gezien heeft geen "Beste match": je hebt die films al gezien.
+    const allowed = libraryView === 'watched' ? ['default', 'rating'] : ['default', 'rating', 'match'];
+    setLibrarySort(stored && allowed.includes(stored) ? stored as LibrarySort : LIBRARY_SORT_DEFAULTS[libraryView]);
   }, [libraryView]);
   // Bioscoop: wat nu draait, of wat binnenkort uitkomt.
   const [cinemaMode, setCinemaMode] = useState<'now' | 'upcoming'>('now');
@@ -1250,9 +1252,9 @@ function FilmMatchApp() {
       <button type="button" onClick={() => chooseLibrarySort('rating')} aria-pressed={librarySort === 'rating'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'rating' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
         {libraryView === 'watched' ? 'Mijn hoogste cijfer' : 'Hoogste cijfer'}
       </button>
-      <button type="button" onClick={() => chooseLibrarySort('match')} aria-pressed={librarySort === 'match'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'match' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
+      {libraryView !== 'watched' && <button type="button" onClick={() => chooseLibrarySort('match')} aria-pressed={librarySort === 'match'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'match' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
         Beste match
-      </button>
+      </button>}
     </div>
   );
   const gridMatches = libraryView === 'watched' ? visibleMovies : topMatch ? visibleMovies.filter((m) => m.id !== topMatch.id) : visibleMovies;

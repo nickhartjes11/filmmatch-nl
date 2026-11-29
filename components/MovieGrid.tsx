@@ -259,7 +259,7 @@ export function MovieCard({
               className={`pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-sm font-black shadow-md transition focus-visible:outline ${userRatingColors(userRating)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200`}
             >
               <span aria-hidden="true">★</span>
-              {userRating === undefined ? 'Beoordeel' : <><span className="text-[11px] font-bold">Jij</span> {userRating.toFixed(1).replace('.', ',')}</>}
+              {userRating === undefined ? 'Beoordeel' : userRating.toFixed(1).replace('.', ',')}
             </button>
           ) : showMatchScore && <span className={`whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-bold shadow-md backdrop-blur-md ${matchBand === 'strong' ? 'border-emerald-300/30 bg-emerald-950/90 text-emerald-200' : matchBand === 'medium' ? 'border-amber-300/30 bg-amber-950/90 text-amber-200' : 'border-red-300/30 bg-red-950/90 text-red-200'}`}>
             {matchScore}% match

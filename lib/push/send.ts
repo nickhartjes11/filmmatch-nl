@@ -1,4 +1,4 @@
-import webpush from 'web-push';
+import * as webpush from 'web-push';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 // Pushmeldingen versturen vanaf de server.

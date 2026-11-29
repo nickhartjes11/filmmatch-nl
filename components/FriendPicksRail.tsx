@@ -4,7 +4,7 @@ import { useMemo, useRef } from 'react';
 import { MovieCard } from './MovieGrid';
 import type { Movie } from './types';
 import { buildFriendPicks } from '../lib/friends/friendInsights';
-import { formatRating, useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
+import { useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
 
 // "Favorieten van je vrienden" op Aanbevolen: films die vrienden een 8 of hoger gaven en die jij nog niet zag.
@@ -37,11 +37,9 @@ export default function FriendPicksRail({
 }: FriendPicksRailProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const friendIds = useMemo(() => friends.map((friend) => friend.id), [friends]);
-  const { rows, avatars } = useFriendRatings(friendIds);
+  const { rows } = useFriendRatings(friendIds);
   const picks = useMemo(() => buildFriendPicks(rows, myRatings, new Set(watchedIds), 25), [rows, myRatings, watchedIds]);
   const getMovie = useMovieMetadata(picks.map((pick) => pick.movieId), allMovies);
-
-  const firstNameOf = (id: string) => (friends.find((friend) => friend.id === id)?.display_name.trim() || 'Vriend').split(/\s+/)[0];
 
   const items = picks
     .map((pick) => {
@@ -50,11 +48,10 @@ export default function FriendPicksRail({
       const movie: Movie = matchPreferences && known.genres?.length
         ? { ...known, match_percentage: calculateMatchScore({ ...known, genres: known.genres }, matchPreferences) }
         : known;
-      const [fan, ...others] = pick.fans;
-      const note = { name: firstNameOf(fan.friendId), avatarId: (avatars[fan.friendId] ?? null) as string | null, seed: fan.friendId, rating: formatRating(fan.rating), others: others.length };
-      return { movie, note, fans: pick.fans.length };
+      // Geen naam of cijfer op het kaartje: dat zie je pas als je de film opent.
+      return { movie, fans: pick.fans.length };
     })
-    .filter((item): item is { movie: Movie; note: { name: string; avatarId: string | null; seed: string; rating: string; others: number }; fans: number } => item !== null)
+    .filter((item): item is { movie: Movie; fans: number } => item !== null)
     // Meer fans eerst, daarna de beste matchscore.
     .sort((a, b) => b.fans - a.fans || (b.movie.match_percentage ?? 0) - (a.movie.match_percentage ?? 0));
 
@@ -84,12 +81,11 @@ export default function FriendPicksRail({
         aria-label="Filmrij: Favorieten van je vrienden"
         className="flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-1 pb-4 pt-2 sm:gap-4 [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin]"
       >
-        {items.map(({ movie, note }) => (
+        {items.map(({ movie }) => (
           <MovieCard
             key={movie.id}
             movie={movie}
             railCard
-            friendNote={note}
             watchlistIds={watchlistIds}
             watchedIds={watchedIds}
             ratings={myRatings}

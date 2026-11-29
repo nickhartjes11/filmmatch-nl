@@ -236,7 +236,8 @@ export function MovieCard({
 
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(19,49,76,.98)_0%,rgba(19,49,76,.88)_18%,rgba(19,49,76,.25)_42%,transparent_62%)]" />
       <div className="pointer-events-none absolute inset-x-2 top-2">
-        <div className="flex flex-wrap items-start justify-between gap-1">
+        {/* Matchscore en IMDb altijd naast elkaar, ook op een smal mobiel kaartje. */}
+        <div className="flex flex-nowrap items-start justify-between gap-1">
           {variant === 'friend' ? (
             <div className="flex flex-col items-start gap-1">
               {friendRating && (
@@ -249,8 +250,8 @@ export function MovieCard({
                   <span className="text-[10px] font-bold">Jij</span> {userRating.toFixed(1).replace('.', ',')}
                 </span>
               ) : showMatchScore && (
-                <span className={`whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-bold shadow-md backdrop-blur-md ${matchBand === 'strong' ? 'border-emerald-300/30 bg-emerald-950/90 text-emerald-200' : matchBand === 'medium' ? 'border-amber-300/30 bg-amber-950/90 text-amber-200' : 'border-red-300/30 bg-red-950/90 text-red-200'}`}>
-                  {matchScore}% match
+                <span className={`shrink-0 whitespace-nowrap rounded-full border px-1.5 py-1 text-[10px] font-bold shadow-md backdrop-blur-md sm:px-2 ${matchBand === 'strong' ? 'border-emerald-300/30 bg-emerald-950/90 text-emerald-200' : matchBand === 'medium' ? 'border-amber-300/30 bg-amber-950/90 text-amber-200' : 'border-red-300/30 bg-red-950/90 text-red-200'}`}>
+                  {matchScore}%<span className="max-[480px]:hidden"> match</span>
                 </span>
               )}
             </div>
@@ -265,8 +266,8 @@ export function MovieCard({
               <span aria-hidden="true">★</span>
               {userRating === undefined ? 'Beoordeel' : userRating.toFixed(1).replace('.', ',')}
             </button>
-          ) : showMatchScore && <span className={`whitespace-nowrap rounded-full border px-2 py-1 text-[10px] font-bold shadow-md backdrop-blur-md ${matchBand === 'strong' ? 'border-emerald-300/30 bg-emerald-950/90 text-emerald-200' : matchBand === 'medium' ? 'border-amber-300/30 bg-amber-950/90 text-amber-200' : 'border-red-300/30 bg-red-950/90 text-red-200'}`}>
-            {matchScore}% match
+          ) : showMatchScore && <span className={`shrink-0 whitespace-nowrap rounded-full border px-1.5 py-1 text-[10px] font-bold shadow-md backdrop-blur-md sm:px-2 ${matchBand === 'strong' ? 'border-emerald-300/30 bg-emerald-950/90 text-emerald-200' : matchBand === 'medium' ? 'border-amber-300/30 bg-amber-950/90 text-amber-200' : 'border-red-300/30 bg-red-950/90 text-red-200'}`}>
+            {matchScore}%<span className="max-[480px]:hidden"> match</span>
           </span>}
           {movie.rating && movie.rating_source === 'IMDb' && (
             <div className="ml-auto">

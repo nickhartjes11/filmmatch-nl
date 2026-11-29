@@ -188,6 +188,8 @@ function FilmMatchApp() {
     if (view !== currentView) setViewHistory((history) => [...history, currentView]);
     setCurrentView(view);
   };
+  // Pagina die geopend moet worden na het tikken op een pushmelding.
+  const pendingOpenRef = useRef<'friends' | 'watchlist' | null>(null);
   const goBackToPreviousView = () => {
     const prev = viewHistory[viewHistory.length - 1] || 'dashboard';
     setViewHistory((h) => h.slice(0, -1));
@@ -652,6 +654,21 @@ function FilmMatchApp() {
     }
   };
 
+  // Geopend via een pushmelding: ga na het inloggen meteen naar de juiste pagina.
+  useEffect(() => {
+    if (currentView !== 'dashboard' || !authUserId || !pendingOpenRef.current) return;
+    const target = pendingOpenRef.current;
+    pendingOpenRef.current = null;
+    if (target === 'friends') {
+      navigateToView('friends');
+      void loadFriendsActivity(authUserId);
+    } else {
+      setLibraryView('watchlist');
+      setPreviousLibraryView('watchlist');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentView, authUserId]);
+
   const loadAuthenticatedUser = async (user: User) => {
     if (authUserRef.current !== user.id) return;
     try {
@@ -942,8 +959,12 @@ function FilmMatchApp() {
     try {
       const url = new URL(window.location.href);
       authResult = url.searchParams.get('auth');
-      if (authResult) {
+      // Geopend via een pushmelding: onthoud naar welke pagina we moeten.
+      const open = url.searchParams.get('open');
+      if (open === 'friends' || open === 'watchlist') pendingOpenRef.current = open;
+      if (authResult || open) {
         url.searchParams.delete('auth');
+        url.searchParams.delete('open');
         window.history.replaceState(null, '', url.pathname + url.search + url.hash);
       }
     } catch { /* geen geldige url */ }

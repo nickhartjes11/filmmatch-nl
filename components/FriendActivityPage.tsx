@@ -48,6 +48,11 @@ const requestButton = 'rounded-full border border-sky-200/25 px-3 py-2 text-xs f
 
 type FriendRequest = { person_id: string; display_name: string; incoming: boolean };
 
+// Stuur de ander een pushmelding. Mislukt dit, dan merkt niemand er iets van.
+function notifyFriend(event: 'request' | 'accepted', otherId: string) {
+  void fetch('/api/push/friend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ event, otherId }) }).catch(() => {});
+}
+
 const SITE_URL = 'https://www.filmmatch.nl';
 const STEPS = [
   { emoji: '✉️', title: 'Nodig je vrienden uit', text: 'Stuur een uitnodiging of zoek iemand op gebruikersnaam.', colors: 'from-rose-500/30 to-amber-400/20' },
@@ -110,6 +115,7 @@ function FriendRequests({ friends, onChanged }: { friends: FriendProfile[]; onCh
     const { data, error } = await supabase.rpc('fm_send_friend_request', { p_recipient: id });
     if (error) throw error;
     setStatus(data === 'friends' ? 'Jullie zijn al vrienden.' : data === 'incoming' ? 'Deze persoon heeft jou al een verzoek gestuurd.' : 'Vriendschapsverzoek verstuurd.');
+    if (data !== 'friends' && data !== 'incoming') notifyFriend('request', id);
     await loadRequests();
   });
 
@@ -119,6 +125,7 @@ function FriendRequests({ friends, onChanged }: { friends: FriendProfile[]; onCh
     const { data, error } = await supabase.rpc('fm_answer_friend_request', { p_sender: id, p_accept: accept });
     if (error) throw error;
     if (accept) onChanged?.();
+    if (accept && data) notifyFriend('accepted', id);
     setStatus(!data ? 'Dit verzoek is niet meer open.' : accept ? 'Vriendschap geaccepteerd.' : 'Verzoek geweigerd.');
     await loadRequests();
   });

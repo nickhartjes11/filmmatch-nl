@@ -1,0 +1,64 @@
+import webpush from 'web-push';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+
+// Pushmeldingen versturen vanaf de server.
+// Nodig in Vercel: NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY en SUPABASE_SERVICE_ROLE_KEY.
+
+export interface PushPayload {
+  title: string;
+  body: string;
+  url?: string;
+  tag?: string;
+}
+
+let configured = false;
+
+export function pushIsConfigured(): boolean {
+  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
+  if (!publicKey || !privateKey) return false;
+  if (!configured) {
+    webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:info@filmmatch.nl', publicKey, privateKey);
+    configured = true;
+  }
+  return true;
+}
+
+export function createAdminClient(): SupabaseClient | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) return null;
+  return createClient(url, serviceKey, { auth: { persistSession: false } });
+}
+
+// Zet een melding in het logboek. Geeft false terug als deze melding al eens verstuurd is.
+export async function claimNotification(admin: SupabaseClient, recipient: string, kind: string, ref: string): Promise<boolean> {
+  const { error } = await admin.from('push_log').insert({ recipient, kind, ref });
+  return !error;
+}
+
+// Stuurt een melding naar alle toestellen van één gebruiker. Verlopen toestellen worden opgeruimd.
+export async function sendPushToUser(admin: SupabaseClient, userId: string, payload: PushPayload): Promise<number> {
+  if (!pushIsConfigured()) return 0;
+  const { data } = await admin.from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_id', userId);
+  const subscriptions: Array<{ endpoint: string; p256dh: string; auth: string }> = data ?? [];
+  let sent = 0;
+  await Promise.all(subscriptions.map(async (subscription) => {
+    try {
+      await webpush.sendNotification(
+        { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
+        JSON.stringify(payload),
+        { TTL: 60 * 60 * 24 }
+      );
+      sent += 1;
+    } catch (error) {
+      const status = (error as { statusCode?: number }).statusCode;
+      if (status === 404 || status === 410) {
+        await admin.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint);
+      } else {
+        console.warn('Pushmelding mislukt:', status ?? error);
+      }
+    }
+  }));
+  return sent;
+}

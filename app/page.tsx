@@ -18,6 +18,7 @@ import MovieRatingDialog from '../components/MovieRatingDialog';
 import TopNavigation from '../components/Topnavigation';
 import type { DiscoveryMode, FriendActivityItem, LibraryView, Movie, MovieRating, StreamingPlatform } from '../components/types';
 import FriendPicksRail from '../components/FriendPicksRail';
+import { InstallAppBanner } from '../components/InstallApp';
 import { useFriendRatings } from '../lib/friends/useFriendData';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateMatchScore, type MatchPreferences, type MovieTasteSignals, type RatedMovieTasteSignals } from '@/lib/recommendations/matchScore';
@@ -1504,6 +1505,7 @@ function FilmMatchApp() {
               <button type="button" onClick={() => setShowWelcome(false)} aria-label="Welkomstbericht sluiten" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sky-100 transition hover:bg-white/10">✕</button>
             </div>
           )}
+          {currentView !== 'profile' && libraryView === 'discover' && <InstallAppBanner />}
           {currentView === 'profile' ? (
             <ProfileView
               avatarId={avatarId}

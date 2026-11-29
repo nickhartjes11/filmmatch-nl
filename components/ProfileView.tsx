@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import StreamingLogo from './StreamingLogo';
 import FilmAvatar, { FILM_AVATARS } from './FilmAvatar';
+import { InstallAppCard } from './InstallApp';
 import type { Movie, MovieRating, StreamingPlatform } from './types';
 
 interface PersonSearchResult {
@@ -360,6 +361,8 @@ export default function ProfileView({
             </fieldset>
           </section>
         </div>
+
+        <InstallAppCard className={card} />
 
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-sky-200/20 pt-4">
           {authError && <p role="alert" className="mr-auto text-sm text-rose-200">{authError}</p>}

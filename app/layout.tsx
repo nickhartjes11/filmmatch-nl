@@ -1,7 +1,8 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { PwaSetup } from "../components/InstallApp";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -28,12 +29,22 @@ export const metadata: Metadata = {
     description: siteDescription,
     images: [{ url: "/og-image.jpg", width: 1200, height: 630, alt: "FilmMatch.nl – De juiste film voor vanavond" }],
   },
+  // App op het beginscherm (iPhone en Android).
+  applicationName: "FilmMatch",
+  appleWebApp: { capable: true, title: "FilmMatch", statusBarStyle: "black" },
+  icons: {
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180" }],
+  },
   twitter: {
     card: "summary_large_image",
     title: "FilmMatch.nl | De juiste film voor vanavond",
     description: siteDescription,
     images: ["/og-image.jpg"],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#173553",
 };
 
 export default function RootLayout({
@@ -45,6 +56,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#060913] text-neutral-100 selection:bg-sky-500 selection:text-black">
+        <PwaSetup />
         {children}
       </body>
     </html>

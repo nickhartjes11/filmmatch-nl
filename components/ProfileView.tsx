@@ -130,16 +130,25 @@ function ProfilePerson({ label, person, onSelect }: { label: string; person: Ret
 export default function ProfileView({
   avatarId, onChangeAvatar, displayName, setDisplayName, accountEmail, selectedPlatforms, togglePlatform, platforms,
   authLoading, authError, authNotice, saveProfile, goBackToPreviousView,
-  onOpenWatched, onOpenFavoritesOnboarding, profileTopGenres, dislikedGenres, toggleDislikedGenre,
+  onOpenWatched, dislikedGenres, toggleDislikedGenre,
   genreOptions, onSelectMovieSpotlight,
   libraryWatched, movieRatings, profileFriendCount, onOpenFriends, watchedCredits,
 }: ProfileViewProps) {
   const [tab, setTab] = useState<'overview' | 'settings'>('overview');
   const [avatarStatus, setAvatarStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  // De avatarkeuze staat dicht; open hem via het potlood.
+  const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
+  const currentAvatar = FILM_AVATARS.find((avatar) => avatar.id === avatarId);
   const chooseAvatar = async (id: string, label: string) => {
     setAvatarStatus(null);
     const saved = await onChangeAvatar(id);
     setAvatarStatus(saved ? { tone: 'ok', text: `${label} is nu je avatar.` } : { tone: 'error', text: 'Je avatar kon niet worden opgeslagen. Probeer het opnieuw.' });
+    if (saved) setAvatarPickerOpen(false);
+  };
+  const openAvatarPicker = () => {
+    setTab('settings');
+    setAvatarPickerOpen(true);
+    setAvatarStatus(null);
   };
 
   const watched = [...new Map(libraryWatched.map((movie) => [movie.id, movie])).values()];
@@ -196,7 +205,7 @@ export default function ProfileView({
             <div className="flex min-w-0 items-center gap-4 sm:gap-6">
               <button
                 type="button"
-                onClick={() => setTab('settings')}
+                onClick={openAvatarPicker}
                 title="Kies je filmavatar"
                 aria-label="Kies je filmavatar"
                 className="group relative shrink-0 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300"
@@ -254,31 +263,42 @@ export default function ProfileView({
         ) : (
           <>
         <section aria-labelledby="profile-avatar" className={card}>
-          <div>
-            <h2 id="profile-avatar" className="text-lg font-black tracking-tight">Kies je filmavatar</h2>
-            <p className="text-sm text-sky-100/80">Je vrienden zien deze avatar bij Mijn vrienden en Samen kijken. Je keuze wordt meteen opgeslagen.</p>
+          <div className="flex flex-wrap items-center gap-4">
+            <button type="button" onClick={() => setAvatarPickerOpen((open) => !open)} aria-label="Wijzig je filmavatar" className="group relative shrink-0 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
+              <FilmAvatar avatarId={avatarId} name={displayName} className="h-14 w-14 text-xl" />
+              <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[#1b3b56] bg-rose-500 text-[10px] text-white transition group-hover:scale-110">✎</span>
+            </button>
+            <div className="min-w-0 flex-1">
+              <h2 id="profile-avatar" className="text-lg font-black tracking-tight">Jouw filmavatar</h2>
+              <p className="text-sm text-sky-100/80">{currentAvatar ? currentAvatar.label : 'Nog geen avatar gekozen'} · zichtbaar voor je vrienden</p>
+            </div>
+            <button type="button" onClick={() => setAvatarPickerOpen((open) => !open)} aria-expanded={avatarPickerOpen} className={secondary}>
+              {avatarPickerOpen ? 'Sluiten' : '✎ Wijzigen'}
+            </button>
           </div>
-          <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-8">
-            {FILM_AVATARS.map((avatar) => {
-              const active = avatar.id === avatarId;
-              return (
-                <li key={avatar.id}>
-                  <button
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => void chooseAvatar(avatar.id, avatar.label)}
-                    className={'group flex w-full flex-col items-center gap-1.5 rounded-2xl p-2 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ' + (active ? 'bg-sky-200/15' : 'hover:bg-sky-200/10')}
-                  >
-                    <span className={'relative rounded-full transition group-hover:scale-105 ' + (active ? 'ring-4 ring-rose-500 ring-offset-2 ring-offset-[#1b3b56]' : '')}>
-                      <FilmAvatar avatarId={avatar.id} name={avatar.label} className="h-14 w-14 sm:h-16 sm:w-16" />
-                      {active && <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-xs font-black text-white">✓</span>}
-                    </span>
-                    <span className={'text-center text-[11px] leading-tight ' + (active ? 'font-bold text-white' : 'text-sky-100/80')}>{avatar.label}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          {avatarPickerOpen && (
+            <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-8">
+              {FILM_AVATARS.map((avatar) => {
+                const active = avatar.id === avatarId;
+                return (
+                  <li key={avatar.id}>
+                    <button
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => void chooseAvatar(avatar.id, avatar.label)}
+                      className={'group flex w-full flex-col items-center gap-1.5 rounded-2xl p-2 transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ' + (active ? 'bg-sky-200/15' : 'hover:bg-sky-200/10')}
+                    >
+                      <span className={'relative rounded-full transition group-hover:scale-105 ' + (active ? 'ring-4 ring-rose-500 ring-offset-2 ring-offset-[#1b3b56]' : '')}>
+                        <FilmAvatar avatarId={avatar.id} name={avatar.label} className="h-14 w-14 sm:h-16 sm:w-16" />
+                        {active && <span aria-hidden="true" className="absolute -right-1 -top-1 flex h-6 w-6 items-center justify-center rounded-full bg-rose-500 text-xs font-black text-white">✓</span>}
+                      </span>
+                      <span className={'text-center text-[11px] leading-tight ' + (active ? 'font-bold text-white' : 'text-sky-100/80')}>{avatar.label}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
           {avatarStatus && <p role={avatarStatus.tone === 'error' ? 'alert' : 'status'} className={'text-sm ' + (avatarStatus.tone === 'error' ? 'text-rose-200' : 'text-emerald-200')}>{avatarStatus.text}</p>}
         </section>
 
@@ -320,38 +340,24 @@ export default function ProfileView({
           </section>
 
           <section aria-labelledby="profile-taste" className={card}>
-            <h2 id="profile-taste" className="text-lg font-black tracking-tight">Jouw filmsmaak</h2>
-
-            <button type="button" onClick={onOpenFavoritesOnboarding} className={secondary}>Filmsmaak aanpassen</button>
-
-            <details className="rounded-xl border border-sky-200/20 px-3 py-2.5">
-              <summary className="cursor-pointer text-sm font-semibold">Genrevoorkeuren{dislikedGenres.length > 0 && <span className="ml-2 text-xs font-normal text-sky-100/75">{dislikedGenres.length} overgeslagen</span>}</summary>
-            {profileTopGenres.length > 0 && (
-              <div className="mt-3">
-                <h3 className="text-sm font-semibold">Genres die bij je passen</h3>
-                <ul className="mt-2 flex flex-wrap gap-2">
-                  {profileTopGenres.map(([genre]) => (
-                    <li key={genre} className="rounded-full bg-sky-200/15 px-3 py-1.5 text-xs text-sky-50">{genre}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <fieldset className="mt-3 min-w-0">
-              <legend className="text-sm font-semibold">Genres die je liever overslaat</legend>
-              <div className="mt-2 flex flex-wrap gap-2">
+            <div>
+              <h2 id="profile-taste" className="text-lg font-black tracking-tight">Genres overslaan</h2>
+              <p className="mt-1 text-sm text-sky-100/80">Je filmsmaak groeit vanzelf met elke film die je beoordeelt. Wil je een genre nooit zien, zoals horror? Zet het hier uit.</p>
+            </div>
+            <fieldset className="min-w-0">
+              <legend className="sr-only">Genres die je liever overslaat</legend>
+              <div className="flex flex-wrap gap-2">
                 {genres.map((genre) => {
                   const active = dislikedGenres.includes(genre);
                   return (
                     <button key={genre} type="button" aria-pressed={active} onClick={() => toggleDislikedGenre(genre)} className={'rounded-full border px-3 py-1.5 text-xs transition focus-visible:outline-2 focus-visible:outline-sky-300 ' + (active ? 'border-rose-300/55 bg-rose-500/20 text-rose-50' : 'border-sky-200/20 text-sky-100/80 hover:bg-sky-200/10')}>
-                      {active && <span aria-hidden="true" className="mr-1">−</span>}{genre}
+                      {active && <span aria-hidden="true" className="mr-1">🚫</span>}{genre}
                     </button>
                   );
                 })}
               </div>
+              {dislikedGenres.length > 0 && <p className="mt-3 text-xs text-sky-100/70">{dislikedGenres.length} {dislikedGenres.length === 1 ? 'genre' : 'genres'} overgeslagen. Vergeet niet op te slaan.</p>}
             </fieldset>
-            </details>
-
           </section>
         </div>
 

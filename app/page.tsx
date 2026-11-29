@@ -18,6 +18,7 @@ import MovieRatingDialog from '../components/MovieRatingDialog';
 import TopNavigation from '../components/Topnavigation';
 import type { DiscoveryMode, FriendActivityItem, LibraryView, Movie, MovieRating, StreamingPlatform } from '../components/types';
 import FriendPicksRail from '../components/FriendPicksRail';
+import { useFriendRatings } from '../lib/friends/useFriendData';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateMatchScore, type MatchPreferences, type MovieTasteSignals, type RatedMovieTasteSignals } from '@/lib/recommendations/matchScore';
 
@@ -229,6 +230,20 @@ function FilmMatchApp() {
   const [searchSuggestion, setSearchSuggestion] = useState<{ query: string; title: string } | null>(null);
   const [friendsActivity, setFriendsActivity] = useState<FriendActivityItem[]>([]);
   const [friendsList, setFriendsList] = useState<Array<{ id: string; display_name: string }>>([]);
+  // Cijfers van vrienden, zodat de filmspotlight kan laten zien wat je vrienden ervan vonden.
+  const friendIdsForRatings = useMemo(() => friendsList.map((friend) => friend.id), [friendsList]);
+  const { rows: friendRatingRows, avatars: friendAvatarIds } = useFriendRatings(friendIdsForRatings);
+  const friendRatingsByMovie = useMemo(() => {
+    const names = new Map(friendsList.map((friend) => [friend.id, (friend.display_name.trim() || 'Vriend').split(/\s+/)[0]]));
+    const byMovie: Record<number, Array<{ id: string; name: string; avatarId: string | null; rating: number }>> = {};
+    for (const row of friendRatingRows) {
+      if (!names.has(row.user_id)) continue;
+      const list = byMovie[row.movie_id] ?? (byMovie[row.movie_id] = []);
+      if (!list.some((item) => item.id === row.user_id)) list.push({ id: row.user_id, name: names.get(row.user_id)!, avatarId: friendAvatarIds[row.user_id] ?? null, rating: row.rating });
+    }
+    Object.values(byMovie).forEach((list) => list.sort((a, b) => b.rating - a.rating));
+    return byMovie;
+  }, [friendRatingRows, friendAvatarIds, friendsList]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [movieLoadError, setMovieLoadError] = useState('');
@@ -1671,6 +1686,7 @@ function FilmMatchApp() {
                       watchedIds={library.watched.map((m) => m.id)}
                       matchPreferences={matchPreferences}
                       selectedPlatforms={selectedPlatforms}
+                      friendRatingsByMovie={friendRatingsByMovie}
                       onToggleWatchlist={toggleWatchlist}
                       onToggleWatched={openMovieRating}
                       onSelectPerson={handleSelectPerson}

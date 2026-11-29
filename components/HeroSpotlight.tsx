@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import StreamingLogo from './StreamingLogo';
+import FilmAvatar from './FilmAvatar';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, explainMatch, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 
@@ -98,6 +99,8 @@ interface HeroSpotlightProps {
   watchlistIds?: number[];
   watchedIds?: number[];
   matchPreferences?: MatchPreferences;
+  // Cijfers van vrienden per film, voor een korte regel onder de filminfo.
+  friendRatingsByMovie?: Record<number, Array<{ id: string; name: string; avatarId: string | null; rating: number }>>;
   // Streamingdiensten van de gebruiker: bepaalt welke kersttips hij ziet.
   selectedPlatforms?: string[];
   friendActivity?: Pick<FriendActivityItem, 'name' | 'initial' | 'avatarGradient' | 'rating'>;
@@ -114,6 +117,7 @@ export default function HeroSpotlight({
   watchedIds = [],
   matchPreferences,
   selectedPlatforms = [],
+  friendRatingsByMovie,
   friendActivity,
   onToggleWatchlist,
   onToggleWatched,
@@ -515,6 +519,18 @@ export default function HeroSpotlight({
               <p className="max-w-xl rounded-xl border border-white/10 bg-[#133650]/75 px-3 py-2 text-sm leading-relaxed text-sky-50 backdrop-blur-md">
                 <span className="font-semibold text-white">Waarom deze film?</span> {matchReason}.
               </p>
+            )}
+
+            {!friendActivity && (friendRatingsByMovie?.[displayedMovie.id]?.length ?? 0) > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {friendRatingsByMovie![displayedMovie.id].slice(0, 3).map((friend) => (
+                  <span key={friend.id} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0f2a41]/75 py-0.5 pl-0.5 pr-2.5 text-xs font-semibold text-sky-50 backdrop-blur-md">
+                    <FilmAvatar avatarId={friend.avatarId} name={friend.name} seed={friend.id} className="h-6 w-6 shrink-0 text-[10px]" />
+                    {friend.name} gaf een <strong className="font-black text-rose-300">{friend.rating.toFixed(1).replace('.', ',').replace(',0', '')}</strong>
+                  </span>
+                ))}
+                {friendRatingsByMovie![displayedMovie.id].length > 3 && <span className="text-xs text-sky-100/70">+{friendRatingsByMovie![displayedMovie.id].length - 3} vrienden</span>}
+              </div>
             )}
 
             {friendActivity && (

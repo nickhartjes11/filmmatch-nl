@@ -332,7 +332,7 @@ export function MovieCard({
         {friendNote && (
           <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-[#0f2a41]/75 py-0.5 pl-0.5 pr-2.5 text-[11px] font-semibold text-sky-50 shadow-md backdrop-blur-md">
             <FilmAvatar avatarId={friendNote.avatarId} name={friendNote.name} seed={friendNote.seed} className="h-5 w-5 shrink-0 text-[9px]" />
-            <span className="truncate">{friendNote.name} gaf een <strong className="font-black text-rose-300">{friendNote.rating}</strong>{friendNote.others > 0 ? ` +${friendNote.others}` : ''}</span>
+            <span className="truncate">{friendNote.name}{friendNote.others > 0 ? <span className="text-sky-100/70"> +{friendNote.others}</span> : null}</span>
           </span>
         )}
         <h3 className="line-clamp-2 text-sm font-bold leading-snug text-white drop-shadow-md" title={movie.title}>{movie.title}</h3>

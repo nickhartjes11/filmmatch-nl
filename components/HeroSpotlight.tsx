@@ -284,8 +284,16 @@ export default function HeroSpotlight({
   }
 
   const overview = displayedMovie.overview || 'Geen beschrijving beschikbaar.';
-  const compactOverview = !isSelectedByUser && overview.length > 240;
-  const preview = compactOverview && !showFullOverview ? overview.slice(0, 240).replace(/\s+\S*$/, '') + '…' : overview;
+  // Lange beschrijvingen inkorten tot ongeveer twee zinnen, met "Lees meer" voor de rest.
+  const OVERVIEW_LIMIT = 200;
+  const compactOverview = overview.length > OVERVIEW_LIMIT + 40;
+  const shortOverview = (() => {
+    const head = overview.slice(0, OVERVIEW_LIMIT + 40);
+    const sentenceEnd = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+    if (sentenceEnd >= 90) return head.slice(0, sentenceEnd + 1);
+    return overview.slice(0, OVERVIEW_LIMIT).replace(/\s+\S*$/, '') + '…';
+  })();
+  const preview = compactOverview && !showFullOverview ? shortOverview : overview;
   const runtimeLabel = formatFilmRuntime(displayedMovie.runtime, displayedMovie.id);
   const isWatchlisted = Boolean(watchlistIds?.includes(displayedMovie.id));
   const isWatched = Boolean(watchedIds?.includes(displayedMovie.id));
@@ -419,7 +427,7 @@ export default function HeroSpotlight({
             )}
 
             {/* Synopsis (bij een maandtip vervangt de tip-uitleg de samenvatting, zodat de kop compact blijft) */}
-            {!showingTip && <p className={`max-w-2xl text-sm text-slate-200 ${isSelectedByUser ? 'leading-6 sm:text-base' : 'leading-5'}`}>
+            {!showingTip && <p className={`max-w-2xl text-sm text-slate-200 ${isSelectedByUser ? 'leading-6' : 'leading-5'}`}>
               {preview}
               {compactOverview && (
                 <button
@@ -651,3 +659,14 @@ export default function HeroSpotlight({
     </>
   );
 }
+
+
+
+
+
+
+
+
+
+
+ 

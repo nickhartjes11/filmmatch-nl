@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 :root { --background: #173553; --foreground: #f1f5f9; }
-body { background-color: #173553; color: #f1f5f9; font-family: Arial, Helvetica, sans-serif; overflow-x: hidden; }
+body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
 .dashboard-shell {
   background-color: #173553;
   background-image:
@@ -152,6 +152,39 @@ body { background-color: #173553; color: #f1f5f9; font-family: Arial, Helvetica,
 .fm-platform[aria-pressed="true"] .fm-platform-indicator { background: #a4e5ff; color: #12334c; }
 @media (max-width: 1559px) {
   .fm-menu .fm-platforms { flex: 0 0 auto; width: 100%; }
+}
+
+/* Verfijning bovenbalk: zachtere vormen, minder lijnen, iets grotere tekst. */
+.dashboard-top-navigation { background: rgba(23,53,83,.78); border-bottom: 0; box-shadow: 0 1px 0 rgba(255,255,255,.05), 0 10px 30px -10px rgba(0,0,0,.35); }
+.fm-brand { font-size: 19px; font-weight: 800; }
+.fm-brand small { font-size: 11px; font-weight: 500; color: #9fbad0; letter-spacing: 0; margin-top: 1px; }
+.fm-brand-accent { color: #fb7185; }
+.fm-brand-symbol { width: 36px; height: 36px; border-radius: 11px; font-size: 19px; background: linear-gradient(145deg,#fb7185,#e11d48); box-shadow: 0 6px 16px -6px rgba(244,63,94,.8); }
+.fm-nav-button { border-radius: 999px; font-size: 13px; }
+.fm-count { border-radius: 999px; padding: 1px 7px; background: #fb7185; color: #fff; font-size: 11px; font-weight: 700; }
+.fm-search-field input { border: 0; border-radius: 999px; background: rgba(12,32,52,.5); padding: 11px 36px 11px 38px; font-size: 13px; }
+.fm-search-field input::placeholder { color: #8fabc2; }
+.fm-search-icon { left: 14px; width: 16px; height: 16px; color: #8fabc2; }
+.fm-platforms { gap: 4px; padding: 4px; border-radius: 999px; background: rgba(12,32,52,.5); }
+.fm-platform { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: transparent; }
+.fm-platform[aria-pressed="true"] { background: transparent; border: 0; box-shadow: none; }
+.fm-platform:hover { border: 0; background: rgba(255,255,255,.08); }
+.fm-platform-logo { width: 28px; height: 28px; border-radius: 50%; padding: 4px; box-shadow: 0 0 0 2px #173553; }
+.fm-platform[aria-pressed="false"] .fm-platform-logo { opacity: .35; }
+.fm-platform-indicator { display: none; }
+.fm-profile { border-radius: 999px; padding: 4px 12px 4px 4px; font-size: 13px; font-weight: 600; color: #dbe7f1; }
+.fm-logout { border-radius: 999px; padding: 9px 12px; font-size: 13px; }
+.fm-menu-toggle { border: 0; border-radius: 999px; background: rgba(12,32,52,.5); padding: 10px 16px; font-weight: 600; }
+@media (min-width: 1560px) {
+  .fm-primary-nav { gap: 2px; padding: 4px; border-radius: 999px; background: rgba(12,32,52,.5); }
+  .fm-nav-button { padding: 9px 13px; }
+  .fm-nav-button[aria-current="page"] { background: #f1f5f9; color: #173553; }
+  .fm-nav-button[aria-current="page"]::after { display: none; }
+}
+@media (max-width: 1559px) {
+  .fm-menu { background: #1d4264; border-bottom: 0; }
+  .fm-nav-button { border-radius: 12px; }
+  .fm-nav-button[aria-current="page"]::after { background: #fb7185; }
 }
 
 

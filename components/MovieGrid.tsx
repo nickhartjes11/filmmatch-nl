@@ -161,11 +161,11 @@ function RatingBadge({ rating, source, large = false }: { rating?: string | null
   }
 
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-white/15 bg-[#10283e]/95 px-1.5 py-1 shadow-md backdrop-blur-md">
-      <span className="rounded-sm bg-[#f5c518] px-1 text-[8px] font-black leading-3 text-black">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <span className="rounded-[3px] bg-[#f5c518] px-1 text-[9px] font-black leading-[14px] text-black">
         IMDb
       </span>
-      <span className="text-[10px] font-bold text-sky-200">{rating}</span>
+      <span className="text-xs font-bold text-amber-100">{rating}</span>
     </span>
   );
 }
@@ -208,7 +208,7 @@ export function MovieCard({
   );
 
   return (
-    <article className={`fm-movie-card group relative isolate aspect-[2/3] overflow-hidden rounded-2xl bg-[#244967] shadow-lg shadow-black/20 ring-1 ring-white/10 transition duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-sky-950/50 hover:ring-sky-300/40 focus-within:ring-2 focus-within:ring-sky-300 motion-reduce:transform-none ${railCard ? 'w-[140px] shrink-0 snap-start sm:w-[196px] lg:w-[212px]' : 'w-full'}`}>
+    <article className={`fm-movie-card group relative isolate aspect-[2/3] overflow-hidden rounded-[1.25rem] bg-[#244967] shadow-[0_18px_30px_-16px_rgba(0,0,0,.7)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_40px_-16px_rgba(0,0,0,.8)] focus-within:ring-2 focus-within:ring-sky-300 motion-reduce:transform-none ${railCard ? 'w-[140px] shrink-0 snap-start sm:w-[196px] lg:w-[212px]' : 'w-full'}`}>
       <button
         type="button"
         onClick={() => onSelectMovie(movie)}
@@ -234,7 +234,7 @@ export function MovieCard({
         )}
       </button>
 
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(19,49,76,.98)_0%,rgba(19,49,76,.88)_18%,rgba(19,49,76,.25)_42%,transparent_62%)]" />
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(19,44,70,.98)_0%,rgba(19,44,70,.85)_20%,rgba(19,44,70,.3)_40%,transparent_58%)]" />
       <div className="pointer-events-none absolute inset-x-2 top-2">
         {/* Matchscore en IMDb altijd naast elkaar, ook op een smal mobiel kaartje. */}
         <div className="flex flex-nowrap items-start justify-between gap-1">
@@ -250,7 +250,7 @@ export function MovieCard({
                   <span className="text-[10px] font-bold">Jij</span> {userRating.toFixed(1).replace('.', ',')}
                 </span>
               ) : showMatchScore && (
-                <span className={`shrink-0 whitespace-nowrap rounded-full border px-1.5 py-1 text-[10px] font-bold shadow-md backdrop-blur-md sm:px-2 ${matchBand === 'strong' ? 'border-emerald-300/30 bg-emerald-950/90 text-emerald-200' : matchBand === 'medium' ? 'border-amber-300/30 bg-amber-950/90 text-amber-200' : 'border-red-300/30 bg-red-950/90 text-red-200'}`}>
+                <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-extrabold leading-none shadow-md sm:px-2.5 sm:text-xs ${matchBand === 'strong' ? 'bg-emerald-400 text-emerald-950' : matchBand === 'medium' ? 'bg-amber-300 text-amber-950' : 'bg-rose-400 text-rose-950'}`}>
                   {matchScore}%<span className="max-[480px]:hidden"> match</span>
                 </span>
               )}
@@ -266,17 +266,18 @@ export function MovieCard({
               <span aria-hidden="true">★</span>
               {userRating === undefined ? 'Beoordeel' : userRating.toFixed(1).replace('.', ',')}
             </button>
-          ) : showMatchScore && <span className={`shrink-0 whitespace-nowrap rounded-full border px-1.5 py-1 text-[10px] font-bold shadow-md backdrop-blur-md sm:px-2 ${matchBand === 'strong' ? 'border-emerald-300/30 bg-emerald-950/90 text-emerald-200' : matchBand === 'medium' ? 'border-amber-300/30 bg-amber-950/90 text-amber-200' : 'border-red-300/30 bg-red-950/90 text-red-200'}`}>
+          ) : showMatchScore && <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-extrabold leading-none shadow-md sm:px-2.5 sm:text-xs ${matchBand === 'strong' ? 'bg-emerald-400 text-emerald-950' : matchBand === 'medium' ? 'bg-amber-300 text-amber-950' : 'bg-rose-400 text-rose-950'}`}>
             {matchScore}%<span className="max-[480px]:hidden"> match</span>
           </span>}
-          {movie.rating && movie.rating_source === 'IMDb' && (
+          {variant === 'watched' && movie.rating && movie.rating_source === 'IMDb' && (
             <div className="ml-auto">
-              <RatingBadge rating={movie.rating} source={movie.rating_source} large={variant === 'watched'} />
+              <RatingBadge rating={movie.rating} source={movie.rating_source} large />
             </div>
           )}
         </div>
 
-        <div className="flex flex-col items-end gap-1.5 pt-1.5">
+        {/* Knoppen rechtsboven; bij Gezien staan ze onder het cijfer. */}
+        <div className={variant === 'watched' ? 'flex flex-col items-end gap-1.5 pt-1.5' : 'absolute right-0 top-0 flex flex-col items-end gap-1.5'}>
           {variant === 'watched' ? null : variant === 'watchlist' ? (
             <button
               type="button"
@@ -294,9 +295,9 @@ export function MovieCard({
             title={isWatchlisted ? 'Verwijder uit watchlist' : 'Bewaar voor later'}
             aria-label={isWatchlisted ? `Verwijder ${movie.title} uit watchlist` : `Bewaar ${movie.title} voor later`}
             aria-pressed={isWatchlisted}
-            className={`fm-card-action pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border text-lg font-semibold shadow-md backdrop-blur-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 ${isWatchlisted ? 'border-rose-300/50 bg-rose-500 text-white' : 'border-white/20 bg-[#285475]/85 text-white hover:bg-[#376c92]'}`}
+            className={`fm-card-action pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border text-lg font-semibold shadow-md backdrop-blur-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 ${isWatchlisted ? 'border-rose-300/50 bg-rose-500 text-white' : 'border-transparent bg-[#132c46]/65 text-white hover:bg-[#376c92]'}`}
           >
-            <span aria-hidden="true">{isWatchlisted ? '✓' : '+'}</span>
+            <svg viewBox="0 0 24 24" className={`h-4 w-4 ${isWatchlisted ? 'fill-current' : 'fill-none'}`} stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4z" /></svg>
           </button>
           {onToggleWatched && variant !== 'friend' && <button
             type="button"
@@ -304,9 +305,9 @@ export function MovieCard({
             title={isWatched ? 'Verwijder markering gezien' : 'Markeer als gezien'}
             aria-label={isWatched ? `Verwijder markering gezien voor ${movie.title}` : `Markeer ${movie.title} als gezien`}
             aria-pressed={isWatched}
-            className={`fm-card-action fm-card-secondary pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border text-sm font-bold shadow-md backdrop-blur-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 ${isWatched ? 'border-emerald-200/50 bg-emerald-400 text-slate-950' : 'border-white/20 bg-[#285475]/85 text-white hover:bg-[#376c92]'}`}
+            className={`fm-card-action fm-card-secondary pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border text-sm font-bold shadow-md backdrop-blur-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 ${isWatched ? 'border-emerald-200/50 bg-emerald-400 text-slate-950' : 'border-transparent bg-[#132c46]/65 text-white hover:bg-[#376c92]'}`}
           >
-            <span aria-hidden="true">✓</span>
+            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
           </button>}
           </>)}
           {onDismissRecommendation && (
@@ -316,7 +317,7 @@ export function MovieCard({
               title="Verberg uit Aanbevolen"
               aria-label={`Verberg ${movie.title} uit Aanbevolen`}
               aria-pressed={false}
-              className="fm-card-action fm-card-secondary pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-[#285475]/85 text-lg font-bold text-white shadow-md backdrop-blur-md transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-sky-200"
+              className="fm-card-action fm-card-secondary pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-transparent bg-[#132c46]/65 text-lg font-bold text-white shadow-md backdrop-blur-md transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-sky-200"
             >
               <span aria-hidden="true">×</span>
             </button>
@@ -336,14 +337,19 @@ export function MovieCard({
             <span className="truncate">{friendNote.name}{friendNote.others > 0 ? <span className="text-sky-100/70"> +{friendNote.others}</span> : null}</span>
           </span>
         )}
-        <h3 className="line-clamp-2 text-sm font-bold leading-snug text-white drop-shadow-md" title={movie.title}>{movie.title}</h3>
-        <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 ${railCard ? 'text-[10px]' : 'text-xs'} text-slate-200`}>
+        <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-[-0.01em] text-white drop-shadow-md sm:text-[0.9375rem]" title={movie.title}>{movie.title}</h3>
+        <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 ${railCard ? 'text-[11px]' : 'text-xs'} text-sky-100/85`}>
           <span>{[movie.release_date?.split('-')[0], movie.genres?.slice(0, 2).join(', ') || 'Film', formatFilmRuntime(movie.runtime, movie.id)].filter(Boolean).join(' · ')}</span>
         </div>
         <div className={`flex ${railCard ? 'min-h-5' : 'min-h-7'} flex-wrap items-center gap-1.5`}>
           {movie.providers?.slice(0, 2).map((provider) => (
-            <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className={`${railCard ? 'h-5 w-5' : 'h-7 w-7'} rounded shadow-sm`} />
+            <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className={`${railCard ? 'h-5 w-5' : 'h-7 w-7'} rounded-full shadow-sm ring-[1.5px] ring-[#132c46]`} />
           ))}
+          {variant !== 'watched' && movie.rating && movie.rating_source === 'IMDb' && (
+            <span className={variant === 'watchlist' ? 'pl-0.5' : 'ml-auto'}>
+              <RatingBadge rating={movie.rating} source={movie.rating_source} />
+            </span>
+          )}
           {showWatchedBadge && isWatched && <span className="ml-auto text-[9px] font-semibold text-emerald-200">Gezien</span>}
           {variant === 'watchlist' && onToggleWatched && (
             <button
@@ -443,12 +449,12 @@ function MovieRail({
     <section className="space-y-3" aria-label={title}>
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold tracking-tight text-slate-100 md:text-xl">{title}</h2>
+          <h2 className="text-xl font-extrabold tracking-[-0.025em] text-white md:text-2xl">{title}</h2>
           {headerAction}
         </div>
         <div className="hidden shrink-0 gap-2 md:flex">
-          <button type="button" onClick={() => scrollRail(-1)} aria-label={`Vorige films: ${title}`} className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/15 bg-[#2c5779] text-sm text-blue-100 transition hover:border-blue-400/50 hover:bg-blue-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">←</button>
-          <button type="button" onClick={() => scrollRail(1)} aria-label={`Volgende films: ${title}`} className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/15 bg-[#2c5779] text-sm text-blue-100 transition hover:border-blue-400/50 hover:bg-blue-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">→</button>
+          <button type="button" onClick={() => scrollRail(-1)} aria-label={`Vorige films: ${title}`} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[.07] text-sm text-sky-50 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">←</button>
+          <button type="button" onClick={() => scrollRail(1)} aria-label={`Volgende films: ${title}`} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[.07] text-sm text-sky-50 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">→</button>
         </div>
       </div>
       <div
@@ -838,7 +844,7 @@ export default function MovieGrid({
             ) : rail.loading ? (
               <section key={rail.id} className="space-y-3" aria-label={rail.title}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-semibold tracking-tight text-slate-100 md:text-xl">{rail.title}</h2>
+                  <h2 className="text-xl font-extrabold tracking-[-0.025em] text-white md:text-2xl">{rail.title}</h2>
                   {rail.headerAction}
                 </div>
                 <div className="flex gap-3 overflow-hidden py-1">
@@ -853,7 +859,7 @@ export default function MovieGrid({
             ) : (
               <section className="space-y-2" aria-label={rail.title}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-semibold tracking-tight text-slate-100 md:text-xl">{rail.title}</h2>
+                  <h2 className="text-xl font-extrabold tracking-[-0.025em] text-white md:text-2xl">{rail.title}</h2>
                   {rail.headerAction}
                 </div>
               </section>

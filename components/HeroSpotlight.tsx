@@ -352,7 +352,7 @@ export default function HeroSpotlight({
 
   return (
     <>
-      <section aria-label="Film in de spotlight" className="fm-hero relative isolate overflow-hidden rounded-3xl border border-blue-200/15 bg-[#274c6b] text-white shadow-2xl shadow-black/30 p-5 sm:p-6 lg:p-8">
+      <section aria-label="Film in de spotlight" className="fm-hero relative isolate overflow-hidden rounded-[2rem] bg-[#21476a] text-white shadow-[0_30px_60px_-20px_rgba(0,0,0,.55)] p-5 sm:p-7 lg:p-10">
         {backdropSrc && (
           <div className="fm-hero-backdrop pointer-events-none absolute inset-0 -z-10 opacity-90">
             <Image
@@ -372,7 +372,7 @@ export default function HeroSpotlight({
           {/* Filmposter LINKS */}
           {displayedMovie.poster_path && (
             <div className="fm-hero-poster w-full">
-              <div className="relative aspect-[2/3] w-full overflow-hidden rounded-2xl border border-white/15 shadow-2xl">
+              <div className="fm-hero-poster-frame relative aspect-[2/3] w-full overflow-hidden rounded-2xl shadow-[0_30px_50px_-15px_rgba(0,0,0,.7)] lg:rounded-[1.25rem]">
                 <Image
                   src={`https://image.tmdb.org/t/p/w500${displayedMovie.poster_path}`}
                   alt={displayedMovie.title}
@@ -389,23 +389,23 @@ export default function HeroSpotlight({
           <div className="fm-hero-info min-w-0">
             <div className={`fm-hero-heading ${isSelectedByUser ? 'space-y-3' : 'space-y-1.5'}`}>
             {!isSelectedByUser && activeTipMovie && (
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <p className="text-[10px] font-semibold text-sky-100/85">Filmtips van {tipMonth}</p>
-                {tipCount > 1 && <div className="flex items-center gap-0.5" role="group" aria-label="Maandtips bladeren">
-                  <button type="button" onClick={handlePrevTip} aria-label="Vorige tip" className="flex h-7 w-7 items-center justify-center rounded-full text-lg text-sky-100/85 transition hover:bg-white/10 hover:text-white">‹</button>
-                  <span className="min-w-7 text-center text-[10px] tabular-nums text-sky-100/80" aria-live="polite">{tipIndex + 1} / {tipCount}</span>
-                  <button type="button" onClick={handleNextTip} aria-label="Volgende tip" className="flex h-7 w-7 items-center justify-center rounded-full text-lg text-sky-100/85 transition hover:bg-white/10 hover:text-white">›</button>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <p className="text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Filmtips van {tipMonth}</p>
+                {tipCount > 1 && <div className="flex items-center rounded-full bg-white/10 px-0.5" role="group" aria-label="Maandtips bladeren">
+                  <button type="button" onClick={handlePrevTip} aria-label="Vorige tip" className="flex h-7 w-7 items-center justify-center rounded-full text-base text-sky-100 transition hover:bg-white/10 hover:text-white">‹</button>
+                  <span className="min-w-8 text-center text-xs font-semibold tabular-nums text-sky-100" aria-live="polite">{tipIndex + 1} / {tipCount}</span>
+                  <button type="button" onClick={handleNextTip} aria-label="Volgende tip" className="flex h-7 w-7 items-center justify-center rounded-full text-base text-sky-100 transition hover:bg-white/10 hover:text-white">›</button>
                 </div>}
               </div>
             )}
 
             {/* Titel van de film (lange titels iets kleiner, zodat ze op één regel passen) */}
-            <h1 className={`max-w-3xl font-black leading-[1.05] tracking-tight text-white ${displayedMovie.title.length > 28 ? 'text-[1.625rem] sm:text-[1.875rem] xl:text-[2.25rem]' : 'text-[1.875rem] sm:text-[2.25rem] xl:text-[2.75rem]'}`}>
+            <h1 className={`max-w-3xl font-black leading-[1.02] tracking-[-0.035em] text-white ${displayedMovie.title.length > 28 ? 'text-[1.75rem] sm:text-[2rem] xl:text-[2.5rem]' : 'text-[2rem] sm:text-[2.5rem] xl:text-[3.25rem]'}`}>
               {displayedMovie.title}
             </h1>
 
             {/* Filminformatie */}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-sky-100/80">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-sky-100/85">
               {displayedMovie.release_date && (
                 <span>{displayedMovie.release_date.split('-')[0]}</span>
               )}
@@ -421,8 +421,8 @@ export default function HeroSpotlight({
 
             {/* Korte reden voor de maandtip */}
             {showingTip && currentTipConfig?.reason && (
-              <p className="max-w-2xl text-sm leading-6 text-rose-100/90">
-                <strong className="font-bold text-rose-200">{currentTipConfig.headline}</strong> {currentTipConfig.reason}
+              <p className="max-w-2xl text-[0.9375rem] leading-relaxed text-sky-50/90">
+                <strong className="font-bold text-white">{currentTipConfig.headline}</strong> {currentTipConfig.reason}
               </p>
             )}
 
@@ -445,14 +445,14 @@ export default function HeroSpotlight({
             </p>}
 
             {/* Regisseur & Cast (klikbaar) */}
-            <div className="hidden flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-xs sm:flex">
+            <div className="hidden flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-[0.8125rem] sm:flex">
               {displayedMovie.director && (
                 <div className="flex items-center gap-1.5">
                   <span className="text-sky-100/80">Regie:</span>
                   <button
                     type="button"
                     onClick={() => onSelectPerson?.(displayedMovie.director!, 'Directing')}
-                    className="font-medium text-white hover:text-sky-300 underline underline-offset-2 transition"
+                    className="font-semibold text-white underline decoration-transparent underline-offset-4 transition hover:text-sky-200 hover:decoration-sky-200/60"
                   >
                     {displayedMovie.director}
                   </button>
@@ -467,7 +467,7 @@ export default function HeroSpotlight({
                       <button
                         type="button"
                         onClick={() => onSelectPerson?.(actor, 'Acting')}
-                        className="font-medium text-white hover:text-sky-300 underline underline-offset-2 transition"
+                        className="font-semibold text-white underline decoration-transparent underline-offset-4 transition hover:text-sky-200 hover:decoration-sky-200/60"
                       >
                         {actor}
                       </button>
@@ -481,22 +481,26 @@ export default function HeroSpotlight({
             </div>
 
             {/* Match score, Rating & Streamingdiensten */}
-            <div className="flex flex-wrap items-center gap-3 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
               {matchScore !== null && <span
-                className={`rounded-lg px-2.5 py-1 text-xs font-black backdrop-blur-md ${
+                className={`inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-[0.8125rem] font-bold backdrop-blur-md ${
                   matchBand === 'strong'
-                    ? 'bg-emerald-400 text-slate-950'
+                    ? 'bg-emerald-400/15 text-emerald-200'
                     : matchBand === 'medium'
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'bg-rose-400 text-slate-950'
+                      ? 'bg-amber-400/15 text-amber-200'
+                      : 'bg-rose-400/15 text-rose-200'
                 }`}
               >
+                <svg viewBox="0 0 36 36" className="h-7 w-7 -rotate-90" aria-hidden="true">
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" strokeOpacity="0.25" strokeWidth="4" />
+                  <circle cx="18" cy="18" r="14" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${(Math.max(0, Math.min(100, matchScore)) / 100) * 88} 88`} />
+                </svg>
                 {matchScore}% FilmMatch
               </span>}
 
               {displayedMovie.rating && displayedMovie.rating_source === 'IMDb' && (
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#173553]/85 px-2.5 py-1 text-xs font-bold text-white border border-white/10 backdrop-blur-md">
-                  <span className="rounded bg-[#f5c518] px-1 text-[9px] font-black text-black">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[0.8125rem] font-bold text-white backdrop-blur-md">
+                  <span className="rounded bg-[#f5c518] px-1 text-[10px] font-black text-black">
                     IMDb
                   </span>
                   <span>{displayedMovie.rating}</span>
@@ -524,7 +528,7 @@ export default function HeroSpotlight({
             </div>
 
             {matchReason && matchScore !== null && !showingTip && (
-              <p className="max-w-xl rounded-xl border border-white/10 bg-[#133650]/75 px-3 py-2 text-sm leading-relaxed text-sky-50 backdrop-blur-md">
+              <p className="max-w-xl rounded-2xl bg-[#133650]/70 px-4 py-2.5 text-sm leading-relaxed text-sky-50 backdrop-blur-md">
                 <span className="font-semibold text-white">Waarom deze film?</span> {matchReason}.
               </p>
             )}
@@ -532,7 +536,7 @@ export default function HeroSpotlight({
             {!friendActivity && (friendRatingsByMovie?.[displayedMovie.id]?.length ?? 0) > 0 && (
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 {friendRatingsByMovie![displayedMovie.id].slice(0, 3).map((friend) => (
-                  <span key={friend.id} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[#0f2a41]/75 py-0.5 pl-0.5 pr-2.5 text-xs font-semibold text-sky-50 backdrop-blur-md">
+                  <span key={friend.id} className="inline-flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3.5 text-[0.8125rem] font-medium text-sky-50 backdrop-blur-md">
                     <FilmAvatar avatarId={friend.avatarId} name={friend.name} seed={friend.id} className="h-6 w-6 shrink-0 text-[10px]" />
                     {friend.name} gaf een <strong className="font-black text-rose-300">{friend.rating.toFixed(1).replace('.', ',').replace(',0', '')}</strong>
                   </span>
@@ -564,35 +568,35 @@ export default function HeroSpotlight({
               <button
                 onClick={() => trailerKey && setShowTrailerModal(true)}
                 disabled={!trailerKey || loadingTrailer}
-                ref={trailerButtonRef} type="button" className="inline-flex min-h-12 items-center gap-3 rounded-xl bg-rose-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-rose-950/20 transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-50"
+                ref={trailerButtonRef} type="button" className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-rose-500 px-6 py-3 text-[0.9375rem] font-bold text-white shadow-[0_14px_30px_-10px_rgba(244,63,94,.75)] transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <span>▶</span>
-                <span>{loadingTrailer ? 'Trailer laden…' : 'Bekijk Trailer'}</span>
+                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" /></svg>
+                <span>{loadingTrailer ? 'Trailer laden…' : 'Bekijk trailer'}</span>
               </button>
 
               <button
                 type="button" aria-pressed={isWatchlisted}
                 onClick={() => onToggleWatchlist(displayedMovie)}
-                className={`inline-flex items-center gap-1.5 rounded-xl min-h-12 px-4 py-3 text-sm font-bold transition border ${
+                className={`inline-flex min-h-12 items-center gap-2 rounded-full px-5 py-3 text-[0.9375rem] font-bold backdrop-blur-md transition ${
                   isWatchlisted
-                    ? 'bg-amber-400 text-slate-950 border-amber-300'
-                    : 'bg-sky-300/15 text-white border-sky-200/30 hover:bg-sky-300/25'
+                    ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                    : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
-                <span>{isWatchlisted ? '✓' : '+'}</span>
+                <svg viewBox="0 0 24 24" className={`h-4 w-4 ${isWatchlisted ? 'fill-current' : 'fill-none'}`} stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4z" /></svg>
                 <span>{isWatchlisted ? 'In Watchlist' : 'Watchlist'}</span>
               </button>
 
               <button
                 type="button" aria-pressed={isWatched}
                 onClick={() => onToggleWatched(displayedMovie)}
-                className={`inline-flex items-center gap-1.5 rounded-xl min-h-12 px-4 py-3 text-sm font-bold transition border ${
+                className={`inline-flex min-h-12 items-center gap-2 rounded-full px-5 py-3 text-[0.9375rem] font-bold backdrop-blur-md transition ${
                   isWatched
-                    ? 'bg-emerald-400 text-slate-950 border-emerald-300'
-                    : 'bg-sky-300/15 text-white border-sky-200/30 hover:bg-sky-300/25'
+                    ? 'bg-emerald-400/20 text-emerald-200 hover:bg-emerald-400/30'
+                    : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
-                <span>✓</span>
+                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
                 <span>{isWatched ? 'Gezien' : 'Markeer als gezien'}</span>
               </button>
             </div>
@@ -625,6 +629,13 @@ export default function HeroSpotlight({
           .fm-hero-layout[data-still="true"][data-poster="true"] { grid-template-columns: 220px minmax(0, 1.2fr) minmax(0, 1fr); }
           .fm-hero-backdrop { left: 28%; opacity: 1; -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 55%); mask-image: linear-gradient(to right, transparent 0%, #000 55%); }
           .fm-hero-backdrop .fm-hero-shade { display: none; }
+        }
+        @media (min-width: 1024px) {
+          .fm-hero-poster-frame { transform: rotate(-2deg); }
+        }
+        @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+          .fm-hero-poster-frame { transition: transform 400ms cubic-bezier(.16,1,.3,1); }
+          .fm-hero-poster-frame:hover { transform: rotate(0deg) scale(1.02); }
         }
         .fm-hero :global(button:focus-visible) { outline: 2px solid #7dd3fc; outline-offset: 4px; }
         .fm-hero :global(button) { touch-action: manipulation; }

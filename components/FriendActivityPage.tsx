@@ -54,7 +54,7 @@ const AVATAR_COLORS = 'from-sky-500 to-indigo-600';
 const POSTER_SMALL = 'https://image.tmdb.org/t/p/w185';
 const SITE_URL = 'https://www.filmmatch.nl';
 
-const pillButton = 'inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-bold transition disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300';
+const pillButton = 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold transition disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300';
 const softButton = `${pillButton} bg-white/10 text-white hover:bg-white/20`;
 const primaryButton = `${pillButton} bg-rose-500 text-white shadow-[0_10px_24px_-10px_rgba(244,63,94,.8)] hover:bg-rose-400`;
 const panel = 'rounded-[1.75rem] bg-[#1b4163]/70 shadow-[0_20px_40px_-24px_rgba(0,0,0,.6)]';
@@ -710,12 +710,15 @@ export default function FriendActivityPage({
     );
   };
 
+  const bothCompare = disagreements.length > 0 && sharedFavorites.length > 0;
+  // Staat er maar één blok, dan gebruikt het de hele breedte met meer kolommen.
+  const compareList = bothCompare ? 'grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4';
   const compareSections = (disagreements.length > 0 || sharedFavorites.length > 0) && (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className={`grid gap-4 ${bothCompare ? 'lg:grid-cols-2' : ''}`}>
       {disagreements.length > 0 && (
         <section aria-labelledby="oneens-titel" className={`${panel} space-y-3 p-5`}>
           <div id="oneens-titel"><SectionTitle title="Hier zijn jullie het oneens" subtitle="Leuk om over te praten, of om samen opnieuw te kijken" /></div>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <ul className={compareList}>
             {disagreements.map((item) => compareRow(`o-${item.friendId}-${item.movieId}`, item.friendId, item.movieId, item.mine, item.theirs, 'text-amber-300'))}
           </ul>
         </section>
@@ -723,7 +726,7 @@ export default function FriendActivityPage({
       {sharedFavorites.length > 0 && (
         <section aria-labelledby="fan-titel" className={`${panel} space-y-3 p-5`}>
           <div id="fan-titel"><SectionTitle title="Jullie allebei fan" subtitle="Hier komt jullie smaakmatch vandaan" /></div>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <ul className={compareList}>
             {sharedFavorites.map((item) => compareRow(`f-${item.friendId}-${item.movieId}`, item.friendId, item.movieId, item.mine, item.theirs, 'text-emerald-300'))}
           </ul>
         </section>

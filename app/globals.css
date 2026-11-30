@@ -180,6 +180,7 @@ body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-
   .fm-nav-button { padding: 9px 13px; }
   .fm-nav-button[aria-current="page"] { background: #f1f5f9; color: #173553; }
   .fm-nav-button[aria-current="page"]::after { display: none; }
+  .fm-platforms { flex-shrink: 0; overflow: visible; }
 }
 @media (max-width: 1559px) {
   .fm-menu { background: #1d4264; border-bottom: 0; }

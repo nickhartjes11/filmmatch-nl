@@ -1,5 +1,6 @@
 'use client';
 
+import type { MouseEvent } from 'react';
 import Image from 'next/image';
 import StreamingLogo from './StreamingLogo';
 import SiteFooter from './SiteFooter';
@@ -26,6 +27,14 @@ const STEPS = [
   },
 ];
 
+// Echte links: deelbaar, te openen in een nieuw tabblad en te volgen door Google.
+// Een gewone klik opent het scherm direct in de app, zonder de pagina te herladen.
+function openInApp(event: MouseEvent<HTMLAnchorElement>, open: () => void) {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  open();
+}
+
 export default function LandingView({ platforms, onOpenRegister, onOpenLogin }: LandingViewProps) {
   return (
     <div className="relative isolate flex min-h-screen flex-col bg-[#173553] text-slate-100 selection:bg-rose-500 selection:text-white">
@@ -47,20 +56,20 @@ export default function LandingView({ platforms, onOpenRegister, onOpenLogin }: 
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onOpenLogin}
-            className="min-h-11 rounded-full px-4 text-sm font-semibold text-sky-50 transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300"
+          <a
+            href="/inloggen"
+            onClick={(event) => openInApp(event, onOpenLogin)}
+            className="inline-flex min-h-11 items-center rounded-full px-4 text-sm font-semibold text-sky-50 transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300"
           >
             Inloggen
-          </button>
-          <button
-            type="button"
-            onClick={onOpenRegister}
-            className="hidden min-h-11 rounded-full bg-rose-500 px-5 text-sm font-bold text-white shadow-lg shadow-rose-950/20 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200 sm:block"
+          </a>
+          <a
+            href="/aanmelden"
+            onClick={(event) => openInApp(event, onOpenRegister)}
+            className="hidden min-h-11 items-center rounded-full bg-rose-500 px-5 text-sm font-bold text-white shadow-lg shadow-rose-950/20 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200 sm:inline-flex"
           >
             Account aanmaken
-          </button>
+          </a>
         </div>
       </header>
 
@@ -77,21 +86,21 @@ export default function LandingView({ platforms, onOpenRegister, onOpenLogin }: 
             </p>
 
             <div className="mt-7 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
-              <button
-                type="button"
-                onClick={onOpenRegister}
+              <a
+                href="/aanmelden"
+                onClick={(event) => openInApp(event, onOpenRegister)}
                 className="flex min-h-12 w-full items-center justify-center gap-3 rounded-full bg-rose-500 px-7 text-base font-bold text-white shadow-lg shadow-rose-950/25 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-200 sm:w-auto"
               >
                 <span>Gratis account aanmaken</span>
                 <span aria-hidden="true">→</span>
-              </button>
-              <button
-                type="button"
-                onClick={onOpenLogin}
-                className="min-h-12 w-full rounded-full border border-sky-200/60 px-6 text-sm font-semibold text-white transition hover:border-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300 sm:w-auto"
+              </a>
+              <a
+                href="/inloggen"
+                onClick={(event) => openInApp(event, onOpenLogin)}
+                className="flex min-h-12 w-full items-center justify-center rounded-full border border-sky-200/60 px-6 text-sm font-semibold text-white transition hover:border-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300 sm:w-auto"
               >
                 Ik heb al een account
-              </button>
+              </a>
             </div>
 
             <div className="mt-8">
@@ -159,14 +168,14 @@ export default function LandingView({ platforms, onOpenRegister, onOpenLogin }: 
             ))}
           </ol>
           <div className="mt-8 text-center">
-            <button
-              type="button"
-              onClick={onOpenRegister}
+            <a
+              href="/aanmelden"
+              onClick={(event) => openInApp(event, onOpenRegister)}
               className="inline-flex min-h-12 items-center gap-3 rounded-full bg-rose-500 px-7 text-base font-bold text-white shadow-lg shadow-rose-950/25 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-rose-200"
             >
               <span>Begin gratis</span>
               <span aria-hidden="true">→</span>
-            </button>
+            </a>
           </div>
         </section>
       </main>

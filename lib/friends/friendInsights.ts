@@ -95,6 +95,27 @@ export function buildDisagreements(rows: FriendRatingRow[], myRatings: Readonly<
     .slice(0, limit);
 }
 
+export interface SharedFavorite {
+  friendId: string;
+  movieId: number;
+  mine: number;
+  theirs: number;
+}
+
+// "Jullie allebei fan": films die jij én een vriend een 8 of hoger gaven (hoogste samen eerst).
+export function buildSharedFavorites(rows: FriendRatingRow[], myRatings: Readonly<Record<number, number>>, limit = 8): SharedFavorite[] {
+  return rows
+    .filter((row) => row.rating >= RECOMMEND_FROM && (myRatings[row.movie_id] ?? 0) >= RECOMMEND_FROM)
+    .map((row) => ({ friendId: row.user_id, movieId: row.movie_id, mine: myRatings[row.movie_id], theirs: row.rating }))
+    .sort((a, b) => (b.mine + b.theirs) - (a.mine + a.theirs))
+    .slice(0, limit);
+}
+
+// Hoe vaak jullie bijna hetzelfde cijfer gaven (maximaal 1 punt verschil), als uitleg bij de smaakmatch.
+export function countCloseRatings(rows: FriendRatingRow[], myRatings: Readonly<Record<number, number>>, friendId: string): number {
+  return rows.filter((row) => row.user_id === friendId && typeof myRatings[row.movie_id] === 'number' && Math.abs(myRatings[row.movie_id] - row.rating) <= 1).length;
+}
+
 export function buildFriendPicks(
   rows: FriendRatingRow[], myRatings: Readonly<Record<number, number>>, excludedIds: ReadonlySet<number>, limit = 30
 ): FriendPick[] {

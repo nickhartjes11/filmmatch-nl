@@ -956,12 +956,20 @@ function FilmMatchApp() {
     // Terug van de bevestigingslink in je mail (?auth=confirmed of ?auth=confirmation-failed)?
     // Eén keer uitlezen en daarna uit de adresbalk halen.
     let authResult: string | null = null;
+    let openedAuthLink = false;
     try {
       const url = new URL(window.location.href);
       authResult = url.searchParams.get('auth');
       // Geopend via een pushmelding: onthoud naar welke pagina we moeten.
       const open = url.searchParams.get('open');
       if (open === 'friends' || open === 'watchlist') pendingOpenRef.current = open;
+      // Geopend via /aanmelden of /inloggen: meteen het juiste scherm tonen.
+      // Wie al ingelogd is, wordt hieronder in verifySession alsnog doorgestuurd.
+      if (open === 'register' || open === 'login') {
+        openedAuthLink = true;
+        if (open === 'register') setRegisterStep(1);
+        setCurrentView(open);
+      }
       if (authResult || open) {
         url.searchParams.delete('auth');
         url.searchParams.delete('open');
@@ -1002,7 +1010,11 @@ function FilmMatchApp() {
           setRegisterStep((step) => step > 2 ? 1 : step);
           if (result === 'confirmed') setAuthNotice('Je e-mailadres is bevestigd 🎉 Stel nog even je smaak in, dan staan je filmtips klaar.');
         }
-        setCurrentView((view) => view === 'login' || view === 'landing' ? (onboardingCompleted ? 'dashboard' : 'register') : view);
+        const viaAuthLink = openedAuthLink;
+        openedAuthLink = false;
+        setCurrentView((view) => view === 'login' || view === 'landing' || (viaAuthLink && view === 'register')
+          ? (onboardingCompleted ? 'dashboard' : 'register')
+          : view);
       } catch {
         if (!active || revision !== authRevision.current) return;
         resetAuthenticatedState();

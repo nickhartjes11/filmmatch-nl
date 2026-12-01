@@ -70,7 +70,7 @@ export default function PasswordResetPage() {
         </picture>
       </div>
 
-      <main className="mx-auto flex w-full max-w-[440px] flex-1 flex-col items-center justify-center px-4 py-10">
+      <main className="mx-auto flex w-full max-w-[440px] min-h-[100svh] flex-col items-center justify-center px-4 py-10">
         <Link href="/" className="mb-6 flex items-center gap-2.5 rounded-xl px-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300">
           <span className="text-4xl leading-none" aria-hidden="true">🍿</span>
           <span className="text-2xl font-black tracking-tight text-white">

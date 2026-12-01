@@ -278,7 +278,7 @@ export default function AuthPage({
           </section>
           <p className="mt-5 text-center text-xs font-medium text-sky-100">Jouw smaak. Jouw filmavond.</p>
         </main>
-        <SiteFooter className="-mt-20 sm:-mt-24" />
+        <SiteFooter />
         <style jsx>{`
           .fm-auth-input:-webkit-autofill,
           .fm-auth-input:-webkit-autofill:hover,

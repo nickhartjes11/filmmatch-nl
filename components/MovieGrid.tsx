@@ -7,7 +7,7 @@ import StreamingLogo from './StreamingLogo';
 import FilmAvatar from './FilmAvatar';
 import type { DiscoveryMode, LibraryView, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
-import { diversifyRanking } from '../lib/recommendations/diversity';
+import { diversifyRanking, pickDiverseSeeds } from '../lib/recommendations/diversity';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -559,16 +559,21 @@ export default function MovieGrid({
       .slice(0, 3);
   }, [recentlyWatchedMovies, ratings]);
 
+  // Bron voor de rijen 'Omdat je … gaf/leuk vond': eerst bekeken films met een goed cijfer,
+  // daarna films die je een hartje gaf. Nooit een film die je nog niet kent.
   const similarSourceMovies = useMemo(() => {
     const seenIds = new Set<number>();
-    return [...positiveRecentMovies, ...movies]
+    const favoritesById = new Map(matchPreferences.favoriteMovies.map((movie) => [movie.id, movie]));
+    const favoriteSources = pickDiverseSeeds(matchPreferences.favoriteMovies.filter((movie) => Boolean(movie.title)), 2)
+      .map((id) => ({ id, title: favoritesById.get(id)?.title ?? '' }));
+    return [...positiveRecentMovies.map((movie) => ({ id: movie.id, title: movie.title })), ...favoriteSources]
       .filter((movie) => {
-        if (seenIds.has(movie.id)) return false;
+        if (!movie.title || seenIds.has(movie.id)) return false;
         seenIds.add(movie.id);
         return true;
       })
       .slice(0, 2);
-  }, [positiveRecentMovies, movies]);
+  }, [positiveRecentMovies, matchPreferences.favoriteMovies]);
 
   const selectedGenresKey = selectedGenres.join('|');
   const selectedPlatformKey = selectedPlatforms.join(',');
@@ -586,7 +591,7 @@ export default function MovieGrid({
     key: 'similar:' + movie.id + ':' + railFilterKey,
     title: typeof ratings[movie.id] === 'number'
       ? `Omdat je ${movie.title} een ${String(ratings[movie.id]).replace('.', ',')} gaf`
-      : 'Meer films zoals ' + movie.title,
+      : `Omdat je ${movie.title} leuk vond`,
     parameter: 'similarTo',
     value: String(movie.id),
     excludedMovieId: movie.id,

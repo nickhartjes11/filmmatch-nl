@@ -345,7 +345,17 @@ function saveCachedMovies(movies: any[]) {
     });
 }
 
+// Filmgegevens zijn voor iedereen gelijk: laat Vercel elk geslaagd antwoord een uur bewaren
+// (en daarna nog een dag terwijl het op de achtergrond ververst). Browsers bewaren het zelf niet.
+const CDN_CACHE_CONTROL = 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400';
+
 export async function GET(request: Request) {
+  const response = await handleGet(request);
+  if (response.status === 200) response.headers.set('Cache-Control', CDN_CACHE_CONTROL);
+  return response;
+}
+
+async function handleGet(request: Request) {
   const apiKey = process.env.TMDB_API_KEY;
   const omdbKey = process.env.OMDB_API_KEY;
 

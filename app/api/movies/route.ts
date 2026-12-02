@@ -10,10 +10,22 @@ const supabaseKey =
 // Elke databasevraag krijgt een tijdslimiet. Is Supabase druk of traag, dan gaat de API verder
 // zonder cache (zoals bij een storing) in plaats van de hele site te laten wachten.
 const SUPABASE_TIMEOUT_MS = 2500;
-const fetchWithDatabaseTimeout: typeof fetch = (input, init) => {
+// Noodrem: na een trage of mislukte databasevraag slaan we de database even helemaal over,
+// zodat bezoekers niet bij elke film opnieuw moeten wachten en de database kan herstellen.
+const SUPABASE_PAUSE_MS = 30_000;
+let supabasePausedUntil = 0;
+const fetchWithDatabaseTimeout: typeof fetch = async (input, init) => {
+  if (Date.now() < supabasePausedUntil) throw new Error('Database tijdelijk overgeslagen (te druk)');
   const timeout = AbortSignal.timeout(SUPABASE_TIMEOUT_MS);
   const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
-  return fetch(input, { ...init, signal });
+  try {
+    const response = await fetch(input, { ...init, signal });
+    if (response.status >= 500 || response.status === 429) supabasePausedUntil = Date.now() + SUPABASE_PAUSE_MS;
+    return response;
+  } catch (error) {
+    supabasePausedUntil = Date.now() + SUPABASE_PAUSE_MS;
+    throw error;
+  }
 };
 const supabase = supabaseUrl && supabaseKey
   ? createClient(supabaseUrl, supabaseKey, { global: { fetch: fetchWithDatabaseTimeout } })

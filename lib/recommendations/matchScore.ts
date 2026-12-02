@@ -19,6 +19,8 @@ export interface MatchPreferences {
   favoriteMovies: readonly MovieTasteSignals[];
   ratedMovies: readonly RatedMovieTasteSignals[];
   dislikedMovies?: readonly MovieTasteSignals[];
+  // Films op de watchlist: een licht positief signaal (je wilt ze graag zien, maar hebt ze nog niet beoordeeld).
+  watchlistMovies?: readonly MovieTasteSignals[];
   // Only movies actually offered by onboarding; unseen answers are NOT preferences.
   offeredMovies?: readonly MovieTasteSignals[];
   dislikedGenres?: readonly string[];
@@ -50,7 +52,11 @@ const HIGH_SCORE_SLOPE = 0.5;
 // Zonder aanbeveling van een film die je goed vond, blijft de score onder dit plafond.
 const NO_SEED_CEILING = 90;
 const EXPLICIT_PERSON_PREFERENCE_WEIGHT = 2.5;
-const DISLIKE_PENALTY_PER_GENRE = 30;
+// Een overgeslagen genre kost punten, maar nooit zoveel dat brede genres (zoals drama) bijna alles wegdrukken.
+const DISLIKE_PENALTY_PER_GENRE = 15;
+const DISLIKE_PENALTY_MAX = 25;
+// Een film op je watchlist telt voor ongeveer een derde van een hartje.
+const WATCHLIST_WEIGHT = 0.35;
 const REJECTED_MOVIE_CEILING = 20;
 
 export function getMatchColorBand(score: number): 'strong' | 'medium' | 'low' {
@@ -66,11 +72,16 @@ function normalize(value: string): string {
 function clamp(value: number, min: number, max: number): number { return Math.max(min, Math.min(max, value)); }
 function userRatingWeight(rating: number): number { return clamp((rating - 5.5) / 4.5, -1, 1); }
 
+type Judgment = { movie: MovieTasteSignals; weight: number; watchlistOnly?: boolean };
+
 // Hoe positief (+1) of negatief (-1) de gebruiker over elke beoordeelde film is.
 function collectJudgments(
-  favorites: readonly MovieTasteSignals[], ratings: readonly RatedMovieTasteSignals[], dislikes: readonly MovieTasteSignals[]
-): Map<number, { movie: MovieTasteSignals; weight: number }> {
-  const judgments = new Map<number, { movie: MovieTasteSignals; weight: number }>();
+  favorites: readonly MovieTasteSignals[], ratings: readonly RatedMovieTasteSignals[], dislikes: readonly MovieTasteSignals[],
+  watchlist: readonly MovieTasteSignals[] = []
+): Map<number, Judgment> {
+  const judgments = new Map<number, Judgment>();
+  // Watchlist eerst: elk echt oordeel (hartje, kruisje of cijfer) over dezelfde film gaat voor.
+  watchlist.forEach((movie) => judgments.set(movie.id, { movie, weight: WATCHLIST_WEIGHT, watchlistOnly: true }));
   // An onboarding dislike is deliberately weaker than a full 1/10 review.
   dislikes.forEach((movie) => judgments.set(movie.id, { movie, weight: -0.45 }));
   favorites.forEach((movie) => judgments.set(movie.id, { movie, weight: 1 }));
@@ -81,8 +92,13 @@ function collectJudgments(
   return judgments;
 }
 
+function preferenceJudgments(preferences: MatchPreferences | null | undefined): Map<number, Judgment> {
+  const list = <T,>(value: readonly T[] | undefined): readonly T[] => (Array.isArray(value) ? value : []);
+  return collectJudgments(list(preferences?.favoriteMovies), list(preferences?.ratedMovies), list(preferences?.dislikedMovies), list(preferences?.watchlistMovies));
+}
+
 function createTraitWeights(
-  judgments: Map<number, { movie: MovieTasteSignals; weight: number }>, getTraits: (movie: MovieTasteSignals) => readonly string[]
+  judgments: Map<number, Judgment>, getTraits: (movie: MovieTasteSignals) => readonly string[]
 ): Map<string, number> {
   const weights = new Map<string, number>();
   judgments.forEach(({ movie, weight }) => {
@@ -141,7 +157,7 @@ function qualitySignal(movie: MovieTasteSignals): number | null {
 // 0 tot 1: hoe sterk deze film wordt aangeraden op basis van films die de gebruiker goed vond.
 function seedSignal(
   movie: MovieTasteSignals, recommendedBy: ReadonlyMap<number, readonly number[]> | undefined,
-  judgments: Map<number, { movie: MovieTasteSignals; weight: number }>
+  judgments: Map<number, Judgment>
 ): number {
   // Aanbevolen op basis van een film die je goed vond, of een nieuw deel in een reeks die je goed vond.
   const strengths = new Map<number, number>();
@@ -157,10 +173,9 @@ function seedSignal(
 }
 
 export function calculateMatchScore(movie: MovieTasteSignals, preferences: MatchPreferences | null | undefined): number {
-  const favorites = Array.isArray(preferences?.favoriteMovies) ? preferences.favoriteMovies : [];
-  const ratings = Array.isArray(preferences?.ratedMovies) ? preferences.ratedMovies : [];
-  const dislikes = Array.isArray(preferences?.dislikedMovies) ? preferences.dislikedMovies : [];
-  const judgments = collectJudgments(favorites, ratings, dislikes);
+  const judgments = preferenceJudgments(preferences);
+  // Een film die alleen op je watchlist staat, mag zijn eigen score niet opkrikken.
+  if (judgments.get(movie.id)?.watchlistOnly) judgments.delete(movie.id);
 
   // 1. Smaak: lijkt deze film op wat de gebruiker eerder goed of slecht vond?
   const categories: Array<{ affinity: number | null; weight: number }> = [
@@ -181,7 +196,9 @@ export function calculateMatchScore(movie: MovieTasteSignals, preferences: Match
   const categoryWeight = known.reduce((sum, category) => sum + category.weight, 0);
   const taste = categoryWeight ? known.reduce((sum, category) => sum + category.affinity * category.weight, 0) / categoryWeight : 0;
   // Met weinig beoordelingen is het smaakprofiel nog onzeker; dat telt dan minder zwaar.
-  const confidence = 0.5 + 0.5 * (judgments.size / (judgments.size + 3));
+  // Watchlistfilms tellen hier niet mee: dat zijn nog geen echte oordelen.
+  const judgedCount = [...judgments.values()].filter((judgment) => !judgment.watchlistOnly).length;
+  const confidence = 0.5 + 0.5 * (judgedCount / (judgedCount + 3));
 
   // 2. Aanbevolen door TMDB op basis van een film die de gebruiker goed vond.
   const seed = seedSignal(movie, preferences?.recommendedBy, judgments);
@@ -196,7 +213,8 @@ export function calculateMatchScore(movie: MovieTasteSignals, preferences: Match
 
   // Expliciet uitgesloten genres tellen zwaar mee.
   const excluded = new Set((preferences?.dislikedGenres || []).map(normalize).filter(Boolean));
-  score -= [...new Set((movie.genres || []).map(normalize))].filter((genre) => excluded.has(genre)).length * DISLIKE_PENALTY_PER_GENRE;
+  const excludedCount = [...new Set((movie.genres || []).map(normalize))].filter((genre) => excluded.has(genre)).length;
+  score -= Math.min(excludedCount * DISLIKE_PENALTY_PER_GENRE, DISLIKE_PENALTY_MAX);
 
   // Een film die de gebruiker zelf heeft afgewezen, hoort nooit hoog te scoren.
   const ownJudgment = judgments.get(movie.id)?.weight;
@@ -217,12 +235,12 @@ function formatRating(rating: number): string {
 // Eén korte zin die uitlegt waarom een film (niet) bij de gebruiker past, of null als er niets zinnigs te zeggen valt.
 export function explainMatch(movie: MovieTasteSignals, preferences: MatchPreferences | null | undefined): string | null {
   if (!preferences) return null;
-  const favorites = Array.isArray(preferences.favoriteMovies) ? preferences.favoriteMovies : [];
   const ratings = Array.isArray(preferences.ratedMovies) ? preferences.ratedMovies : [];
-  const dislikes = Array.isArray(preferences.dislikedMovies) ? preferences.dislikedMovies : [];
-  const judgments = collectJudgments(favorites, ratings, dislikes);
+  const judgments = preferenceJudgments(preferences);
+  if (judgments.get(movie.id)?.watchlistOnly) judgments.delete(movie.id);
+  // "Omdat je X leuk vond" alleen voor films die je echt goed vond, niet voor films die alleen op je watchlist staan.
   const likedJudgments = [...judgments.values()]
-    .filter(({ movie: judged, weight }) => weight > 0 && judged.id !== movie.id && Boolean(judged.title))
+    .filter(({ movie: judged, weight, watchlistOnly }) => weight > 0 && !watchlistOnly && judged.id !== movie.id && Boolean(judged.title))
     .sort((a, b) => b.weight - a.weight);
 
   // Eerst de negatieve redenen: die wil je als gebruiker zeker weten.

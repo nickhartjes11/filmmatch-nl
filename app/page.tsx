@@ -520,9 +520,14 @@ function FilmMatchApp() {
     [movieRatings, tasteById]
   );
 
+  const watchlistMovies = useMemo<MovieTasteSignals[]>(
+    () => library.watchlist.map((movie) => tasteById.get(movie.id) || { ...movie, genres: movie.genres || [] }),
+    [library.watchlist, tasteById]
+  );
+
   const matchPreferences = useMemo<MatchPreferences>(
-    () => ({ favoriteMovies, ratedMovies, dislikedMovies, offeredMovies: ONBOARDING_FAVORITES, dislikedGenres, favoriteDirectors, favoriteCast, recommendedBy: seedRecommendations.recommendedBy }),
-    [favoriteMovies, ratedMovies, dislikedMovies, dislikedGenres, favoriteDirectors, favoriteCast, seedRecommendations.recommendedBy]
+    () => ({ favoriteMovies, ratedMovies, dislikedMovies, watchlistMovies, offeredMovies: ONBOARDING_FAVORITES, dislikedGenres, favoriteDirectors, favoriteCast, recommendedBy: seedRecommendations.recommendedBy }),
+    [favoriteMovies, ratedMovies, dislikedMovies, watchlistMovies, dislikedGenres, favoriteDirectors, favoriteCast, seedRecommendations.recommendedBy]
   );
 
   // De films waarop de aanbevelingen gebaseerd worden: eerst je hoogste cijfers (8+), daarna je favorieten.

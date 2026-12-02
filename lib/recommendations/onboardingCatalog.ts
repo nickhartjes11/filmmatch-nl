@@ -70,6 +70,9 @@ export const ALTERNATIVE_MOVIES: OnboardingMovie[] = [
   movie(4232, 'Scream', '1996', ['Misdaad', 'Horror', 'Mysterie'], 'Wes Craven'),
 ];
 
+// Na zoveel films (❤️, ✕ of niet gezien) mag je door naar je account; de rest is optioneel.
+export const MIN_TASTE_REACTIONS = 10;
+
 export function canFinishTasteSelection(likes: readonly number[], dislikes: readonly number[]): boolean {
   const positive = new Set(likes);
   const judged = new Set([...likes, ...dislikes]);

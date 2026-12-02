@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ALTERNATIVE_MOVIES, canFinishTasteSelection, toOnboardingMovie, type MovieReaction, type OnboardingMovie } from '@/lib/recommendations/onboardingCatalog';
+import { ALTERNATIVE_MOVIES, MIN_TASTE_REACTIONS, canFinishTasteSelection, toOnboardingMovie, type MovieReaction, type OnboardingMovie } from '@/lib/recommendations/onboardingCatalog';
 
 interface Props {
   movies: readonly OnboardingMovie[];
@@ -40,6 +40,8 @@ export default function OnboardingFilmPicker({ movies, savedMovies = [], likedId
   const displayed = list.slice(currentRound * ROUND_SIZE, (currentRound + 1) * ROUND_SIZE).map((movie) => allKnown.get(movie.id) || movie);
   const roundComplete = displayed.every((movie) => reacted.has(movie.id));
   const allDone = list.every((movie) => reacted.has(movie.id));
+  // Genoeg om verder te mogen (de rest van de films is optioneel).
+  const enough = ready && list.filter((movie) => reacted.has(movie.id)).length >= Math.min(MIN_TASTE_REACTIONS, list.length);
   const idsKey = list.map((movie) => movie.id).join(',');
 
   // Ronde net af? Dan na een tel automatisch door naar de volgende.
@@ -92,6 +94,7 @@ export default function OnboardingFilmPicker({ movies, savedMovies = [], likedId
         </div>
         <p className="text-xs text-sky-100/85">
           {allDone && ready ? <><span aria-hidden="true">🎉 </span>Klaar! Ga verder om je account aan te maken.</>
+            : enough ? <><span aria-hidden="true">✅ </span>Genoeg om te beginnen! Ga verder, of beoordeel er nog een paar voor betere tips.</>
             : mainDone && !ready ? <><span aria-hidden="true">🍿 </span>Nog niet genoeg films met ❤️. Hier zijn er nog een paar.</>
             : <>Ronde {currentRound + 1} van {roundCount}</>}
         </p>

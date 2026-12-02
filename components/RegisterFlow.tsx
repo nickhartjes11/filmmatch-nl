@@ -3,7 +3,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import StreamingLogo from './StreamingLogo';
 import OnboardingFilmPicker from './OnboardingFilmPicker';
-import { canFinishTasteSelection, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
+import { MIN_TASTE_REACTIONS, canFinishTasteSelection, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
 import type { StreamingPlatform } from './types';
 
 interface RegisterFlowProps {
@@ -121,9 +121,11 @@ export default function RegisterFlow({
   }, [registerStep, emailSent]);
   // Nieuwe volgorde: eerst je smaak, dan pas een account. Ingelogd? Dan alleen de eerste twee stappen.
   const stepLabels = isLoggedIn ? ['Diensten', 'Films'] : ['Diensten', 'Films', 'Account'];
-  // Stap 2 is klaar als alle startfilms een reactie hebben (❤️, ✕ of niet gezien) en je smaak duidelijk genoeg is.
+  // Stap 2 is klaar na minstens 10 reacties (❤️, ✕ of niet gezien) en als je smaak duidelijk genoeg is.
+  // Alle 25 startfilms invullen mag, maar hoeft niet.
   const reactedIds = new Set([...selectedFavorites, ...dislikedMovieIds, ...unseenMovieIds]);
-  const filmsLeft = onboardingFavorites.filter((movie) => !reactedIds.has(movie.id)).length;
+  const reactedCount = onboardingFavorites.filter((movie) => reactedIds.has(movie.id)).length;
+  const filmsLeft = Math.max(0, Math.min(MIN_TASTE_REACTIONS, onboardingFavorites.length) - reactedCount);
   const tasteReady = filmsLeft === 0 && canFinishTasteSelection(selectedFavorites, dislikedMovieIds);
   // Wat er nog nodig is in stap 2 (staat op de knop, zodat er geen extra balk nodig is).
   const likeCount = new Set(selectedFavorites).size;
@@ -242,10 +244,12 @@ export default function RegisterFlow({
                   autoComplete="nickname"
                   placeholder="Hoe mogen we je noemen?"
                   required
+                  aria-describedby="fm-register-username-hint"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   className="fm-register-input min-h-12 w-full rounded-xl border border-sky-200/35 bg-[#133650]/80 px-4 py-3 text-base text-white outline-none transition focus:ring-2 focus:ring-rose-300/25 focus:border-rose-300/60"
                 />
+                <span id="fm-register-username-hint" className="block text-xs font-normal leading-relaxed text-sky-100/80">Hiermee vinden vrienden je. Inloggen doe je met je e-mailadres.</span>
               </label>
               <label className="block space-y-2 text-left text-sm font-medium text-sky-100">
                 E-mailadres
@@ -269,7 +273,7 @@ export default function RegisterFlow({
                 disabled={authLoading || !canCreateAccount}
                 className="min-h-12 w-full rounded-full bg-rose-500 px-5 py-3 text-base font-bold text-white shadow-lg shadow-rose-950/20 transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {authLoading ? 'Account aanmaken…' : 'Account aanmaken en tips bekijken'}
+                {authLoading ? 'Account aanmaken…' : 'Maak account aan →'}
               </button>
               {!supabaseConfigured && (
                 <p className="text-center text-[10px] leading-relaxed text-amber-100/80">

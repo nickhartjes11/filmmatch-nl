@@ -7,7 +7,17 @@ const supabaseKey =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   '';
-const supabase = supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
+// Elke databasevraag krijgt een tijdslimiet. Is Supabase druk of traag, dan gaat de API verder
+// zonder cache (zoals bij een storing) in plaats van de hele site te laten wachten.
+const SUPABASE_TIMEOUT_MS = 2500;
+const fetchWithDatabaseTimeout: typeof fetch = (input, init) => {
+  const timeout = AbortSignal.timeout(SUPABASE_TIMEOUT_MS);
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
+  return fetch(input, { ...init, signal });
+};
+const supabase = supabaseUrl && supabaseKey
+  ? createClient(supabaseUrl, supabaseKey, { global: { fetch: fetchWithDatabaseTimeout } })
+  : null;
 
 interface Provider {
   provider_id: number;

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { fetchEnglishTitle, needsLatinTitle } from '../../../../lib/readableTitles';
 
 // Elke nacht: zet de films klaar die nu op de Nederlandse streamingdiensten staan, met alle gegevens
 // die de site nodig heeft. Overdag kan de site dan uit de eigen database lezen in plaats van per film
@@ -22,6 +23,8 @@ const PAGES_PER_PROVIDER = 50;
 const DETAILS_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 // Stop met nieuwe details ophalen na deze tijd, zodat er genoeg tijd overblijft om op te slaan.
 const DETAILS_TIME_BUDGET_MS = 40_000;
+// Daarna nog hoogstens tot hier: Engelse titels zoeken voor films met een titel in een ander schrift.
+const TITLES_TIME_BUDGET_MS = 47_000;
 const TMDB_CONCURRENCY = 12;
 const DATABASE_BATCH = 500;
 
@@ -147,17 +150,19 @@ export async function GET(request: Request) {
   // 3. Welke films kennen we al, en hoe oud zijn hun details?
   const ids = [...seen.keys()];
   const detailsFetchedAt = new Map<number, number>();
+  const storedTitles = new Map<number, string>();
   for (let offset = 0; offset < ids.length; offset += DATABASE_BATCH) {
     const { data, error } = await supabase
       .from('cached_movies')
-      .select('id, details_fetched_at')
+      .select('id, details_fetched_at, title')
       .in('id', ids.slice(offset, offset + DATABASE_BATCH));
     if (error) {
       console.error('Catalogus: bestaande films lezen mislukt:', error.message);
       return NextResponse.json({ error: 'Database niet bereikbaar (is supabase/catalog.sql uitgevoerd?)' }, { status: 503 });
     }
-    (data || []).forEach((row: { id: number; details_fetched_at: string | null }) => {
+    (data || []).forEach((row: { id: number; details_fetched_at: string | null; title: string | null }) => {
       detailsFetchedAt.set(row.id, row.details_fetched_at ? Date.parse(row.details_fetched_at) : 0);
+      if (row.title) storedTitles.set(row.id, row.title);
     });
   }
 
@@ -215,7 +220,18 @@ export async function GET(request: Request) {
   //    (genres, regisseur en cast blijven zoals ze bij de laatste details-ronde waren).
   const knownRows = ids
     .filter((id) => detailsFetchedAt.has(id) && !details.has(id))
-    .map((id) => catalogColumns(id));
+    .map((id) => {
+      const stored = storedTitles.get(id);
+      // Een eerder opgeslagen leesbare titel (bijv. de Engelse) niet overschrijven.
+      return stored && !needsLatinTitle(stored) ? { ...catalogColumns(id), title: stored } : catalogColumns(id);
+    });
+
+  // c. Titels in een ander schrift (bijv. Telugu) vervangen door de Engelse titel.
+  const unreadable = [...fullRows, ...knownRows].filter((row) => needsLatinTitle(row.title));
+  await runPool(unreadable, TMDB_CONCURRENCY, async (row) => {
+    const english = await fetchEnglishTitle(row.id, apiKey);
+    if (english) row.title = english;
+  }, () => Date.now() - startedAt > TITLES_TIME_BUDGET_MS);
 
   let written = 0;
   let writeFailures = 0;

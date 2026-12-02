@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { resolveImdbRatings, validImdbRating, type ResolvedImdbRating } from '../../../lib/imdbRatings';
+import { withReadableTitles } from '../../../lib/readableTitles';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey =
@@ -483,7 +484,7 @@ async function handleGet(request: Request) {
         console.warn('IMDb-catalogus ophalen mislukt:', error.message);
         return NextResponse.json({ error: 'IMDb-catalogus kon niet worden geladen' }, { status: 503 });
       }
-      if (data && Array.isArray(data.movies)) return NextResponse.json({ ...data, movies: await withImdbVotes(data.movies) });
+      if (data && Array.isArray(data.movies)) return NextResponse.json({ ...data, movies: await withImdbVotes(await withReadableTitles(data.movies as Array<{ id: number; title?: string; imdb_id?: string | null }>, apiKey)) });
       return NextResponse.json(data);
     }
 
@@ -648,7 +649,8 @@ async function handleGet(request: Request) {
         .map((id) => cachedMap.get(id))
         .filter((movie) => movie !== undefined && movie !== null);
 
-      const { movies: ratedMovies, ratings } = await applyImdbRatings(resultList, omdbKey);
+      const { movies: ratedMovieList, ratings } = await applyImdbRatings(resultList, omdbKey);
+      const ratedMovies = await withReadableTitles(ratedMovieList, apiKey);
       saveCachedMovies(ratedMovies.filter((movie) => missingIds.includes(movie.id)));
       return NextResponse.json({ movies: await withImdbVotes(ratedMovies, ratings) });
     }
@@ -947,7 +949,9 @@ async function handleGet(request: Request) {
       })
     );
 
-    const { movies: enrichedMovies, ratings: imdbRatings } = await applyImdbRatings(enrichedWithoutRatings, omdbKey);
+    const { movies: ratedEnrichedMovies, ratings: imdbRatings } = await applyImdbRatings(enrichedWithoutRatings, omdbKey);
+    // Geen Nederlandse titel en de oorspronkelijke in een ander schrift? Dan de Engelse titel.
+    const enrichedMovies = await withReadableTitles(ratedEnrichedMovies, apiKey);
     saveCachedMovies(enrichedMovies.filter((movie: any) => newMovieIds.has(movie.id)));
 
     // Zoeken toont altijd alle films (ook die niet op jouw diensten staan); de site zet ze in een aparte groep.

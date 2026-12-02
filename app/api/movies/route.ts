@@ -346,6 +346,72 @@ function saveCachedMovies(movies: any[]) {
     });
 }
 
+// --- Nachtelijke filmcatalogus -------------------------------------------------
+// Films die de nachtelijke taak (/api/cron/catalog) heeft klaargezet. Lijsten en genre-rijen komen
+// hieruit: één databasevraag per pagina, zonder TMDB-vragen per film.
+const CATALOG_PAGE_SIZE = 20;
+// Zo recent moet de nachtelijke ronde een film op een dienst hebben gezien.
+const CATALOG_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+const CATALOG_COLUMNS = 'id, imdb_id, title, overview, poster_path, backdrop_path, release_date, runtime_minutes, genres, director, cast_members, rating, rating_source, providers';
+
+// Oudere filmgegevens gebruiken soms de TMDB-spelling van een genre.
+const CATALOG_GENRE_ALIASES: Record<string, string[]> = {
+  Fantasy: ['Fantasie'],
+  Sciencefiction: ['Science Fiction'],
+  Televisiefilm: ['TV Film', 'Tv-film'],
+};
+
+interface CatalogRequest {
+  providers: string[];
+  genres: string[];
+  shortMax: number | null;
+  page: number;
+}
+
+// Eén pagina uit de catalogus, of null als de catalogus (nog) niet bruikbaar is: dan gebruikt de API TMDB.
+async function readCatalogPage({ providers, genres, shortMax, page }: CatalogRequest): Promise<{ movies: any[]; totalPages: number } | null> {
+  if (!supabase || !providers.length) return null;
+  try {
+    const from = (page - 1) * CATALOG_PAGE_SIZE;
+    let request = supabase
+      .from('cached_movies')
+      .select(CATALOG_COLUMNS, { count: 'exact' })
+      .gte('catalog_seen_at', new Date(Date.now() - CATALOG_MAX_AGE_MS).toISOString())
+      .overlaps('catalog_providers', providers);
+    if (genres.length) request = request.overlaps('genres', genres.flatMap((genre) => [genre, ...(CATALOG_GENRE_ALIASES[genre] ?? [])]));
+    if (shortMax) request = request.gte('runtime_minutes', 60).lte('runtime_minutes', shortMax).gte('tmdb_vote_count', 300);
+    const { data, count, error } = await request
+      .order('tmdb_popularity', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, from + CATALOG_PAGE_SIZE - 1);
+    if (error) {
+      console.warn('Catalogus lezen mislukt, terug naar TMDB:', error.message);
+      return null;
+    }
+    // Lege eerste pagina: catalogus nog niet gevuld (of niets voor dit filter) → TMDB.
+    if (page === 1 && !data?.length) return null;
+    const movies = (data || []).map((row: any) => ({
+      id: row.id,
+      imdb_id: row.imdb_id,
+      title: row.title,
+      overview: row.overview || '',
+      poster_path: row.poster_path || '',
+      backdrop_path: row.backdrop_path || '',
+      release_date: row.release_date || '',
+      runtime_minutes: row.runtime_minutes,
+      genres: row.genres || [],
+      director: row.director,
+      cast: row.cast_members || [],
+      rating: row.rating,
+      rating_source: row.rating_source,
+      providers: Array.isArray(row.providers) ? row.providers : [],
+    }));
+    return { movies, totalPages: Math.max(1, Math.ceil((count ?? movies.length) / CATALOG_PAGE_SIZE)) };
+  } catch {
+    return null;
+  }
+}
+
 // Filmgegevens zijn voor iedereen gelijk: laat Vercel elk geslaagd antwoord een uur bewaren
 // (en daarna nog een dag terwijl het op de achtergrond ververst). Browsers bewaren het zelf niet.
 const CDN_CACHE_CONTROL = 'public, max-age=0, s-maxage=3600, stale-while-revalidate=86400';
@@ -659,7 +725,24 @@ async function handleGet(request: Request) {
     let didYouMean: string | null = null;
     let totalPages = 1;
 
-    if (cinemaList) {
+    // Gewone lijsten en genre-rijen (gesorteerd op populariteit) uit de nachtelijke catalogus.
+    const catalogPage = !cinemaList && !personId && !isSearch && !similarToId && sortBy !== 'imdbCandidates'
+      ? await readCatalogPage({
+          providers: selectedProviderNames?.size
+            ? [...selectedProviderNames].filter((name) => Object.values(TARGET_PROVIDERS).includes(name))
+            : [...new Set(Object.values(TARGET_PROVIDERS))],
+          genres: genreIds.map((id) => TMDB_GENRES[Number(id)]),
+          shortMax,
+          page: Math.max(1, Math.min(500, Math.trunc(Number(page)) || 1)),
+        })
+      : null;
+    const cachedMoviesMap = new Map<number, any>();
+
+    if (catalogPage) {
+      rawMovies = catalogPage.movies;
+      totalPages = catalogPage.totalPages;
+      catalogPage.movies.forEach((movie) => cachedMoviesMap.set(movie.id, movie));
+    } else if (cinemaList) {
       const cinemaUrl =
         `https://api.themoviedb.org/3/movie/${upcoming ? 'upcoming' : 'now_playing'}?api_key=${apiKey}` +
         `&language=nl-NL&region=NL&page=${page}`;
@@ -802,9 +885,8 @@ async function handleGet(request: Request) {
     }
 
     const movieIds = rawMovies.map((movie: any) => movie.id);
-    const cachedMoviesMap = new Map<number, any>();
 
-    if (supabase && movieIds.length > 0) {
+    if (supabase && movieIds.length > 0 && !catalogPage) {
       try {
         const { data: dbMovies } = await supabase
           .from('cached_movies')

@@ -31,7 +31,7 @@ const DATABASE_BATCH = 500;
 const TMDB_GENRES: Record<number, string> = {
   28: 'Actie', 12: 'Avontuur', 16: 'Animatie', 35: 'Komedie', 80: 'Misdaad', 99: 'Documentaire',
   18: 'Drama', 10751: 'Familie', 14: 'Fantasy', 36: 'Historisch', 27: 'Horror', 10402: 'Muziek',
-  9648: 'Mysterie', 10749: 'Romantiek', 878: 'Sciencefiction', 10770: 'TV Film', 53: 'Thriller',
+  9648: 'Mysterie', 10749: 'Romantiek', 878: 'Sciencefiction', 10770: 'Televisiefilm', 53: 'Thriller',
   10752: 'Oorlog', 37: 'Western',
 };
 
@@ -53,7 +53,7 @@ interface TmdbMovie {
 interface TmdbDetails extends TmdbMovie {
   imdb_id?: string | null;
   runtime?: number | null;
-  genres?: Array<{ name: string }>;
+  genres?: Array<{ id?: number; name: string }>;
   external_ids?: { imdb_id?: string | null };
   credits?: { crew?: Array<{ job?: string; name?: string }>; cast?: Array<{ name?: string }> };
 }
@@ -210,7 +210,8 @@ export async function GET(request: Request) {
     imdb_id: data.external_ids?.imdb_id || data.imdb_id || null,
     runtime_minutes: data.runtime || null,
     genres: data.genres?.length
-      ? data.genres.map((genre) => genre.name)
+      // Via het vaste genrenummer, zodat de namen gelijk zijn aan die van de site (Fantasy, Sciencefiction).
+      ? data.genres.map((genre) => (genre.id !== undefined ? TMDB_GENRES[genre.id] : undefined) ?? genre.name)
       : (seen.get(id)!.basic.genre_ids || []).map((genreId: number) => TMDB_GENRES[genreId]).filter(Boolean),
     director: data.credits?.crew?.find((person) => person.job === 'Director')?.name || null,
     cast_members: (data.credits?.cast || []).slice(0, 8).map((person) => person.name).filter(Boolean),

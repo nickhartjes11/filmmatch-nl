@@ -7,6 +7,7 @@ import StreamingLogo from './StreamingLogo';
 import FilmAvatar from './FilmAvatar';
 import type { DiscoveryMode, LibraryView, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
+import { diversifyRanking } from '../lib/recommendations/diversity';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -723,7 +724,11 @@ export default function MovieGrid({
         }
         return (b.match_percentage ?? 0) - (a.match_percentage ?? 0);
       });
-      const selected = row.slice(0, TARGET_RAIL_COUNT);
+      // Beste matches: niet vijf delen uit dezelfde reeks of tips van steeds dezelfde favoriet bovenaan.
+      const ordered = request === hitsRequest
+        ? [...diversifyRanking(row.filter(hasImdbRating), matchPreferences.recommendedBy), ...diversifyRanking(row.filter((movie) => !hasImdbRating(movie)), matchPreferences.recommendedBy)]
+        : row;
+      const selected = ordered.slice(0, TARGET_RAIL_COUNT);
       selected.forEach((movie) => used.add(movie.id));
       const page = pool?.nextPage ?? 1;
       const needsMore = selected.length < TARGET_RAIL_COUNT || (request.parameter === 'popular' && page <= MATCH_DISCOVERY_PAGES);

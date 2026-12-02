@@ -245,7 +245,12 @@ export function explainMatch(movie: MovieTasteSignals, preferences: MatchPrefere
 
   // 1. Aanbevolen op basis van films die de gebruiker goed vond.
   const seedIds = new Set(preferences.recommendedBy?.get(movie.id) ?? []);
-  const seeds = likedJudgments.filter(({ movie: judged }) => seedIds.has(judged.id));
+  // Bij meerdere aanbevelers: de favoriet die qua genre het meest op deze film lijkt (anders noemt de uitleg steeds dezelfde film).
+  const candidateGenres = new Set((movie.genres || []).map(normalize));
+  const overlap = (judged: MovieTasteSignals) => (judged.genres || []).filter((genre) => candidateGenres.has(normalize(genre))).length;
+  const seeds = likedJudgments
+    .filter(({ movie: judged }) => seedIds.has(judged.id))
+    .sort((a, b) => b.weight - a.weight || overlap(b.movie) - overlap(a.movie));
   if (seeds.length) {
     const ownRating = ratings.find((item) => item.id === seeds[0].movie.id)?.rating;
     if (seeds.length === 1 && ownRating !== undefined && ownRating >= 8) return `Omdat je ${seeds[0].movie.title} een ${formatRating(ownRating)} gaf`;

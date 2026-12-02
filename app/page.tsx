@@ -22,6 +22,7 @@ import { InstallAppBanner } from '../components/InstallApp';
 import { useFriendRatings } from '../lib/friends/useFriendData';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateMatchScore, type MatchPreferences, type MovieTasteSignals, type RatedMovieTasteSignals } from '@/lib/recommendations/matchScore';
+import { pickDiverseSeeds } from '@/lib/recommendations/diversity';
 
 interface MovieApiResult extends Partial<Movie> {
   id: number;
@@ -87,7 +88,7 @@ function mapMovieResults(list: MovieApiResult[]): Movie[] {
 
 const TARGET_DISCOVERY_COUNT = 25;
 // Voor hoeveel van je best beoordeelde films we TMDB-aanbevelingen ophalen.
-const MAX_RECOMMENDATION_SEEDS = 4;
+const MAX_RECOMMENDATION_SEEDS = 6;
 
 function matchesDiscoveryFilters(
   movie: Movie,
@@ -517,8 +518,10 @@ function FilmMatchApp() {
     const lowRated = new Set(movieRatings.filter((item) => item.rating < 8).map((item) => item.movie_id));
     const topRated = [...movieRatings].filter((item) => item.rating >= 8).sort((a, b) => b.rating - a.rating).map((item) => item.movie_id);
     const favorites = selectedFavorites.filter((id) => !lowRated.has(id));
-    return [...new Set([...topRated, ...favorites])].slice(0, MAX_RECOMMENDATION_SEEDS).join(',');
-  }, [movieRatings, selectedFavorites]);
+    // Hoge cijfers en favorieten om de beurt uit verschillende genres, zodat niet alleen je eerste hartjes tellen.
+    const ordered = [...new Set([...topRated, ...favorites])].map((id) => tasteById.get(id) ?? { id, genres: [] });
+    return pickDiverseSeeds(ordered, MAX_RECOMMENDATION_SEEDS).join(',');
+  }, [movieRatings, selectedFavorites, tasteById]);
 
   const includeSeedCandidates = libraryView === 'discover' && !searchQuery.trim() && !selectedPerson;
   const movies = useMemo(() => {

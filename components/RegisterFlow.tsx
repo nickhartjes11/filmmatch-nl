@@ -6,11 +6,7 @@ import OnboardingFilmPicker from './OnboardingFilmPicker';
 import { canFinishTasteSelection, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
 import type { StreamingPlatform } from './types';
 
-const onboardingGenres = ['Actie', 'Animatie', 'Avontuur', 'Documentaire', 'Drama', 'Familie', 'Fantasy', 'Horror', 'Komedie', 'Misdaad', 'Romantiek', 'Sciencefiction', 'Thriller'];
-
 interface RegisterFlowProps {
-  dislikedGenres: string[];
-  onToggleDislikedGenre: (genre: string) => void;
   registerStep: 1 | 2 | 3 | 4 | 5;
   setRegisterStep: (step: 1 | 2 | 3 | 4 | 5) => void;
   displayName: string;
@@ -84,8 +80,6 @@ function RegistrationPasswordField({ label, value, onChange, hint }: {
 }
 
 export default function RegisterFlow({
-  dislikedGenres,
-  onToggleDislikedGenre,
   registerStep,
   setRegisterStep,
   displayName,
@@ -234,20 +228,6 @@ export default function RegisterFlow({
           {registerStep === 2 && (
             <div className="space-y-6">
               <OnboardingFilmPicker movies={onboardingFavorites} savedMovies={savedTasteMovies} likedIds={selectedFavorites} dislikedIds={dislikedMovieIds} unseenIds={unseenMovieIds} onReact={onMovieReaction} onMetadata={onMovieMetadata} />
-              <div className="mx-auto max-w-2xl space-y-3 border-t border-sky-200/20 pt-5">
-                <p className="text-center text-sm font-semibold text-white"><span aria-hidden="true">🙅 </span>Genres die je liever overslaat <span className="font-normal text-sky-100/75">(mag je leeg laten)</span></p>
-                <div role="group" aria-label="Genres die je minder vaak wilt zien" className="flex flex-wrap justify-center gap-2">
-                  {[...new Set([...onboardingGenres, ...dislikedGenres])].map((genre) => {
-                    const selected = dislikedGenres.includes(genre);
-                    return (
-                      <button key={genre} type="button" aria-pressed={selected} disabled={authLoading} onClick={() => onToggleDislikedGenre(genre)}
-                        className="min-h-9 rounded-full border border-sky-100/30 bg-[#133650]/70 px-3.5 py-1.5 text-xs font-semibold text-sky-50 transition hover:border-sky-100/60 aria-pressed:border-rose-300 aria-pressed:bg-rose-300/20">
-                        {selected && <span aria-hidden="true" className="mr-1">✓</span>}{genre}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </div>
           )}
 

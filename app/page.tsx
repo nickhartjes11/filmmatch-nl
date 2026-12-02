@@ -1349,8 +1349,6 @@ function FilmMatchApp() {
   if (currentView === 'register') {
     return (
       <RegisterFlow
-        dislikedGenres={dislikedGenres}
-        onToggleDislikedGenre={toggleDislikedGenre}
         registerStep={registerStep}
         setRegisterStep={setRegisterStep}
         displayName={displayName}
@@ -1820,9 +1818,6 @@ function LocalRegistrationPreview({ initialStep }: { initialStep: 1 | 2 | 3 | 4 
   const [services, setServices] = useState<string[]>(['Netflix', 'Prime Video', 'Disney+']);
   const [favorites, setFavorites] = useState<number[]>([]);
   const [negatives, setNegatives] = useState<number[]>([]);
-  const [dislikedGenres, setDislikedGenres] = useState<string[]>([]);
-  const toggleDislikedGenre = (genre: string) => setDislikedGenres((current) =>
-    current.includes(genre) ? current.filter((item) => item !== genre) : [...current, genre]);
   const [unseen, setUnseen] = useState<number[]>([]);
   const [details, setDetails] = useState<Record<number, OnboardingMovie>>({});
   const remember = (items: OnboardingMovie[]) => setDetails((current) => ({ ...current, ...Object.fromEntries(items.map((movie) => [movie.id, movie])) }));
@@ -1859,8 +1854,6 @@ function LocalRegistrationPreview({ initialStep }: { initialStep: 1 | 2 | 3 | 4 
         <button type="button" onClick={leavePreview} className="min-h-11 rounded-full px-3 text-xs text-sky-100 underline underline-offset-4">Preview sluiten</button>
       </nav>
       <RegisterFlow
-        dislikedGenres={dislikedGenres}
-        onToggleDislikedGenre={toggleDislikedGenre}
         registerStep={step}
         setRegisterStep={changeStep}
         displayName={name}

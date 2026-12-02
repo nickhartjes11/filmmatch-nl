@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { getImdbRating, validImdbRating } from '../../../lib/imdbRatings';
+import { resolveImdbRatings, validImdbRating, type ResolvedImdbRating } from '../../../lib/imdbRatings';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey =
@@ -214,9 +214,13 @@ async function fuzzySearchMovies(query: string, apiKey: string): Promise<{ movie
   };
 }
 
-async function withImdbVotes<T extends { imdb_id?: string | null }>(movies: T[]): Promise<Array<T & { imdb_votes: number | null }>> {
-  const ids = [...new Set(movies.map((movie) => movie?.imdb_id).filter((id): id is string => Boolean(id)))];
+async function withImdbVotes<T extends { imdb_id?: string | null }>(
+  movies: T[], known?: ReadonlyMap<string, ResolvedImdbRating>
+): Promise<Array<T & { imdb_votes: number | null }>> {
   const votes = new Map<string, number>();
+  known?.forEach((entry, id) => { if (typeof entry.votes === 'number') votes.set(id, entry.votes); });
+  // Alleen de films die we nog niet in deze aanvraag hebben opgezocht.
+  const ids = [...new Set(movies.map((movie) => movie?.imdb_id).filter((id): id is string => Boolean(id) && !known?.has(id as string)))];
   if (supabase && ids.length) {
     try {
       for (let offset = 0; offset < ids.length; offset += 200) {
@@ -292,26 +296,53 @@ function todayInAmsterdam(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Amsterdam' });
 }
 
-async function refreshCachedMovieRating(movie: any, apiKey?: string) {
-  const previousRating = movie.rating_source === 'IMDb' ? validImdbRating(movie.rating) : null;
-  const rating = movie.imdb_id && apiKey
-    ? await getImdbRating(supabase, movie.imdb_id, apiKey, previousRating)
-    : previousRating;
-  if (!rating) return { ...movie, rating: null, rating_source: null };
+// IMDb-cijfers voor alle films van één pagina tegelijk: één databasevraag in plaats van een paar per film.
+async function applyImdbRatings<T extends { imdb_id?: string | null; rating?: unknown; rating_source?: string | null }>(
+  movies: T[], omdbKey?: string
+): Promise<{ movies: T[]; ratings: Map<string, ResolvedImdbRating> }> {
+  const known = new Map<string, string>();
+  movies.forEach((movie) => {
+    const rating = movie.rating_source === 'IMDb' ? validImdbRating(movie.rating) : null;
+    if (movie.imdb_id && rating) known.set(movie.imdb_id, rating);
+  });
+  const imdbIds = movies.map((movie) => movie.imdb_id).filter((id): id is string => Boolean(id));
+  const ratings = await resolveImdbRatings(supabase, imdbIds, known, omdbKey);
+  return {
+    ratings,
+    movies: movies.map((movie) => {
+      if (!movie.imdb_id) return movie;
+      const rating = ratings.get(movie.imdb_id)?.rating ?? null;
+      return { ...movie, rating, rating_source: rating ? 'IMDb' : null };
+    }),
+  };
+}
 
-  if (supabase && (String(movie.rating) !== rating || movie.rating_source !== 'IMDb')) {
-    try {
-      const { error } = await supabase
-        .from('cached_movies')
-        .update({ rating, rating_source: 'IMDb' })
-        .eq('imdb_id', movie.imdb_id);
-      // Do not change updated_at: this refresh says nothing about providers or metadata.
-      if (error) console.warn('Filmcijfer kon niet worden bijgewerkt:', error.message);
-    } catch {
-      console.warn('Filmcijfer kon niet worden bijgewerkt.');
-    }
-  }
-  return { ...movie, rating, rating_source: 'IMDb' };
+// Nieuwe films in één keer in de filmcache zetten (de pagina wacht daar niet op).
+function saveCachedMovies(movies: any[]) {
+  if (!supabase || !movies.length) return;
+  const updatedAt = new Date().toISOString();
+  void supabase
+    .from('cached_movies')
+    .upsert(movies.map((movie) => ({
+      id: movie.id,
+      imdb_id: movie.imdb_id,
+      title: movie.title,
+      overview: movie.overview,
+      poster_path: movie.poster_path,
+      backdrop_path: movie.backdrop_path,
+      release_date: movie.release_date,
+      runtime_minutes: movie.runtime_minutes,
+      genres: movie.genres,
+      director: movie.director,
+      cast_members: movie.cast,
+      rating: movie.rating,
+      rating_source: movie.rating_source,
+      providers: movie.providers,
+      updated_at: updatedAt,
+    })))
+    .then(({ error }) => {
+      if (error) console.warn('Filmcache kon niet worden bijgewerkt:', error.message);
+    });
 }
 
 export async function GET(request: Request) {
@@ -566,7 +597,8 @@ export async function GET(request: Request) {
             )?.name;
             const imdbId = details.external_ids?.imdb_id || details.imdb_id || null;
             const previousRating = imdbId ? previousImdbRatings.get(imdbId) ?? null : null;
-            const rating = imdbId && omdbKey ? await getImdbRating(supabase, imdbId, omdbKey, previousRating) : previousRating;
+            // Het IMDb-cijfer volgt hieronder voor alle films tegelijk.
+            const rating = previousRating;
             const cast = (details.credits?.cast || [])
               .slice(0, 8)
               .map((person: any) => person.name);
@@ -590,28 +622,6 @@ export async function GET(request: Request) {
               providers,
             };
 
-            if (supabase) {
-              void supabase
-                .from('cached_movies')
-                .upsert({
-                  id: movie.id,
-                  imdb_id: movie.imdb_id,
-                  title: movie.title,
-                  overview: movie.overview,
-                  poster_path: movie.poster_path,
-                  backdrop_path: movie.backdrop_path,
-                  release_date: movie.release_date,
-                  runtime_minutes: movie.runtime_minutes,
-                  genres: movie.genres,
-                  director: movie.director,
-                  cast_members: movie.cast,
-                  rating: movie.rating,
-                  rating_source: movie.rating_source,
-                  providers: movie.providers,
-                  updated_at: new Date().toISOString(),
-                })
-                .then();
-            }
 
             return movie;
           } catch {
@@ -628,10 +638,9 @@ export async function GET(request: Request) {
         .map((id) => cachedMap.get(id))
         .filter((movie) => movie !== undefined && movie !== null);
 
-      const refreshedMovies = await Promise.all(
-        resultList.map((movie) => missingIds.includes(movie.id) ? movie : refreshCachedMovieRating(movie, omdbKey))
-      );
-      return NextResponse.json({ movies: await withImdbVotes(refreshedMovies) });
+      const { movies: ratedMovies, ratings } = await applyImdbRatings(resultList, omdbKey);
+      saveCachedMovies(ratedMovies.filter((movie) => missingIds.includes(movie.id)));
+      return NextResponse.json({ movies: await withImdbVotes(ratedMovies, ratings) });
     }
 
     let rawMovies: any[] = [];
@@ -817,13 +826,13 @@ export async function GET(request: Request) {
       }
     }
 
-    const enrichedMovies = await Promise.all(
+    const newMovieIds = new Set<number>();
+    const enrichedWithoutRatings = await Promise.all(
       rawMovies.map(async (movie: any) => {
         if (cachedMoviesMap.has(movie.id)) {
           const cachedMovie = cachedMoviesMap.get(movie.id);
 
-          const refreshedMovie = await refreshCachedMovieRating(cachedMovie, omdbKey);
-          return { ...refreshedMovie, title: displayMovieTitle(movie, refreshedMovie.title) };
+          return { ...cachedMovie, title: displayMovieTitle(movie, cachedMovie.title) };
         }
 
         try {
@@ -872,11 +881,8 @@ export async function GET(request: Request) {
           });
 
           const imdbId = externalIdsData?.imdb_id || detailsData?.imdb_id || null;
-          let realImdbRating: string | null = null;
-
-          if (imdbId && omdbKey) {
-            realImdbRating = await getImdbRating(supabase, imdbId, omdbKey);
-          }
+          // Het IMDb-cijfer volgt hieronder voor alle films tegelijk.
+          const realImdbRating: string | null = null;
 
           const genres =
             detailsData?.genres?.map((genre: any) => genre.name) ||
@@ -909,28 +915,7 @@ export async function GET(request: Request) {
             providers,
           };
 
-          if (supabase) {
-            void supabase
-              .from('cached_movies')
-              .upsert({
-                id: newMovie.id,
-                imdb_id: newMovie.imdb_id,
-                title: newMovie.title,
-                overview: newMovie.overview,
-                poster_path: newMovie.poster_path,
-                backdrop_path: newMovie.backdrop_path,
-                release_date: newMovie.release_date,
-                runtime_minutes: newMovie.runtime_minutes,
-                genres: newMovie.genres,
-                director: newMovie.director,
-                cast_members: newMovie.cast,
-                rating: newMovie.rating,
-                rating_source: newMovie.rating_source,
-                providers: newMovie.providers,
-                updated_at: new Date().toISOString(),
-              })
-              .then();
-          }
+          newMovieIds.add(newMovie.id);
 
           return newMovie;
         } catch {
@@ -951,6 +936,9 @@ export async function GET(request: Request) {
         }
       })
     );
+
+    const { movies: enrichedMovies, ratings: imdbRatings } = await applyImdbRatings(enrichedWithoutRatings, omdbKey);
+    saveCachedMovies(enrichedMovies.filter((movie: any) => newMovieIds.has(movie.id)));
 
     // Zoeken toont altijd alle films (ook die niet op jouw diensten staan); de site zet ze in een aparte groep.
     const providerFilteredMovies = (cinemaList || onboardingSearch || isSearch)
@@ -996,7 +984,7 @@ export async function GET(request: Request) {
       page: Number(page),
       totalPages,
       ...(didYouMean ? { didYouMean } : {}),
-      movies: await withImdbVotes(finalMovies),
+      movies: await withImdbVotes(finalMovies, imdbRatings),
     });
   } catch {
     return NextResponse.json({ error: 'Interne serverfout' }, { status: 500 });

@@ -43,6 +43,8 @@ interface FriendActivityPageProps {
   // Jouw eigen cijfers (film-id -> cijfer), voor smaakmatch en aanraders.
   myRatings?: Record<number, number>;
   onFriendshipChanged?: () => void;
+  // Aantal open verzoeken aan jou, na laden, accepteren of weigeren.
+  onRequestCountChange?: (count: number) => void;
   onWatchTogether?: (friendId: string) => void;
   onToggleWatchlist: (movie: Movie) => void;
   onToggleWatched?: (movie: Movie) => void;
@@ -135,12 +137,15 @@ function Poster({ path, className = 'h-20 w-14' }: { path?: string | null; class
 }
 
 // Openstaande vriendschapsverzoeken, gedeeld door de verzoekbalk en het toevoegvenster.
-function useFriendRequests(onChanged?: () => void) {
+function useFriendRequests(onChanged?: () => void, onCountChange?: (count: number) => void) {
   const [requests, setRequests] = useState<FriendRequest[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const requestRevision = useRef(0);
+  // Het rode bolletje in de navigatie gelijk houden met de verzoeken op deze pagina.
+  const countChangeRef = useRef(onCountChange);
+  useEffect(() => { countChangeRef.current = onCountChange; }, [onCountChange]);
 
   const loadRequests = useCallback(async () => {
     const revision = ++requestRevision.current;
@@ -149,7 +154,11 @@ function useFriendRequests(onChanged?: () => void) {
       if (!supabase) throw new Error();
       const { data, error: loadError } = await supabase.rpc('fm_friend_requests');
       if (loadError) throw loadError;
-      if (revision === requestRevision.current) setRequests(data ?? []);
+      if (revision === requestRevision.current) {
+        const list: FriendRequest[] = data ?? [];
+        setRequests(list);
+        countChangeRef.current?.(list.filter((request) => request.incoming).length);
+      }
     } catch {
       if (revision === requestRevision.current) setError('Verzoeken konden niet worden opgehaald.');
     }
@@ -358,6 +367,7 @@ export default function FriendActivityPage({
   myStreamingServices,
   myRatings = EMPTY_RATINGS,
   onFriendshipChanged,
+  onRequestCountChange,
   onWatchTogether,
   allMovies,
   myWatchlistIds,
@@ -377,7 +387,7 @@ export default function FriendActivityPage({
   const [spotlightActivity, setSpotlightActivity] = useState<FriendActivityItem | null>(null);
   // Film die vanuit een rij is geopend (met volledige gegevens).
   const [spotlightMovieOverride, setSpotlightMovieOverride] = useState<Movie | null>(null);
-  const requestsState = useFriendRequests(onFriendshipChanged);
+  const requestsState = useFriendRequests(onFriendshipChanged, onRequestCountChange);
   const closeAdd = useCallback(() => setAddOpen(false), []);
 
   const closeSpotlight = () => {

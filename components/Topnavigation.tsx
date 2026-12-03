@@ -25,6 +25,8 @@ export interface TopNavigationProps {
   displayName: string;
   avatarId?: string | null;
   watchlistCount: number;
+  // Open vriendschapsverzoeken aan jou: rood bolletje bij Mijn Vrienden.
+  friendRequestCount?: number;
   selectedPlatforms: string[];
   minimumImdbRating: number;
   platforms: StreamingPlatform[];
@@ -47,6 +49,7 @@ interface NavigationItem {
   active: boolean;
   action: () => void;
   count?: number;
+  countLabel?: string;
 }
 
 function PlatformLogo({ platform }: { platform: StreamingPlatform }) {
@@ -112,6 +115,7 @@ export default function TopNavigation({
   displayName,
   avatarId,
   watchlistCount,
+  friendRequestCount = 0,
   selectedPlatforms,
   platforms,
   onNavigate,
@@ -191,6 +195,7 @@ export default function TopNavigation({
       active: libraryActive && libraryView === 'watchlist',
       action: () => onNavigate('watchlist'),
       count: watchlistCount,
+      countLabel: `${watchlistCount} films`,
     },
     {
       label: 'Gezien',
@@ -206,6 +211,8 @@ export default function TopNavigation({
       label: 'Mijn Vrienden',
       active: friendsActive,
       action: onOpenFriends,
+      count: friendRequestCount > 0 ? friendRequestCount : undefined,
+      countLabel: `${friendRequestCount} ${friendRequestCount === 1 ? 'vriendschapsverzoek' : 'vriendschapsverzoeken'}`,
     },
     {
       label: 'Samen Kijken',
@@ -293,7 +300,7 @@ export default function TopNavigation({
                 {item.count !== undefined && (
                   <span
                     className="fm-count"
-                    aria-label={`${item.count} films`}
+                    aria-label={item.countLabel}
                   >
                     {item.count}
                   </span>

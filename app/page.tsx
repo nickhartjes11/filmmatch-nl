@@ -234,6 +234,8 @@ function FilmMatchApp() {
   const [searchSuggestion, setSearchSuggestion] = useState<{ query: string; title: string } | null>(null);
   const [friendsActivity, setFriendsActivity] = useState<FriendActivityItem[]>([]);
   const [friendsList, setFriendsList] = useState<Array<{ id: string; display_name: string }>>([]);
+  // Aantal open vriendschapsverzoeken aan jou (rood bolletje bij Mijn Vrienden).
+  const [friendRequestCount, setFriendRequestCount] = useState(0);
   // Cijfers van vrienden, zodat de filmspotlight kan laten zien wat je vrienden ervan vonden.
   const friendIdsForRatings = useMemo(() => friendsList.map((friend) => friend.id), [friendsList]);
   const { rows: friendRatingRows, avatars: friendAvatarIds } = useFriendRatings(friendIdsForRatings);
@@ -376,6 +378,7 @@ function FilmMatchApp() {
     setMovieRatings([]);
     setFriendsActivity([]);
     setFriendsList([]);
+    setFriendRequestCount(0);
     setChosenPlatforms([]);
     setSelectedPlatforms(FIVE_PLATFORMS.map((platform) => platform.name));
     setSelectedFavorites([]);
@@ -613,7 +616,21 @@ function FilmMatchApp() {
     return Array.from(posters.values()).slice(0, 5);
   }, [library.watched, selectedFavorites, onboardingChoices, savedTasteMovies]);
 
+  const loadFriendRequestCount = async (userId: string) => {
+    try {
+      const supabase = createSupabaseBrowserClient();
+      if (!supabase) return;
+      const { data, error } = await supabase.rpc('fm_friend_requests');
+      if (error || authUserRef.current !== userId) return;
+      const requests: Array<{ incoming: boolean }> = data ?? [];
+      setFriendRequestCount(requests.filter((request) => request.incoming).length);
+    } catch {
+      // Zonder teller werkt de rest gewoon.
+    }
+  };
+
   const loadFriendsActivity = async (userId: string) => {
+    void loadFriendRequestCount(userId);
     try {
       const supabase = createSupabaseBrowserClient();
       if (!supabase) return;
@@ -665,6 +682,20 @@ function FilmMatchApp() {
       console.warn('Friends activity load error:', e);
     }
   };
+
+  // Kom je terug naar de site (ander tabblad, telefoon ontgrendeld)? Kijk dan of er nieuwe verzoeken zijn.
+  const requestCountLoaderRef = useRef(loadFriendRequestCount);
+  useEffect(() => { requestCountLoaderRef.current = loadFriendRequestCount; });
+  useEffect(() => {
+    if (!authUserId) return;
+    const refresh = () => { if (document.visibilityState === 'visible') void requestCountLoaderRef.current(authUserId); };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [authUserId]);
 
   // Geopend via een pushmelding: ga na het inloggen meteen naar de juiste pagina.
   useEffect(() => {
@@ -1503,6 +1534,7 @@ function FilmMatchApp() {
         displayName={displayName}
         avatarId={avatarId}
         watchlistCount={library.watchlist.length}
+        friendRequestCount={friendRequestCount}
         selectedPlatforms={selectedPlatforms}
         minimumImdbRating={minimumImdbRating}
         platforms={navigationPlatforms}
@@ -1664,6 +1696,7 @@ function FilmMatchApp() {
               activities={friendsActivity}
               friends={friendsList}
               onFriendshipChanged={() => { if (authUserId) void loadFriendsActivity(authUserId); }}
+              onRequestCountChange={setFriendRequestCount}
               onToggleWatchlist={toggleWatchlist}
               onToggleWatched={openMovieRating}
               onSelectPerson={handleSelectPerson}

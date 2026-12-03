@@ -436,24 +436,22 @@ export default function FriendActivityPage({
   const sharedFavorites = useMemo(() => buildSharedFavorites(friendRows, myRatings, 8), [friendRows, myRatings]);
   const latestIds = useMemo(() => [...insights.values()].flatMap((insight) => insight.latest ? [insight.latest.movieId] : []), [insights]);
 
-  // Persoonlijke pagina van één vriend: favorieten en alles wat hij of zij keek.
+  // Persoonlijke pagina van één vriend: alles wat hij of zij keek, behalve de films die al bij de tips staan.
   const [gridLimit, setGridLimit] = useState(GRID_PAGE);
-  const friendFavorites = useMemo(() => activeFriendId
-    ? friendRows.filter((row) => row.rating >= RECOMMEND_FROM).sort((a, b) => b.rating - a.rating || Date.parse(b.created_at || '') - Date.parse(a.created_at || '')).slice(0, 12)
-    : [], [friendRows, activeFriendId]);
   const friendGridRows = useMemo(() => {
     if (!activeFriendId) return [];
-    const list = friendRows.filter((row) => !onlyUnseen || (!watchedSet.has(row.movie_id) && myRatings[row.movie_id] === undefined));
+    const tipIds = new Set(picks.map((pick) => pick.movieId));
+    const list = friendRows.filter((row) => !tipIds.has(row.movie_id) && (!onlyUnseen || (!watchedSet.has(row.movie_id) && myRatings[row.movie_id] === undefined)));
     return sortOrder === 'rating'
       ? list.sort((a, b) => b.rating - a.rating || Date.parse(b.created_at || '') - Date.parse(a.created_at || ''))
       : list.sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''));
-  }, [friendRows, activeFriendId, onlyUnseen, watchedSet, myRatings, sortOrder]);
+  }, [friendRows, activeFriendId, picks, onlyUnseen, watchedSet, myRatings, sortOrder]);
   const visibleGridRows = friendGridRows.slice(0, gridLimit);
 
   const getMovie = useMovieMetadata(
     [
       ...picks.map((pick) => pick.movieId), ...disagreements.map((item) => item.movieId), ...sharedFavorites.map((item) => item.movieId), ...latestIds,
-      ...friendFavorites.map((row) => row.movie_id), ...visibleGridRows.map((row) => row.movie_id),
+      ...visibleGridRows.map((row) => row.movie_id),
     ],
     allMovies,
   );
@@ -613,12 +611,12 @@ export default function FriendActivityPage({
     const close = countCloseRatings(allFriendRows, myRatings, activeFriend.id);
     const average = friendRows.length ? friendRows.reduce((sum, row) => sum + row.rating, 0) / friendRows.length : null;
     const fanCount = friendRows.filter((row) => row.rating >= RECOMMEND_FROM).length;
+    const ratedCount = insight?.ratedCount ?? 0;
     const stats = [
-      { label: 'films beoordeeld', value: String(insight?.ratedCount ?? 0) },
-      { label: 'gemiddeld cijfer', value: average === null ? '–' : formatRating(average) },
-      { label: 'een 8 of hoger', value: String(fanCount) },
-      { label: 'samen beoordeeld', value: String(insight?.sharedCount ?? 0) },
-    ];
+      `${ratedCount} ${ratedCount === 1 ? 'film' : 'films'} beoordeeld`,
+      average === null ? '' : `gemiddeld een ${formatRating(average)}`,
+      fanCount ? `${fanCount}× een 8 of hoger` : '',
+    ].filter(Boolean).join(' · ');
     return (
       <section aria-label={`Profiel van ${activeFriend.name}`} className="space-y-4">
         <button type="button" onClick={() => selectFriend('all')} className={`${softButton} px-3.5 py-1.5`}>
@@ -630,7 +628,8 @@ export default function FriendActivityPage({
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Jouw vriend</p>
               <h2 className="truncate text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">{activeFriend.name}</h2>
-              <p className="mt-1 text-sm text-sky-100/80">
+              {!friendsLoading && <p className="mt-1 text-sm font-semibold text-white">{stats}</p>}
+              <p className="mt-0.5 text-sm text-sky-100/80">
                 {friendsLoading ? 'Cijfers laden…' : insight?.sharedCount
                   ? `Jullie beoordeelden ${insight.sharedCount} dezelfde ${insight.sharedCount === 1 ? 'film' : 'films'}; bij ${close} gaven jullie (bijna) hetzelfde cijfer.`
                   : `Nog geen films die jullie allebei beoordeelden. Vanaf ${MIN_SHARED_FOR_MATCH} zie je jullie smaakmatch.`}
@@ -641,58 +640,17 @@ export default function FriendActivityPage({
               {onWatchTogether && <button type="button" className={primaryButton} onClick={() => onWatchTogether(activeFriend.id)}>Samen kijken</button>}
             </div>
           </div>
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {stats.map((stat) => (
-              <div key={stat.label} className="rounded-2xl bg-[#10283e]/60 px-4 py-3">
-                <dt className="text-xs text-sky-100/70">{stat.label}</dt>
-                <dd className="text-2xl font-extrabold text-white">{friendsLoading ? '…' : stat.value}</dd>
-              </div>
-            ))}
-          </dl>
         </div>
       </section>
     );
   })();
-
-  // Favorieten van deze vriend (hoogste cijfers), ook als jij ze al zag.
-  const favoritesSection = activeFriend && friendFavorites.length > 0 && (
-    <section aria-labelledby="favorieten-titel" className="space-y-3">
-      <div id="favorieten-titel">
-        <SectionTitle title={`Favorieten van ${firstName(activeFriend.name)}`} subtitle="De films met de hoogste cijfers" />
-      </div>
-      <Rail>
-        {friendFavorites.map((row) => {
-          const movie = getMovie(row.movie_id);
-          if (!movie) return null;
-          const card = withMatch(movie);
-          return (
-            <MovieCard
-              key={row.movie_id}
-              railCard
-              movie={card}
-              variant="friend"
-              friendRating={{ name: firstName(activeFriend.name), rating: row.rating }}
-              ratings={myRatings}
-              watchlistIds={myWatchlistIds}
-              watchedIds={myWatchedIds}
-              unavailable={isUnavailable(card)}
-              onSelectMovie={() => openFromRow(activeFriend.id, row.movie_id, row.rating, movie)}
-              onToggleWatchlist={onToggleWatchlist}
-              onToggleWatched={onToggleWatched}
-              showMatchScore={typeof card.match_percentage === 'number'}
-            />
-          );
-        })}
-      </Rail>
-    </section>
-  );
 
   // Alles wat deze vriend beoordeelde, als postergrid.
   const friendGrid = activeFriend && (
     <section aria-labelledby="alles-titel" className="space-y-4">
       <div id="alles-titel">
         <SectionTitle
-          title={`Alles wat ${firstName(activeFriend.name)} keek`}
+          title={picks.length ? `Verder beoordeeld door ${firstName(activeFriend.name)}` : `Alles wat ${firstName(activeFriend.name)} keek`}
           subtitle={friendsLoading ? 'Laden…' : `${friendGridRows.length} ${friendGridRows.length === 1 ? 'film' : 'films'}`}
         >
           <div className="flex flex-wrap items-center gap-2">
@@ -1053,8 +1011,6 @@ export default function FriendActivityPage({
             <>
               {profile}
               {picksSection}
-              {favoritesSection}
-              {compareSections}
               {friendGrid}
             </>
           ) : (

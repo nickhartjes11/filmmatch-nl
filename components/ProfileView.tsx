@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useState } from 'react';
 import StreamingLogo from './StreamingLogo';
-import FilmAvatar, { FILM_AVATARS } from './FilmAvatar';
+import FilmAvatar, { FILM_AVATARS, findFilmAvatar } from './FilmAvatar';
 import { InstallAppCard } from './InstallApp';
 import type { Movie, MovieRating, StreamingPlatform } from './types';
 
@@ -139,7 +139,7 @@ export default function ProfileView({
   const [avatarStatus, setAvatarStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   // De avatarkeuze staat dicht; open hem via het potlood.
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);
-  const currentAvatar = FILM_AVATARS.find((avatar) => avatar.id === avatarId);
+  const currentAvatar = findFilmAvatar(avatarId);
   const chooseAvatar = async (id: string, label: string) => {
     setAvatarStatus(null);
     const saved = await onChangeAvatar(id);
@@ -280,7 +280,7 @@ export default function ProfileView({
           {avatarPickerOpen && (
             <ul className="grid grid-cols-4 gap-3 sm:grid-cols-6 lg:grid-cols-8">
               {FILM_AVATARS.map((avatar) => {
-                const active = avatar.id === avatarId;
+                const active = avatar.id === currentAvatar?.id;
                 return (
                   <li key={avatar.id}>
                     <button

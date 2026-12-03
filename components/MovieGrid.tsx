@@ -241,19 +241,18 @@ export function MovieCard({
         {/* Matchscore en IMDb altijd naast elkaar, ook op een smal mobiel kaartje. */}
         <div className="flex flex-nowrap items-start justify-between gap-1">
           {variant === 'friend' ? (
+            // Matchscore op dezelfde plek en in dezelfde kleur als overal; het cijfer van de vriend rustig eronder.
             <div className="flex flex-col items-start gap-1">
-              {friendRating && (
-                <span className={`inline-flex max-w-[9.5rem] items-center gap-1.5 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-sm font-black shadow-md ${userRatingColors(friendRating.rating)}`}>
-                  <span className="truncate text-[11px] font-bold">{friendRating.name}</span> {friendRating.rating.toFixed(1).replace('.', ',')}
-                </span>
-              )}
-              {userRating !== undefined ? (
-                <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full py-0.5 pl-2 pr-2.5 text-xs font-black shadow-md ${userRatingColors(userRating)}`}>
-                  <span className="text-[10px] font-bold">Jij</span> {userRating.toFixed(1).replace('.', ',')}
-                </span>
-              ) : showMatchScore && (
+              {showMatchScore && (
                 <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-extrabold leading-none shadow-md sm:px-2.5 sm:text-xs ${matchBand === 'strong' ? 'bg-emerald-400 text-emerald-950' : matchBand === 'medium' ? 'bg-amber-300 text-amber-950' : 'bg-rose-400 text-rose-950'}`}>
                   {matchScore}%<span className="max-[480px]:hidden"> match</span>
+                </span>
+              )}
+              {friendRating && (
+                <span className="inline-flex max-w-[9.5rem] items-center gap-1 whitespace-nowrap rounded-full bg-[#0b1d30]/80 py-0.5 pl-2 pr-2 text-[11px] font-bold text-white shadow-md backdrop-blur-sm">
+                  <span className="truncate font-semibold text-sky-100/85">{friendRating.name}</span>
+                  <span aria-hidden="true" className="text-amber-300">★</span>
+                  {friendRating.rating.toFixed(1).replace('.', ',')}
                 </span>
               )}
             </div>

@@ -16,6 +16,7 @@ import {
 import { avatarGradient, formatRating, useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
 import { MovieCard } from './MovieGrid';
 import type { FriendActivityItem, Movie } from './types';
+import { filmRuntimeLabel, formatFilmLanguage } from './filmRuntime';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 
@@ -788,7 +789,7 @@ export default function FriendActivityPage({
                   const mine = myRatings[item.movieId];
                   const inWatchlist = myWatchlistIds.includes(item.movieId);
                   const seen = watchedSet.has(item.movieId) || mine !== undefined;
-                  const meta = [movie.release_date?.split('-')[0], movie.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+                  const meta = [movie.release_date?.split('-')[0], movie.genres?.slice(0, 2).join(', '), filmRuntimeLabel(movie), formatFilmLanguage(movie.original_language)].filter(Boolean).join(' · ');
                   return (
                     <li key={item.id} className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-white/5 sm:gap-4 sm:px-4">
                       <button type="button" onClick={() => openActivity(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 sm:gap-4">

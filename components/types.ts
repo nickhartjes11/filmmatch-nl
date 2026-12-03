@@ -39,6 +39,8 @@ export interface Movie {
   rating_source?: 'IMDb' | 'TMDb' | null;
   runtime?: string;
   runtime_minutes?: number | null;
+  // Oorspronkelijke taal volgens TMDB (ISO 639-1, bijvoorbeeld "en").
+  original_language?: string | null;
   genres?: string[];
   director?: string;
   cast?: string[];

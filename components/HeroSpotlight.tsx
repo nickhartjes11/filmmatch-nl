@@ -6,6 +6,7 @@ import StreamingLogo from './StreamingLogo';
 import FilmAvatar from './FilmAvatar';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, explainMatch, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
+import { formatFilmLanguage } from './filmRuntime';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -294,7 +295,8 @@ export default function HeroSpotlight({
     return overview.slice(0, OVERVIEW_LIMIT).replace(/\s+\S*$/, '') + '…';
   })();
   const preview = compactOverview && !showFullOverview ? shortOverview : overview;
-  const runtimeLabel = formatFilmRuntime(displayedMovie.runtime, displayedMovie.id);
+  const runtimeLabel = formatFilmRuntime(displayedMovie.runtime_minutes || displayedMovie.runtime, displayedMovie.id);
+  const languageLabel = formatFilmLanguage(displayedMovie.original_language);
   const isWatchlisted = Boolean(watchlistIds?.includes(displayedMovie.id));
   const isWatched = Boolean(watchedIds?.includes(displayedMovie.id));
 
@@ -414,6 +416,9 @@ export default function HeroSpotlight({
               )}
               {runtimeLabel && (
                 <span>{displayedMovie.release_date || displayedMovie.genres?.[0] ? '• ' : ''}{runtimeLabel}</span>
+              )}
+              {languageLabel && (
+                <span>{displayedMovie.release_date || displayedMovie.genres?.[0] || runtimeLabel ? '• ' : ''}{languageLabel}</span>
               )}
             </div>
 

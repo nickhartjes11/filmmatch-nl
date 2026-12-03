@@ -318,6 +318,43 @@ async function applyImdbRatings<T extends { imdb_id?: string | null; rating?: un
   };
 }
 
+// Speelduur en taal horen bij elke poster. Ontbreekt een van beide (lijsten uit de catalogus kennen
+// de taal niet, en soms mislukte het ophalen van de speelduur), dan halen we de film los bij TMDB op.
+// Dat antwoord bewaart Next een week; een gevonden speelduur zetten we ook in de filmcache.
+const MOVIE_FACTS_REVALIDATE_SECONDS = 7 * 24 * 60 * 60;
+async function withRuntimeAndLanguage<T extends { id: number; runtime_minutes?: number | null; original_language?: string | null }>(
+  movies: T[], apiKey: string, knownLanguages: Map<number, string> = new Map()
+): Promise<T[]> {
+  const runtimeFixes: Array<{ id: number; runtime_minutes: number }> = [];
+  const result = await Promise.all(movies.map(async (movie) => {
+    let language = movie.original_language || knownLanguages.get(movie.id) || null;
+    let runtime = movie.runtime_minutes || null;
+    if (!runtime || !language) {
+      try {
+        const response = await fetchWithTimeout(
+          `https://api.themoviedb.org/3/movie/${movie.id}?api_key=${apiKey}&language=nl-NL`,
+          { next: { revalidate: MOVIE_FACTS_REVALIDATE_SECONDS } },
+          2500
+        );
+        const details = response.ok ? await response.json() : null;
+        if (!language && typeof details?.original_language === 'string') language = details.original_language;
+        if (!runtime && Number(details?.runtime) > 0) {
+          runtime = Number(details.runtime);
+          runtimeFixes.push({ id: movie.id, runtime_minutes: runtime });
+        }
+      } catch { /* Dan zonder speelduur of taal. */ }
+    }
+    return { ...movie, runtime_minutes: runtime, original_language: language };
+  }));
+  if (supabase && runtimeFixes.length) {
+    runtimeFixes.forEach(({ id, runtime_minutes }) => {
+      void supabase.from('cached_movies').update({ runtime_minutes }).eq('id', id).is('runtime_minutes', null)
+        .then(({ error }) => { if (error) console.warn('Speelduur kon niet in de filmcache:', error.message); });
+    });
+  }
+  return result;
+}
+
 // Nieuwe films in één keer in de filmcache zetten (de pagina wacht daar niet op).
 function saveCachedMovies(movies: any[]) {
   if (!supabase || !movies.length) return;
@@ -550,7 +587,7 @@ async function handleGet(request: Request) {
         console.warn('IMDb-catalogus ophalen mislukt:', error.message);
         return NextResponse.json({ error: 'IMDb-catalogus kon niet worden geladen' }, { status: 503 });
       }
-      if (data && Array.isArray(data.movies)) return NextResponse.json({ ...data, movies: await withImdbVotes(await withReadableTitles(data.movies as Array<{ id: number; title?: string; imdb_id?: string | null }>, apiKey)) });
+      if (data && Array.isArray(data.movies)) return NextResponse.json({ ...data, movies: await withImdbVotes(await withRuntimeAndLanguage(await withReadableTitles(data.movies as Array<{ id: number; title?: string; imdb_id?: string | null }>, apiKey), apiKey)) });
       return NextResponse.json(data);
     }
 
@@ -693,6 +730,7 @@ async function handleGet(request: Request) {
               director,
               cast,
               runtime_minutes: details.runtime || null,
+              original_language: details.original_language || null,
               release_date: details.release_date || '',
               rating,
               rating_source: rating ? 'IMDb' : null,
@@ -718,7 +756,7 @@ async function handleGet(request: Request) {
       const { movies: ratedMovieList, ratings } = await applyImdbRatings(resultList, omdbKey);
       const ratedMovies = await withReadableTitles(ratedMovieList, apiKey);
       saveCachedMovies(ratedMovies.filter((movie) => missingIds.includes(movie.id)));
-      return NextResponse.json({ movies: await withImdbVotes(ratedMovies, ratings) });
+      return NextResponse.json({ movies: await withImdbVotes(await withRuntimeAndLanguage(ratedMovies, apiKey), ratings) });
     }
 
     let rawMovies: any[] = [];
@@ -926,7 +964,7 @@ async function handleGet(request: Request) {
         if (cachedMoviesMap.has(movie.id)) {
           const cachedMovie = cachedMoviesMap.get(movie.id);
 
-          return { ...cachedMovie, title: displayMovieTitle(movie, cachedMovie.title) };
+          return { ...cachedMovie, title: displayMovieTitle(movie, cachedMovie.title), original_language: movie.original_language || cachedMovie.original_language || null };
         }
 
         try {
@@ -1001,6 +1039,7 @@ async function handleGet(request: Request) {
             backdrop_path: detailsData?.backdrop_path || movie.backdrop_path || '',
             release_date: detailsData?.release_date || movie.release_date || '',
             runtime_minutes: detailsData?.runtime || null,
+            original_language: detailsData?.original_language || movie.original_language || null,
             genres,
             director,
             cast,
@@ -1020,6 +1059,7 @@ async function handleGet(request: Request) {
             overview: movie.overview || '',
             poster_path: movie.poster_path || '',
             release_date: movie.release_date || '',
+            original_language: movie.original_language || null,
             genres: (movie.genre_ids || [])
               .map((id: number) => TMDB_GENRES[id])
               .filter(Boolean),
@@ -1037,7 +1077,7 @@ async function handleGet(request: Request) {
     saveCachedMovies(enrichedMovies.filter((movie: any) => newMovieIds.has(movie.id)));
 
     // Zoeken toont altijd alle films (ook die niet op jouw diensten staan); de site zet ze in een aparte groep.
-    const providerFilteredMovies = (cinemaList || onboardingSearch || isSearch)
+    const providerFilteredMovies = await withRuntimeAndLanguage((cinemaList || onboardingSearch || isSearch)
       ? enrichedMovies
       : enrichedMovies.filter((movie) => {
           if (!selectedProviderNames || selectedProviderNames.size === 0) {
@@ -1047,7 +1087,10 @@ async function handleGet(request: Request) {
           return movie.providers?.some((provider: any) =>
             selectedProviderNames.has(provider.provider_name)
           );
-        });
+        }),
+      apiKey,
+      new Map<number, string>(rawMovies.filter((movie) => movie.original_language).map((movie) => [movie.id, movie.original_language]))
+    );
 
     let finalMovies: any[] = providerFilteredMovies;
     if (isSearch && !onboardingSearch) {

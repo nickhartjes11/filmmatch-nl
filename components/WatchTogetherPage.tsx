@@ -9,6 +9,7 @@ import type { Movie, StreamingPlatform } from './types';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import FilmAvatar from './FilmAvatar';
+import { formatFilmLanguage } from './filmRuntime';
 
 interface PersonProfile {
   id: string;
@@ -586,7 +587,7 @@ export default function WatchTogetherPage({
               {pickedForUs && <p className="text-xs font-bold uppercase tracking-wider text-rose-200"><span aria-hidden="true">🎲 </span>Gekozen voor jullie</p>}
               <h2 id="samen-kijken-film-titel" className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">{activeMovie.title}</h2>
               <p className="text-xs font-medium text-sky-100/90 sm:text-sm">
-                {[activeMovie.release_date?.slice(0, 4), (details?.genres?.length ? details.genres : activeMovie.genres)?.slice(0, 2).join(', '), runtime].filter(Boolean).join(' · ')}
+                {[activeMovie.release_date?.slice(0, 4), (details?.genres?.length ? details.genres : activeMovie.genres)?.slice(0, 2).join(', '), runtime, formatFilmLanguage(details?.original_language ?? activeMovie.original_language)].filter(Boolean).join(' · ')}
               </p>
               <div className="flex flex-wrap items-center gap-2">
                 {activeMovie.match_percentage !== undefined && <span className={'rounded-full border px-2.5 py-1 text-xs font-bold ' + matchColors[getMatchColorBand(activeMovie.match_percentage)]}>{activeMovie.match_percentage}% groepsmatch</span>}

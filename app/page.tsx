@@ -472,6 +472,8 @@ function FilmMatchApp() {
     void (async () => {
       const metadata: OnboardingMovie[] = [];
       const imdbRatings = new Map<number, { rating: string; votes: number | null }>();
+      // Speelduur en taal: oudere films in je lijsten zijn opgeslagen zonder deze gegevens.
+      const movieFacts = new Map<number, { runtime_minutes: number | null; original_language: string | null }>();
       try {
         for (let offset = 0; offset < ids.length; offset += 25) {
           const response = await fetch(`/api/movies?metadataIds=${ids.slice(offset, offset + 25).join(',')}`, { signal: controller.signal });
@@ -481,6 +483,7 @@ function FilmMatchApp() {
           const films: MovieApiResult[] = Array.isArray(data.movies) ? data.movies : [];
           for (const film of films) {
             if (film.rating_source === 'IMDb' && film.rating) imdbRatings.set(film.id, { rating: String(film.rating), votes: typeof film.imdb_votes === 'number' ? film.imdb_votes : null });
+            if (film.runtime_minutes || film.original_language) movieFacts.set(film.id, { runtime_minutes: film.runtime_minutes ?? null, original_language: film.original_language ?? null });
           }
           const items = films.map(toOnboardingMovie).filter((movie: OnboardingMovie | null): movie is OnboardingMovie => movie !== null);
           metadata.push(...items);
@@ -488,10 +491,16 @@ function FilmMatchApp() {
       } catch { /* Existing catalog and saved metadata remain usable. */ }
       if (controller.signal.aborted) return;
       if (metadata.length) rememberOnboardingMovies(metadata);
-      if (imdbRatings.size) {
+      if (imdbRatings.size || movieFacts.size) {
         const updateRatings = (movie: Movie): Movie => {
+          const facts = movieFacts.get(movie.id);
+          const withFacts = facts ? {
+            ...movie,
+            runtime_minutes: movie.runtime_minutes || facts.runtime_minutes,
+            original_language: movie.original_language || facts.original_language,
+          } : movie;
           const fresh = imdbRatings.get(movie.id);
-          return fresh ? { ...movie, rating: fresh.rating, rating_source: 'IMDb', imdb_votes: fresh.votes ?? movie.imdb_votes ?? null } : movie;
+          return fresh ? { ...withFacts, rating: fresh.rating, rating_source: 'IMDb', imdb_votes: fresh.votes ?? movie.imdb_votes ?? null } : withFacts;
         };
         setLibrary((current) => ({ watchlist: current.watchlist.map(updateRatings), watched: current.watched.map(updateRatings) }));
         setSelectedSpotlightMovie((current) => current ? updateRatings(current) : current);

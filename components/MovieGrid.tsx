@@ -8,6 +8,7 @@ import FilmAvatar from './FilmAvatar';
 import type { DiscoveryMode, LibraryView, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { diversifyRanking, pickDiverseSeeds } from '../lib/recommendations/diversity';
+import { filmRuntimeLabel, formatFilmLanguage } from './filmRuntime';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -340,7 +341,7 @@ export function MovieCard({
         )}
         <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-[-0.01em] text-white drop-shadow-md sm:text-[0.9375rem]" title={movie.title}>{movie.title}</h3>
         <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 ${railCard ? 'text-[11px]' : 'text-xs'} text-sky-100/85`}>
-          <span>{[movie.release_date?.split('-')[0], movie.genres?.slice(0, 2).join(', ') || 'Film', formatFilmRuntime(movie.runtime, movie.id)].filter(Boolean).join(' · ')}</span>
+          <span>{[movie.release_date?.split('-')[0], movie.genres?.slice(0, 2).join(', ') || 'Film', filmRuntimeLabel(movie), formatFilmLanguage(movie.original_language)].filter(Boolean).join(' · ')}</span>
         </div>
         <div className={`flex ${railCard ? 'min-h-5' : 'min-h-7'} flex-wrap items-center gap-1.5`}>
           {movie.providers?.slice(0, 2).map((provider) => (

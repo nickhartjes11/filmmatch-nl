@@ -1,7 +1,7 @@
 'use client';
 
 import { startTransition, useState, useEffect, useMemo, useRef, type FormEvent } from 'react';
-import type { User } from '@supabase/supabase-js';
+import { isAuthRetryableFetchError, type User } from '@supabase/supabase-js';
 import LandingView from '../components/LandingView';
 import SiteFooter from '../components/SiteFooter';
 import RegisterFlow from '../components/RegisterFlow';
@@ -979,15 +979,24 @@ function FilmMatchApp() {
         window.history.replaceState(null, '', url.pathname + url.search + url.hash);
       }
     } catch { /* geen geldige url */ }
+    let networkRetries = 0;
     const verifySession = async () => {
       const result = authResult;
       authResult = null;
       const revision = ++authRevision.current;
+      let retrying = false;
       try {
         // Validate the user with Supabase before showing a personal dashboard.
         const { data, error } = await supabase.auth.getUser();
         if (!active || revision !== authRevision.current) return;
-        if (error || !data.user) {
+        let user = data.user;
+        if (!user && error && isAuthRetryableFetchError(error)) {
+          // Supabase even niet bereikbaar (slechte verbinding): niet uitloggen, maar de bewaarde sessie gebruiken.
+          // Zodra de verbinding terug is ververst Supabase het token en controleren we opnieuw.
+          user = (await supabase.auth.getSession()).data.session?.user ?? null;
+          if (!active || revision !== authRevision.current) return;
+        }
+        if (!user) {
           resetAuthenticatedState();
           if (result === 'confirmed' || result === 'confirmation-failed') {
             // Bevestigd, maar niet automatisch ingelogd (bijvoorbeeld link geopend in een andere browser of app).
@@ -1000,14 +1009,15 @@ function FilmMatchApp() {
           setCurrentView((view) => view === 'register' || view === 'login' ? view : 'landing');
           return;
         }
-        if (authUserRef.current === data.user.id && onboardingDraftRef.current) return;
-        authUserRef.current = data.user.id;
-        setAuthUserId(data.user.id);
-        let onboardingCompleted = await loadAuthenticatedUser(data.user);
-        if (!active || revision !== authRevision.current || authUserRef.current !== data.user.id) return;
+        if (authUserRef.current === user.id && onboardingDraftRef.current) return;
+        authUserRef.current = user.id;
+        setAuthUserId(user.id);
+        let onboardingCompleted = await loadAuthenticatedUser(user);
+        if (!active || revision !== authRevision.current || authUserRef.current !== user.id) return;
         // Net je e-mail bevestigd? Dan staat je smaak nog op dit apparaat: meteen opslaan.
-        if (!onboardingCompleted) onboardingCompleted = await finishFromStoredDraft(data.user);
-        if (!active || revision !== authRevision.current || authUserRef.current !== data.user.id) return;
+        if (!onboardingCompleted) onboardingCompleted = await finishFromStoredDraft(user);
+        if (!active || revision !== authRevision.current || authUserRef.current !== user.id) return;
+        networkRetries = 0;
         if (!onboardingCompleted) {
           onboardingDraftRef.current = true;
           setRegisterStep((step) => step > 2 ? 1 : step);
@@ -1020,11 +1030,28 @@ function FilmMatchApp() {
           : view);
       } catch {
         if (!active || revision !== authRevision.current) return;
+        // Ophalen mislukt (meestal de verbinding) terwijl er wel een bewaarde login is:
+        // een paar keer opnieuw proberen in plaats van de gebruiker naar de startpagina te sturen.
+        const { data: local } = await supabase.auth.getSession().catch(() => ({ data: { session: null } }));
+        if (!active || revision !== authRevision.current) return;
+        if (local.session && networkRetries < 3) {
+          retrying = true;
+          networkRetries++;
+          authUserRef.current = null;
+          clearTimeout(scheduledCheck);
+          scheduledCheck = setTimeout(() => { void verifySession(); }, 1500 * networkRetries);
+          return;
+        }
         resetAuthenticatedState();
         setCurrentView((view) => view === 'register' || view === 'login' ? view : 'landing');
       } finally {
-        if (active && revision === authRevision.current) setAuthReady(true);
+        if (active && revision === authRevision.current && !retrying) setAuthReady(true);
       }
+    };
+
+    // Na inloggen of een tokenverversing de logincookies via de server laten vastzetten (zie proxy.ts).
+    const keepSession = () => {
+      void fetch('/api/auth/session', { cache: 'no-store', credentials: 'same-origin' }).catch(() => { /* volgende keer beter */ });
     };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
@@ -1040,7 +1067,10 @@ function FilmMatchApp() {
       if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED') {
         // Run database work after the synchronous auth event has finished.
         clearTimeout(scheduledCheck);
-        scheduledCheck = setTimeout(() => { void verifySession(); }, 0);
+        scheduledCheck = setTimeout(() => {
+          if (event !== 'USER_UPDATED') keepSession();
+          void verifySession();
+        }, 0);
       }
     });
     void verifySession();

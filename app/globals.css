@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 :root { --background: #173553; --foreground: #f1f5f9; }
+/* Tailwind 4 geeft knoppen geen handje meer: zonder dit zie je op een computer niet dat je ergens op kunt klikken. */
+@layer base {
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
+}
 body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
 .dashboard-shell {
   background-color: #173553;

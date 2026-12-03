@@ -381,11 +381,18 @@ export default function FriendActivityPage({
     setSpotlightActivity(null);
     setSpotlightMovieOverride(null);
   };
-  const scrollToTop = () => {
-    if (typeof window === 'undefined') return;
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    document.querySelector('.dashboard-content')?.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  // Naar boven pas nádat de film bovenaan getekend is. Scroll je meteen bij de klik, dan verschuift de
+  // nieuwe film de pagina terwijl je scrolt en houdt de browser de aangeklikte rij in beeld (je bleef onderaan).
+  const [scrollRequest, setScrollRequest] = useState(0);
+  const scrollToTop = () => setScrollRequest((count) => count + 1);
+  useEffect(() => {
+    if (!scrollRequest) return;
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      document.querySelector('.dashboard-content')?.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [scrollRequest]);
 
   const [activityMovieMetadata, setActivityMovieMetadata] = useState<Record<number, Movie>>({});
   const requestedMetadataIds = useRef(new Set<number>());

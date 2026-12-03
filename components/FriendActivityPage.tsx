@@ -12,6 +12,7 @@ import {
   buildSharedFavorites,
   countCloseRatings,
   MIN_SHARED_FOR_MATCH,
+  RECOMMEND_FROM,
 } from '../lib/friends/friendInsights';
 import { avatarGradient, formatRating, useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
 import { MovieCard } from './MovieGrid';
@@ -54,6 +55,8 @@ const EMPTY_RATINGS: Record<number, number> = {};
 const AVATAR_COLORS = 'from-sky-500 to-indigo-600';
 const POSTER_SMALL = 'https://image.tmdb.org/t/p/w185';
 const SITE_URL = 'https://www.filmmatch.nl';
+// Zoveel films per keer in het overzicht van één vriend.
+const GRID_PAGE = 24;
 
 const pillButton = 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold transition disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300';
 const softButton = `${pillButton} bg-white/10 text-white hover:bg-white/20`;
@@ -432,14 +435,35 @@ export default function FriendActivityPage({
   const disagreements = useMemo(() => buildDisagreements(friendRows, myRatings, 6), [friendRows, myRatings]);
   const sharedFavorites = useMemo(() => buildSharedFavorites(friendRows, myRatings, 8), [friendRows, myRatings]);
   const latestIds = useMemo(() => [...insights.values()].flatMap((insight) => insight.latest ? [insight.latest.movieId] : []), [insights]);
+
+  // Persoonlijke pagina van één vriend: favorieten en alles wat hij of zij keek.
+  const [gridLimit, setGridLimit] = useState(GRID_PAGE);
+  const friendFavorites = useMemo(() => activeFriendId
+    ? friendRows.filter((row) => row.rating >= RECOMMEND_FROM).sort((a, b) => b.rating - a.rating || Date.parse(b.created_at || '') - Date.parse(a.created_at || '')).slice(0, 12)
+    : [], [friendRows, activeFriendId]);
+  const friendGridRows = useMemo(() => {
+    if (!activeFriendId) return [];
+    const list = friendRows.filter((row) => !onlyUnseen || (!watchedSet.has(row.movie_id) && myRatings[row.movie_id] === undefined));
+    return sortOrder === 'rating'
+      ? list.sort((a, b) => b.rating - a.rating || Date.parse(b.created_at || '') - Date.parse(a.created_at || ''))
+      : list.sort((a, b) => Date.parse(b.created_at || '') - Date.parse(a.created_at || ''));
+  }, [friendRows, activeFriendId, onlyUnseen, watchedSet, myRatings, sortOrder]);
+  const visibleGridRows = friendGridRows.slice(0, gridLimit);
+
   const getMovie = useMovieMetadata(
-    [...picks.map((pick) => pick.movieId), ...disagreements.map((item) => item.movieId), ...sharedFavorites.map((item) => item.movieId), ...latestIds],
+    [
+      ...picks.map((pick) => pick.movieId), ...disagreements.map((item) => item.movieId), ...sharedFavorites.map((item) => item.movieId), ...latestIds,
+      ...friendFavorites.map((row) => row.movie_id), ...visibleGridRows.map((row) => row.movie_id),
+    ],
     allMovies,
   );
 
   const selectFriend = (id: string) => {
     setSelectedFriendFilter(id);
-    if (id !== 'all' && spotlightActivity && getFriendKey(spotlightActivity) !== id) setSpotlightActivity(null);
+    setSpotlightActivity(null);
+    setSpotlightMovieOverride(null);
+    setGridLimit(GRID_PAGE);
+    setOnlyUnseen(false);
     scrollToTop();
   };
 
@@ -582,33 +606,161 @@ export default function FriendActivityPage({
     />
   );
 
-  // Profiel van één vriend: smaakmatch met uitleg en acties.
+  // Persoonlijke pagina van één vriend: kop met smaakmatch, cijfers en acties.
   const profile = activeFriend && (() => {
     const insight = insights.get(activeFriend.id);
     const match = insight?.tasteMatch ?? null;
     const close = countCloseRatings(allFriendRows, myRatings, activeFriend.id);
+    const average = friendRows.length ? friendRows.reduce((sum, row) => sum + row.rating, 0) / friendRows.length : null;
+    const fanCount = friendRows.filter((row) => row.rating >= RECOMMEND_FROM).length;
+    const stats = [
+      { label: 'films beoordeeld', value: String(insight?.ratedCount ?? 0) },
+      { label: 'gemiddeld cijfer', value: average === null ? '–' : formatRating(average) },
+      { label: 'een 8 of hoger', value: String(fanCount) },
+      { label: 'samen beoordeeld', value: String(insight?.sharedCount ?? 0) },
+    ];
     return (
-      <section aria-label={`Profiel van ${activeFriend.name}`} className={`${panel} flex flex-wrap items-center gap-5 p-5 sm:p-6`}>
-        <FilmAvatar avatarId={friendAvatars[activeFriend.id]} name={activeFriend.name} seed={activeFriend.id} className="h-16 w-16 text-2xl" />
-        <div className="min-w-0 flex-1">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Jouw vriend</p>
-          <h2 className="truncate text-3xl font-black tracking-[-0.035em] text-white">{activeFriend.name}</h2>
-          <p className="mt-1 text-sm text-sky-100/80">
-            {friendsLoading ? 'Cijfers laden…' : insight?.sharedCount
-              ? `Jullie beoordeelden ${insight.sharedCount} dezelfde ${insight.sharedCount === 1 ? 'film' : 'films'}; bij ${close} gaven jullie (bijna) hetzelfde cijfer.`
-              : `Nog geen films die jullie allebei beoordeelden. Vanaf ${MIN_SHARED_FOR_MATCH} zie je jullie smaakmatch.`}
-          </p>
-        </div>
-        <div className="flex items-center gap-4">
-          <MatchRing value={match} size="lg" />
-          <div className="flex flex-col gap-2">
-            {onWatchTogether && <button type="button" className={primaryButton} onClick={() => onWatchTogether(activeFriend.id)}>Samen kijken</button>}
-            <button type="button" className={softButton} onClick={() => selectFriend('all')}>Alle vrienden</button>
+      <section aria-label={`Profiel van ${activeFriend.name}`} className="space-y-4">
+        <button type="button" onClick={() => selectFriend('all')} className={`${softButton} px-3.5 py-1.5`}>
+          <span aria-hidden="true">←</span> Alle vrienden
+        </button>
+        <div className={`${panel} space-y-5 bg-gradient-to-r from-[#1d4a6e] via-[#1b4163] to-[#3b1d3f] p-5 sm:p-7`}>
+          <div className="flex flex-wrap items-center gap-5">
+            <FilmAvatar avatarId={friendAvatars[activeFriend.id]} name={activeFriend.name} seed={activeFriend.id} className="h-20 w-20 text-3xl sm:h-24 sm:w-24" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Jouw vriend</p>
+              <h2 className="truncate text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">{activeFriend.name}</h2>
+              <p className="mt-1 text-sm text-sky-100/80">
+                {friendsLoading ? 'Cijfers laden…' : insight?.sharedCount
+                  ? `Jullie beoordeelden ${insight.sharedCount} dezelfde ${insight.sharedCount === 1 ? 'film' : 'films'}; bij ${close} gaven jullie (bijna) hetzelfde cijfer.`
+                  : `Nog geen films die jullie allebei beoordeelden. Vanaf ${MIN_SHARED_FOR_MATCH} zie je jullie smaakmatch.`}
+              </p>
+            </div>
+            <div className="flex items-center gap-4">
+              <MatchRing value={match} size="lg" />
+              {onWatchTogether && <button type="button" className={primaryButton} onClick={() => onWatchTogether(activeFriend.id)}>Samen kijken</button>}
+            </div>
           </div>
+          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {stats.map((stat) => (
+              <div key={stat.label} className="rounded-2xl bg-[#10283e]/60 px-4 py-3">
+                <dt className="text-xs text-sky-100/70">{stat.label}</dt>
+                <dd className="text-2xl font-extrabold text-white">{friendsLoading ? '…' : stat.value}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
     );
   })();
+
+  // Favorieten van deze vriend (hoogste cijfers), ook als jij ze al zag.
+  const favoritesSection = activeFriend && friendFavorites.length > 0 && (
+    <section aria-labelledby="favorieten-titel" className="space-y-3">
+      <div id="favorieten-titel">
+        <SectionTitle title={`Favorieten van ${firstName(activeFriend.name)}`} subtitle="De films met de hoogste cijfers" />
+      </div>
+      <Rail>
+        {friendFavorites.map((row) => {
+          const movie = getMovie(row.movie_id);
+          if (!movie) return null;
+          const card = withMatch(movie);
+          return (
+            <MovieCard
+              key={row.movie_id}
+              railCard
+              movie={card}
+              variant="friend"
+              friendRating={{ name: firstName(activeFriend.name), rating: row.rating }}
+              ratings={myRatings}
+              watchlistIds={myWatchlistIds}
+              watchedIds={myWatchedIds}
+              unavailable={isUnavailable(card)}
+              onSelectMovie={() => openFromRow(activeFriend.id, row.movie_id, row.rating, movie)}
+              onToggleWatchlist={onToggleWatchlist}
+              onToggleWatched={onToggleWatched}
+              showMatchScore={typeof card.match_percentage === 'number'}
+            />
+          );
+        })}
+      </Rail>
+    </section>
+  );
+
+  // Alles wat deze vriend beoordeelde, als postergrid.
+  const friendGrid = activeFriend && (
+    <section aria-labelledby="alles-titel" className="space-y-4">
+      <div id="alles-titel">
+        <SectionTitle
+          title={`Alles wat ${firstName(activeFriend.name)} keek`}
+          subtitle={friendsLoading ? 'Laden…' : `${friendGridRows.length} ${friendGridRows.length === 1 ? 'film' : 'films'}`}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => { setOnlyUnseen((current) => !current); setGridLimit(GRID_PAGE); }}
+              aria-pressed={onlyUnseen}
+              className={`${pillButton} px-3.5 py-1.5 text-xs ${onlyUnseen ? 'bg-emerald-400/20 text-emerald-100' : 'bg-white/10 text-sky-50 hover:bg-white/20'}`}
+            >
+              {onlyUnseen ? '✓ ' : ''}Nog niet door jou gezien
+            </button>
+            <div role="group" aria-label="Sorteer films" className="flex gap-0.5 rounded-full bg-[#10283e]/60 p-1">
+              {([
+                ['recent', 'Nieuwste'],
+                ['rating', 'Hoogste cijfer'],
+              ] as const).map(([order, label]) => (
+                <button key={order} type="button" onClick={() => { setSortOrder(order); setGridLimit(GRID_PAGE); }} aria-pressed={sortOrder === order} className="rounded-full px-3 py-1 text-xs font-semibold text-sky-100 transition hover:bg-white/10 aria-pressed:bg-[#f1f5f9] aria-pressed:text-[#173553]">
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </SectionTitle>
+      </div>
+
+      {!friendsLoading && friendGridRows.length === 0 ? (
+        <div role="status" className={`${panel} flex items-center gap-3 px-5 py-5 text-sm text-sky-100/90`}>
+          <span aria-hidden="true" className="text-3xl">{onlyUnseen ? '🏆' : '🍿'}</span>
+          <p>{onlyUnseen ? `Je hebt alles al gezien wat ${activeFriend.name} beoordeelde.` : `${activeFriend.name} heeft nog geen films beoordeeld.`}</p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+            {visibleGridRows.map((row) => {
+              const movie = getMovie(row.movie_id);
+              if (!movie) {
+                return <div key={row.movie_id} aria-hidden="true" className="aspect-[2/3] w-full animate-pulse rounded-[1.25rem] bg-[#244967]/70" />;
+              }
+              const card = withMatch(movie);
+              return (
+                <MovieCard
+                  key={row.movie_id}
+                  movie={card}
+                  variant="friend"
+                  friendRating={{ name: firstName(activeFriend.name), rating: row.rating }}
+                  ratings={myRatings}
+                  watchlistIds={myWatchlistIds}
+                  watchedIds={myWatchedIds}
+                  unavailable={isUnavailable(card)}
+                  onSelectMovie={() => openFromRow(activeFriend.id, row.movie_id, row.rating, movie)}
+                  onToggleWatchlist={onToggleWatchlist}
+                  onToggleWatched={onToggleWatched}
+                  showMatchScore={typeof card.match_percentage === 'number'}
+                />
+              );
+            })}
+          </div>
+          {friendGridRows.length > visibleGridRows.length && (
+            <div className="flex justify-center">
+              <button type="button" className={softButton} onClick={() => setGridLimit((limit) => limit + GRID_PAGE)}>
+                Toon meer ({friendGridRows.length - visibleGridRows.length})
+              </button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
 
   const friendCards = (
     <section aria-label="Jouw vrienden" className="space-y-3">
@@ -622,9 +774,13 @@ export default function FriendActivityPage({
           return (
             <article key={friend.id} className={`flex w-[17rem] shrink-0 snap-start flex-col gap-4 rounded-[1.75rem] p-5 transition ${active ? 'bg-[#f1f5f9] text-[#173553]' : 'bg-[#1b4163]/80 text-white hover:bg-[#21496d]'}`}>
               <div className="flex items-center gap-3">
-                <FilmAvatar avatarId={friendAvatars[friend.id]} name={friend.name} seed={friend.id} className="h-12 w-12 text-lg" />
+                <button type="button" onClick={() => selectFriend(friend.id)} aria-label={`Profiel van ${friend.name} openen`} className="shrink-0 rounded-full transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">
+                  <FilmAvatar avatarId={friendAvatars[friend.id]} name={friend.name} seed={friend.id} className="h-12 w-12 text-lg" />
+                </button>
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-lg font-extrabold tracking-[-0.02em]">{friend.name}</h3>
+                  <h3 className="truncate text-lg font-extrabold tracking-[-0.02em]">
+                    <button type="button" onClick={() => selectFriend(friend.id)} className="max-w-full truncate text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">{friend.name}</button>
+                  </h3>
                   <p className={`text-xs ${active ? 'text-[#173553]/70' : 'text-sky-100/70'}`}>
                     {friendsLoading ? 'Laden…' : `${insight?.ratedCount ?? 0} films · ${insight?.sharedCount ?? 0} samen`}
                   </p>
@@ -638,7 +794,7 @@ export default function FriendActivityPage({
               </p>
               <div className="mt-auto flex gap-2">
                 <button type="button" onClick={() => selectFriend(active ? 'all' : friend.id)} aria-pressed={active} className={`${pillButton} flex-1 ${active ? 'bg-[#173553] text-white hover:bg-[#1f4466]' : 'bg-white/10 text-white hover:bg-white/20'}`}>
-                  {active ? 'Geselecteerd' : 'Bekijk'}
+                  {active ? 'Geselecteerd' : 'Bekijk profiel'}
                 </button>
                 {onWatchTogether && (
                   <button type="button" onClick={() => onWatchTogether(friend.id)} className={`${pillButton} flex-1 ${active ? 'bg-rose-500 text-white hover:bg-rose-400' : 'bg-rose-500/90 text-white hover:bg-rose-400'}`}>
@@ -893,11 +1049,22 @@ export default function FriendActivityPage({
       ) : (
         <>
           {spotlight}
-          {friendCards}
-          {profile}
-          {picksSection}
-          {compareSections}
-          {timeline}
+          {activeFriend ? (
+            <>
+              {profile}
+              {picksSection}
+              {favoritesSection}
+              {compareSections}
+              {friendGrid}
+            </>
+          ) : (
+            <>
+              {friendCards}
+              {picksSection}
+              {compareSections}
+              {timeline}
+            </>
+          )}
         </>
       )}
 

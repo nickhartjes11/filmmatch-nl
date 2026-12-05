@@ -9,7 +9,6 @@ import {
   buildDisagreements,
   buildFriendInsights,
   buildFriendPicks,
-  buildSharedFavorites,
   countCloseRatings,
   MIN_SHARED_FOR_MATCH,
   RECOMMEND_FROM,
@@ -432,7 +431,7 @@ export default function FriendActivityPage({
   const nameOf = (id: string) => friendList.find((friend) => friend.id === id)?.name || 'Vriend';
   const showNames = friendList.length > 1 && !activeFriend;
 
-  // Cijfers van vrienden: voor smaakmatch, tips, oneens en allebei fan.
+  // Cijfers van vrienden: voor smaakmatch, tips en oneens.
   const friendIds = useMemo(() => friends.map((friend) => friend.id), [friends]);
   const { rows: allFriendRows, avatars: friendAvatars, loading: friendsLoading } = useFriendRatings(friendIds);
   const insights = useMemo(() => buildFriendInsights(allFriendRows, myRatings, friendIds), [allFriendRows, myRatings, friendIds]);
@@ -443,7 +442,6 @@ export default function FriendActivityPage({
   const watchedSet = useMemo(() => new Set(myWatchedIds), [myWatchedIds]);
   const picks = useMemo(() => buildFriendPicks(friendRows, myRatings, watchedSet, 12), [friendRows, myRatings, watchedSet]);
   const disagreements = useMemo(() => buildDisagreements(friendRows, myRatings, 6), [friendRows, myRatings]);
-  const sharedFavorites = useMemo(() => buildSharedFavorites(friendRows, myRatings, 8), [friendRows, myRatings]);
   const latestIds = useMemo(() => [...insights.values()].flatMap((insight) => insight.latest ? [insight.latest.movieId] : []), [insights]);
 
   // Persoonlijke pagina van één vriend: alles wat hij of zij keek, behalve de films die al bij de tips staan.
@@ -460,7 +458,7 @@ export default function FriendActivityPage({
 
   const getMovie = useMovieMetadata(
     [
-      ...picks.map((pick) => pick.movieId), ...disagreements.map((item) => item.movieId), ...sharedFavorites.map((item) => item.movieId), ...latestIds,
+      ...picks.map((pick) => pick.movieId), ...disagreements.map((item) => item.movieId), ...latestIds,
       ...visibleGridRows.map((row) => row.movie_id),
     ],
     allMovies,
@@ -842,28 +840,14 @@ export default function FriendActivityPage({
     );
   };
 
-  const bothCompare = disagreements.length > 0 && sharedFavorites.length > 0;
-  // Staat er maar één blok, dan gebruikt het de hele breedte met meer kolommen.
-  const compareList = bothCompare ? 'grid gap-2 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2' : 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4';
-  const compareSections = (disagreements.length > 0 || sharedFavorites.length > 0) && (
-    <div className={`grid gap-4 ${bothCompare ? 'lg:grid-cols-2' : ''}`}>
-      {disagreements.length > 0 && (
-        <section aria-labelledby="oneens-titel" className={`${panel} space-y-3 p-5`}>
-          <div id="oneens-titel"><SectionTitle title="Hier zijn jullie het oneens" subtitle="Leuk om over te praten, of om samen opnieuw te kijken" /></div>
-          <ul className={compareList}>
-            {disagreements.map((item) => compareRow(`o-${item.friendId}-${item.movieId}`, item.friendId, item.movieId, item.mine, item.theirs, 'text-amber-300'))}
-          </ul>
-        </section>
-      )}
-      {sharedFavorites.length > 0 && (
-        <section aria-labelledby="fan-titel" className={`${panel} space-y-3 p-5`}>
-          <div id="fan-titel"><SectionTitle title="Jullie allebei fan" subtitle="Hier komt jullie smaakmatch vandaan" /></div>
-          <ul className={compareList}>
-            {sharedFavorites.map((item) => compareRow(`f-${item.friendId}-${item.movieId}`, item.friendId, item.movieId, item.mine, item.theirs, 'text-emerald-300'))}
-          </ul>
-        </section>
-      )}
-    </div>
+  // "Jullie allebei fan" is weggehaald: overbodig naast de smaakmatch. Het oneens-blok gebruikt de hele breedte.
+  const compareSections = disagreements.length > 0 && (
+    <section aria-labelledby="oneens-titel" className={`${panel} space-y-3 p-5`}>
+      <div id="oneens-titel"><SectionTitle title="Hier zijn jullie het oneens" subtitle="Leuk om over te praten, of om samen opnieuw te kijken" /></div>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        {disagreements.map((item) => compareRow(`o-${item.friendId}-${item.movieId}`, item.friendId, item.movieId, item.mine, item.theirs, 'text-amber-300'))}
+      </ul>
+    </section>
   );
 
   const timeline = (

@@ -6,7 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import HeroSpotlight from './HeroSpotlight';
 import FilmAvatar from './FilmAvatar';
 import {
-  buildDisagreements,
   buildFriendInsights,
   buildFriendPicks,
   countCloseRatings,
@@ -431,7 +430,7 @@ export default function FriendActivityPage({
   const nameOf = (id: string) => friendList.find((friend) => friend.id === id)?.name || 'Vriend';
   const showNames = friendList.length > 1 && !activeFriend;
 
-  // Cijfers van vrienden: voor smaakmatch, tips en oneens.
+  // Cijfers van vrienden: voor smaakmatch en tips.
   const friendIds = useMemo(() => friends.map((friend) => friend.id), [friends]);
   const { rows: allFriendRows, avatars: friendAvatars, loading: friendsLoading } = useFriendRatings(friendIds);
   const insights = useMemo(() => buildFriendInsights(allFriendRows, myRatings, friendIds), [allFriendRows, myRatings, friendIds]);
@@ -441,7 +440,6 @@ export default function FriendActivityPage({
 
   const watchedSet = useMemo(() => new Set(myWatchedIds), [myWatchedIds]);
   const picks = useMemo(() => buildFriendPicks(friendRows, myRatings, watchedSet, 12), [friendRows, myRatings, watchedSet]);
-  const disagreements = useMemo(() => buildDisagreements(friendRows, myRatings, 6), [friendRows, myRatings]);
   const latestIds = useMemo(() => [...insights.values()].flatMap((insight) => insight.latest ? [insight.latest.movieId] : []), [insights]);
 
   // Persoonlijke pagina van één vriend: alles wat hij of zij keek, behalve de films die al bij de tips staan.
@@ -458,7 +456,7 @@ export default function FriendActivityPage({
 
   const getMovie = useMovieMetadata(
     [
-      ...picks.map((pick) => pick.movieId), ...disagreements.map((item) => item.movieId), ...latestIds,
+      ...picks.map((pick) => pick.movieId), ...latestIds,
       ...visibleGridRows.map((row) => row.movie_id),
     ],
     allMovies,
@@ -815,41 +813,6 @@ export default function FriendActivityPage({
     </section>
   );
 
-  const compareRow = (key: string, friendId: string, movieId: number, mine: number, theirs: number, accent: string) => {
-    const movie = getMovie(movieId) ?? null;
-    return (
-      <li key={key}>
-        <button
-          type="button"
-          onClick={() => openFromRow(friendId, movieId, theirs, movie)}
-          className="flex w-full items-center gap-3 rounded-2xl bg-[#10283e]/60 p-2.5 text-left transition hover:bg-[#10283e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300"
-        >
-          <Poster path={movie?.poster_path} className="h-20 w-14" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-bold text-white">{movie?.title || 'Film'}</span>
-            <span className="mt-2 flex items-center gap-2 text-sm">
-              <span className="text-xs text-sky-100/70">Jij</span>
-              <strong className={`rounded-full px-2 py-0.5 text-sm font-extrabold ${ratingColors(mine)}`}>{formatRating(mine)}</strong>
-              <span aria-hidden="true" className={accent}>·</span>
-              <span className="truncate text-xs text-sky-100/70">{firstName(nameOf(friendId))}</span>
-              <strong className={`rounded-full px-2 py-0.5 text-sm font-extrabold ${ratingColors(theirs)}`}>{formatRating(theirs)}</strong>
-            </span>
-          </span>
-        </button>
-      </li>
-    );
-  };
-
-  // "Jullie allebei fan" is weggehaald: overbodig naast de smaakmatch. Het oneens-blok gebruikt de hele breedte.
-  const compareSections = disagreements.length > 0 && (
-    <section aria-labelledby="oneens-titel" className={`${panel} space-y-3 p-5`}>
-      <div id="oneens-titel"><SectionTitle title="Hier zijn jullie het oneens" subtitle="Leuk om over te praten, of om samen opnieuw te kijken" /></div>
-      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-        {disagreements.map((item) => compareRow(`o-${item.friendId}-${item.movieId}`, item.friendId, item.movieId, item.mine, item.theirs, 'text-amber-300'))}
-      </ul>
-    </section>
-  );
-
   const timeline = (
     <section aria-labelledby="tijdlijn-titel" className="space-y-4">
       <div id="tijdlijn-titel">
@@ -1011,7 +974,6 @@ export default function FriendActivityPage({
             <>
               {friendCards}
               {picksSection}
-              {compareSections}
               {timeline}
             </>
           )}

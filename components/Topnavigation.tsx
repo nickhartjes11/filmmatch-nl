@@ -190,7 +190,7 @@ export default function TopNavigation({
 
   const items: NavigationItem[] = [
     {
-      label: 'Tips',
+      label: 'Aanbevolen',
       inTabBar: true,
       active:
         libraryActive &&
@@ -399,7 +399,7 @@ export default function TopNavigation({
       <nav aria-label="Snelmenu" className="fixed inset-x-0 bottom-0 z-40 border-t border-sky-200/15 bg-[#132c43]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
         <ul className="grid grid-cols-5">
           {[
-            { label: 'Tips', icon: '🏠', item: items[0] },
+            { label: 'Aanbevolen', icon: '🏠', item: items[0] },
             { label: 'Watchlist', icon: '🔖', item: items[1] },
             { label: 'Zoeken', icon: '🔎', item: null },
             { label: 'Vrienden', icon: '👯', item: items[4] },

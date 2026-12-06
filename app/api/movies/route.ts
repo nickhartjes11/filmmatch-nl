@@ -420,6 +420,43 @@ async function readCinemaList(mode: 'now' | 'upcoming', page: number): Promise<{
   }
 }
 
+// De nachtelijke catalogus haalt regisseur en cast in porties op; nieuwe films hebben die soms nog niet.
+// Vul ze dan hier aan (één TMDB-vraag per film, een week bewaard) en sla ze op, zodat het maar één keer hoeft.
+type CreditsFields = { id: number; director?: string | null; cast?: string[] };
+interface TmdbCredits { crew?: Array<{ job?: string; name?: string }>; cast?: Array<{ name?: string }> }
+async function withMissingCredits<T extends CreditsFields>(movies: T[], apiKey: string): Promise<T[]> {
+  const missing = movies.filter((movie) => !movie.director && !(movie.cast || []).length);
+  if (!missing.length) return movies;
+  const found = new Map<number, { director: string | null; cast: string[] }>();
+  await Promise.all(missing.map(async (movie) => {
+    try {
+      const response = await fetchWithTimeout(
+        `https://api.themoviedb.org/3/movie/${movie.id}/credits?api_key=${apiKey}`,
+        { next: { revalidate: 604800 } },
+        2500
+      );
+      if (!response.ok) return;
+      const data: TmdbCredits = await response.json();
+      const director = (data.crew || []).find((person) => person.job === 'Director')?.name || null;
+      const cast = (data.cast || []).slice(0, 8).map((person) => person.name).filter((name): name is string => Boolean(name));
+      if (director || cast.length) found.set(movie.id, { director, cast });
+    } catch {
+      // Zonder regisseur en cast werkt de lijst gewoon; de nachtelijke ronde vult ze later aan.
+    }
+  }));
+  if (supabase && found.size) {
+    // Alleen deze twee kolommen bijwerken; de rest van de catalogusrij blijft zoals hij is.
+    void supabase
+      .from('cached_movies')
+      .upsert([...found].map(([id, credits]) => ({ id, director: credits.director, cast_members: credits.cast })), { onConflict: 'id' })
+      .then(({ error }) => { if (error) console.warn('Regisseur en cast opslaan mislukt:', error.message); });
+  }
+  return movies.map((movie) => {
+    const credits = found.get(movie.id);
+    return credits ? { ...movie, director: credits.director, cast: credits.cast } : movie;
+  });
+}
+
 interface CatalogRequest {
   providers: string[];
   genres: string[];
@@ -814,6 +851,7 @@ async function handleGet(request: Request) {
     const cachedMoviesMap = new Map<number, any>();
 
     if (catalogPage) {
+      catalogPage.movies = await withMissingCredits(catalogPage.movies, apiKey);
       rawMovies = catalogPage.movies;
       totalPages = catalogPage.totalPages;
       catalogPage.movies.forEach((movie) => cachedMoviesMap.set(movie.id, movie));

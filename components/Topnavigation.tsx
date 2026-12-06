@@ -25,7 +25,7 @@ export interface TopNavigationProps {
   displayName: string;
   avatarId?: string | null;
   watchlistCount: number;
-  // Open vriendschapsverzoeken aan jou: rood bolletje bij Mijn Vrienden.
+  // Open vriendschapsverzoeken aan jou: rood bolletje bij Vrienden.
   friendRequestCount?: number;
   selectedPlatforms: string[];
   minimumImdbRating: number;
@@ -50,6 +50,10 @@ interface NavigationItem {
   action: () => void;
   count?: number;
   countLabel?: string;
+  // Een aantal (zoals films op je watchlist) rustig tonen; rood is voor iets waar je iets mee moet.
+  quietCount?: boolean;
+  // Staat ook in de balk onderin; op een telefoon dan niet nog eens in het menu.
+  inTabBar?: boolean;
 }
 
 function PlatformLogo({ platform }: { platform: StreamingPlatform }) {
@@ -129,6 +133,9 @@ export default function TopNavigation({
   children,
 }: TopNavigationProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  // Menu geopend via Zoeken onderin: dan is alleen Zoeken actief (niet ook de pagina eronder).
+  const [openedForSearch, setOpenedForSearch] = useState(false);
+  const searching = menuOpen && openedForSearch;
   // De balk onderin kan pas na het laden op de pagina worden gezet.
   const [portalReady, setPortalReady] = useState(false);
   useEffect(() => { setPortalReady(true); }, []);
@@ -183,7 +190,8 @@ export default function TopNavigation({
 
   const items: NavigationItem[] = [
     {
-      label: 'Aanbevolen',
+      label: 'Tips',
+      inTabBar: true,
       active:
         libraryActive &&
         libraryView === 'discover' &&
@@ -196,6 +204,8 @@ export default function TopNavigation({
       action: () => onNavigate('watchlist'),
       count: watchlistCount,
       countLabel: `${watchlistCount} films`,
+      quietCount: true,
+      inTabBar: true,
     },
     {
       label: 'Gezien',
@@ -208,14 +218,16 @@ export default function TopNavigation({
       action: () => onNavigate('cinema'),
     },
     {
-      label: 'Mijn Vrienden',
+      label: 'Vrienden',
+      inTabBar: true,
       active: friendsActive,
       action: onOpenFriends,
       count: friendRequestCount > 0 ? friendRequestCount : undefined,
       countLabel: `${friendRequestCount} ${friendRequestCount === 1 ? 'vriendschapsverzoek' : 'vriendschapsverzoeken'}`,
     },
     {
-      label: 'Samen Kijken',
+      label: 'Samen kijken',
+      inTabBar: true,
       active: watchTogetherActive,
       action: onOpenWatchTogether,
     },
@@ -262,7 +274,7 @@ export default function TopNavigation({
           className="fm-menu-toggle"
           aria-controls={menuId}
           aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
+          onClick={() => { setOpenedForSearch(false); setMenuOpen((open) => !open); }}
         >
           <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span>
           {menuOpen ? 'Sluiten' : 'Menu'}
@@ -291,7 +303,7 @@ export default function TopNavigation({
               <button
                 key={item.label}
                 type="button"
-                className="fm-nav-button"
+                className={`fm-nav-button${item.inTabBar ? ' fm-nav-in-tabbar' : ''}`}
                 aria-current={item.active ? 'page' : undefined}
                 onClick={() => navigate(item.action)}
               >
@@ -299,7 +311,7 @@ export default function TopNavigation({
 
                 {item.count !== undefined && (
                   <span
-                    className="fm-count"
+                    className={`fm-count${item.quietCount ? ' fm-count-quiet' : ''}`}
                     aria-label={item.countLabel}
                   >
                     {item.count}
@@ -376,6 +388,11 @@ export default function TopNavigation({
         </div>
       </div>
 
+      {/* Menu open: de pagina eronder donker maken, zodat het menu duidelijk los staat (tikken sluit het). */}
+      {portalReady && menuOpen && createPortal(
+        <div aria-hidden="true" className="fm-menu-backdrop fixed inset-0 z-30 bg-[#06111c]/65" onClick={() => setMenuOpen(false)} />,
+        document.body)}
+
       {/* Telefoon: vaste balk onderin met de belangrijkste pagina's en zoeken.
           Buiten de kop geplaatst (portal), anders blijft hij aan de kop vastzitten in plaats van onderin het scherm. */}
       {portalReady && createPortal(
@@ -388,18 +405,20 @@ export default function TopNavigation({
             { label: 'Vrienden', icon: '👯', item: items[4] },
             { label: 'Samen', icon: '🍿', item: items[5] },
           ].map(({ label, icon, item }) => {
-            const active = item ? item.active : menuOpen;
+            const active = item ? item.active && !searching : searching;
             return (
               <li key={label}>
                 <button
                   type="button"
-                  aria-current={item?.active ? 'page' : undefined}
+                  aria-current={active && item ? 'page' : undefined}
                   onClick={() => {
                     if (item) {
                       navigate(item.action);
                       return;
                     }
                     // Zoeken zit in het menu: open het en zet de cursor meteen in het zoekveld.
+                    if (searching) { setMenuOpen(false); return; }
+                    setOpenedForSearch(true);
                     setMenuOpen(true);
                     window.setTimeout(() => {
                       root.current?.querySelector<HTMLInputElement>('input[type="search"], input[type="text"]')?.focus();
@@ -410,7 +429,7 @@ export default function TopNavigation({
                   {active && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-rose-400" />}
                   <span aria-hidden="true" className="text-lg leading-none">{icon}</span>
                   {label}
-                  {item?.count ? <span className="absolute right-[18%] top-1 rounded-full bg-rose-500 px-1.5 text-[9px] font-bold leading-4 text-white">{item.count}</span> : null}
+                  {item?.count ? <span className={`absolute right-[18%] top-1 rounded-full px-1.5 text-[9px] font-bold leading-4 ${item.quietCount ? 'bg-sky-100/15 text-sky-50/85' : 'bg-rose-500 text-white'}`}>{item.count}</span> : null}
                 </button>
               </li>
             );

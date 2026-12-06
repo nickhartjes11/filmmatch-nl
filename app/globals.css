@@ -193,3 +193,13 @@ body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-
 }
 
 
+
+/* Menu op een telefoon: wat ook in de balk onderin staat niet herhalen, en zoeken bovenaan. */
+.fm-count.fm-count-quiet { background: rgba(224,242,254,.14); color: #d7e8f5; }
+@media (max-width: 767px) {
+  .fm-nav-button.fm-nav-in-tabbar { display: none; }
+  .fm-menu .fm-search-slot { order: -1; }
+}
+@media (min-width: 1560px) {
+  .fm-menu-backdrop { display: none; }
+}

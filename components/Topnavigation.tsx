@@ -52,8 +52,6 @@ interface NavigationItem {
   countLabel?: string;
   // Een aantal (zoals films op je watchlist) rustig tonen; rood is voor iets waar je iets mee moet.
   quietCount?: boolean;
-  // Staat ook in de balk onderin; op een telefoon dan niet nog eens in het menu.
-  inTabBar?: boolean;
 }
 
 function PlatformLogo({ platform }: { platform: StreamingPlatform }) {
@@ -133,12 +131,6 @@ export default function TopNavigation({
   children,
 }: TopNavigationProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  // Menu geopend via Zoeken onderin: dan is alleen Zoeken actief (niet ook de pagina eronder).
-  const [openedForSearch, setOpenedForSearch] = useState(false);
-  const searching = menuOpen && openedForSearch;
-  // De balk onderin kan pas na het laden op de pagina worden gezet.
-  const [portalReady, setPortalReady] = useState(false);
-  useEffect(() => { setPortalReady(true); }, []);
 
   const menuId = useId();
 
@@ -190,8 +182,7 @@ export default function TopNavigation({
 
   const items: NavigationItem[] = [
     {
-      label: 'Tips',
-      inTabBar: true,
+      label: 'Aanbevolen',
       active:
         libraryActive &&
         libraryView === 'discover' &&
@@ -205,7 +196,6 @@ export default function TopNavigation({
       count: watchlistCount,
       countLabel: `${watchlistCount} films`,
       quietCount: true,
-      inTabBar: true,
     },
     {
       label: 'Gezien',
@@ -219,7 +209,6 @@ export default function TopNavigation({
     },
     {
       label: 'Vrienden',
-      inTabBar: true,
       active: friendsActive,
       action: onOpenFriends,
       count: friendRequestCount > 0 ? friendRequestCount : undefined,
@@ -227,7 +216,6 @@ export default function TopNavigation({
     },
     {
       label: 'Samen kijken',
-      inTabBar: true,
       active: watchTogetherActive,
       action: onOpenWatchTogether,
     },
@@ -274,7 +262,7 @@ export default function TopNavigation({
           className="fm-menu-toggle"
           aria-controls={menuId}
           aria-expanded={menuOpen}
-          onClick={() => { setOpenedForSearch(false); setMenuOpen((open) => !open); }}
+          onClick={() => setMenuOpen((open) => !open)}
         >
           <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span>
           {menuOpen ? 'Sluiten' : 'Menu'}
@@ -303,7 +291,7 @@ export default function TopNavigation({
               <button
                 key={item.label}
                 type="button"
-                className={`fm-nav-button${item.inTabBar ? ' fm-nav-in-tabbar' : ''}`}
+                className="fm-nav-button"
                 aria-current={item.active ? 'page' : undefined}
                 onClick={() => navigate(item.action)}
               >
@@ -389,54 +377,11 @@ export default function TopNavigation({
       </div>
 
       {/* Menu open: de pagina eronder donker maken, zodat het menu duidelijk los staat (tikken sluit het). */}
-      {portalReady && menuOpen && createPortal(
+      {/* Het menu gaat pas open na een tik, dus document bestaat dan altijd. */}
+      {menuOpen && createPortal(
         <div aria-hidden="true" className="fm-menu-backdrop fixed inset-0 z-30 bg-[#06111c]/65" onClick={() => setMenuOpen(false)} />,
         document.body)}
 
-      {/* Telefoon: vaste balk onderin met de belangrijkste pagina's en zoeken.
-          Buiten de kop geplaatst (portal), anders blijft hij aan de kop vastzitten in plaats van onderin het scherm. */}
-      {portalReady && createPortal(
-      <nav aria-label="Snelmenu" className="fixed inset-x-0 bottom-0 z-40 border-t border-sky-200/15 bg-[#132c43]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-        <ul className="grid grid-cols-5">
-          {[
-            { label: 'Tips', icon: '🏠', item: items[0] },
-            { label: 'Watchlist', icon: '🔖', item: items[1] },
-            { label: 'Zoeken', icon: '🔎', item: null },
-            { label: 'Vrienden', icon: '👯', item: items[4] },
-            { label: 'Samen', icon: '🍿', item: items[5] },
-          ].map(({ label, icon, item }) => {
-            const active = item ? item.active && !searching : searching;
-            return (
-              <li key={label}>
-                <button
-                  type="button"
-                  aria-current={active && item ? 'page' : undefined}
-                  onClick={() => {
-                    if (item) {
-                      navigate(item.action);
-                      return;
-                    }
-                    // Zoeken zit in het menu: open het en zet de cursor meteen in het zoekveld.
-                    if (searching) { setMenuOpen(false); return; }
-                    setOpenedForSearch(true);
-                    setMenuOpen(true);
-                    window.setTimeout(() => {
-                      root.current?.querySelector<HTMLInputElement>('input[type="search"], input[type="text"]')?.focus();
-                    }, 60);
-                  }}
-                  className={`relative flex w-full flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition ${active ? 'text-white' : 'text-sky-100/70'}`}
-                >
-                  {active && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-rose-400" />}
-                  <span aria-hidden="true" className="text-lg leading-none">{icon}</span>
-                  {label}
-                  {item?.count ? <span className={`absolute right-[18%] top-1 rounded-full px-1.5 text-[9px] font-bold leading-4 ${item.quietCount ? 'bg-sky-100/15 text-sky-50/85' : 'bg-rose-500 text-white'}`}>{item.count}</span> : null}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>,
-      document.body)}
     </header>
   );
 }

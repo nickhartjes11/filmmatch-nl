@@ -78,7 +78,18 @@ function mostWatchedPerson(films: Movie[], credits: (film: Movie) => readonly st
   return [...people.values()].sort((a, b) => b.films.length - a.films.length || a.name.localeCompare(b.name, 'nl'))[0];
 }
 
-function ProfilePosters({ films, onSelect }: { films: Movie[]; onSelect: (id: number) => void }) {
+// Een emoji per genre (namen zoals TMDB ze in het Nederlands geeft, plus een paar varianten).
+const GENRE_EMOJI: Record<string, string> = {
+  actie: '💥', avontuur: '🗺️', animatie: '🎨', komedie: '😂', misdaad: '🕵️', documentaire: '🎥',
+  drama: '🎭', familie: '👨‍👩‍👧', fantasy: '🧙', fantasie: '🧙', historisch: '🏛️', geschiedenis: '🏛️',
+  horror: '👻', muziek: '🎵', mysterie: '🔍', romantiek: '💕', sciencefiction: '🚀', 'science fiction': '🚀',
+  thriller: '🔪', oorlog: '🪖', western: '🤠', televisiefilm: '📺', 'tv film': '📺',
+};
+function genreEmoji(name: string) {
+  return GENRE_EMOJI[personKey(name)] ?? '🎬';
+}
+
+function ProfilePosters({ films, onSelect, ratings }: { films: Movie[]; onSelect: (id: number) => void; ratings?: ReadonlyMap<number, number> }) {
   return (
     <div className="flex gap-3 overflow-x-auto p-1">
       {films.map((film) => (
@@ -87,6 +98,7 @@ function ProfilePosters({ films, onSelect }: { films: Movie[]; onSelect: (id: nu
             {film.poster_path && <Image src={film.poster_path.startsWith('/') ? `https://image.tmdb.org/t/p/w342${film.poster_path}` : film.poster_path} alt="" fill unoptimized sizes="112px" className="object-cover transition motion-safe:group-hover:scale-105" />}
           </span>
           <span className="mt-1.5 block line-clamp-2 text-xs font-semibold">{film.title}</span>
+          {ratings?.has(film.id) && <span className="mt-0.5 block text-xs font-bold tabular-nums text-amber-200">{ratings.get(film.id)!.toFixed(1).replace('.', ',')}</span>}
         </button>
       ))}
     </div>
@@ -162,14 +174,15 @@ export default function ProfileView({
   const banner = ranked.find(({ film }) => film.backdrop_path?.trim());
   const bannerFilm = banner?.film ?? (ranked.length === 0 ? watched.find((film) => film.backdrop_path?.trim()) : undefined);
   const backdrop = bannerFilm?.backdrop_path;
-  const genreRatings = new Map<string, { name: string; total: number; count: number }>();
+  const genreRatings = new Map<string, { name: string; total: number; count: number; films: Array<{ film: Movie; rating: number }> }>();
   for (const { film, rating } of rated) {
     const filmGenres = watchedCredits?.[film.id]?.genres;
     const uniqueGenres = new Map((filmGenres?.length ? filmGenres : film.genres ?? []).filter((genre) => genre.trim()).map((genre) => [personKey(genre), genre.trim()]));
     for (const [key, name] of uniqueGenres) {
-      const entry = genreRatings.get(key) ?? { name, total: 0, count: 0 };
+      const entry = genreRatings.get(key) ?? { name, total: 0, count: 0, films: [] };
       entry.total += rating;
       entry.count += 1;
+      entry.films.push({ film, rating });
       genreRatings.set(key, entry);
     }
   }
@@ -245,12 +258,29 @@ export default function ProfileView({
               <h2 id="profile-best-genres" className="text-lg font-black tracking-tight">Jouw filmsmaak</h2>
               {topGenres.length ? (
                 <ul className="space-y-3">
-                  {topGenres.map(({ name, count, total }) => (
-                    <li key={name} className="flex items-center justify-between gap-3 rounded-xl bg-[#102d46] px-4 py-3">
-                      <div><strong className="block">{name}</strong><span className="text-xs text-sky-100/75">{count} beoordeelde films</span></div>
-                      <span className="text-xl font-black tabular-nums text-amber-200">{formatRating(total / count)}</span>
-                    </li>
-                  ))}
+                  {topGenres.map(({ name, count, total, films }) => {
+                    // Openklappen: de films binnen dit genre, jouw hoogste cijfer eerst.
+                    const sorted = [...films].sort((a, b) => b.rating - a.rating);
+                    return (
+                      <li key={name}>
+                        <details className="group rounded-xl bg-[#102d46]">
+                          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 focus-visible:outline-2 focus-visible:outline-sky-300 [&::-webkit-details-marker]:hidden">
+                            <span className="flex min-w-0 items-center gap-3">
+                              <span aria-hidden="true" className="text-2xl leading-none">{genreEmoji(name)}</span>
+                              <span className="min-w-0"><strong className="block">{name}</strong><span className="text-xs text-sky-100/75">{count} beoordeelde films</span></span>
+                            </span>
+                            <span className="flex items-center gap-3">
+                              <span className="text-xl font-black tabular-nums text-amber-200">{formatRating(total / count)}</span>
+                              <span aria-hidden="true" className="text-sky-100/80 group-open:rotate-180">⌄</span>
+                            </span>
+                          </summary>
+                          <div className="border-t border-sky-200/15 p-2">
+                            <ProfilePosters films={sorted.map(({ film }) => film)} ratings={new Map(sorted.map(({ film, rating }) => [film.id, rating]))} onSelect={onSelectMovieSpotlight} />
+                          </div>
+                        </details>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : <p className="text-sm text-sky-100/80">Beoordeel minstens drie films binnen een genre om het hier terug te zien.</p>}
             </section>

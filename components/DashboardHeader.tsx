@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import Image from 'next/image';
 import type { DiscoveryMode } from './types';
 
@@ -75,7 +75,18 @@ export default function DashboardHeader({
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query, selectedPerson]);
 
-  const close = () => { setFocused(false); setActiveIndex(-1); setPersonSearchFocused(false); };
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (blurTimer.current) clearTimeout(blurTimer.current); }, []);
+  const close = () => {
+    if (blurTimer.current) { clearTimeout(blurTimer.current); blurTimer.current = null; }
+    setFocused(false); setActiveIndex(-1); setPersonSearchFocused(false);
+  };
+  // Op een iPhone verliest het zoekveld al bij het aantikken van een naam de focus. Sluit de lijst
+  // dan pas even later, anders verdwijnt hij onder je vinger en komt de tik nergens aan.
+  const closeAfterBlur = () => {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    blurTimer.current = setTimeout(close, 250);
+  };
   const choose = (person: PersonSearchResult) => { selectPerson(person); close(); };
   const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && suggestions.length > 0) {
@@ -101,7 +112,7 @@ export default function DashboardHeader({
       <input type="search" role="combobox" value={searchQuery} placeholder={placeholder}
         aria-label="Zoek een film, acteur of regisseur" aria-autocomplete="list" aria-expanded={open}
         aria-controls={open ? listId : undefined} aria-activedescendant={activePerson ? `${listId}-${activePerson.id}` : undefined}
-        onFocus={() => { setFocused(true); setPersonSearchFocused(true); }} onBlur={close} onKeyDown={handleKeyDown}
+        onFocus={() => { if (blurTimer.current) clearTimeout(blurTimer.current); setFocused(true); setPersonSearchFocused(true); }} onBlur={closeAfterBlur} onKeyDown={handleKeyDown}
         onChange={(event) => {
           setResult({ query: '', people: [] }); setActiveIndex(-1);
           setFocused(true); setPersonSearchFocused(true);
@@ -114,7 +125,7 @@ export default function DashboardHeader({
       <p id={`${listId}-label`}>Acteurs &amp; regisseurs</p>
       <ul id={listId} role="listbox" aria-labelledby={`${listId}-label`}>
         {suggestions.map((person, index) => <li key={person.id} id={`${listId}-${person.id}`} role="option" aria-selected={activeIndex === index}
-          onPointerDown={(event) => event.preventDefault()} onClick={() => choose(person)}>
+          onPointerDown={(event) => event.preventDefault()} onMouseDown={(event) => event.preventDefault()} onClick={() => choose(person)}>
           <span className="fm-person-avatar">
             {person.profile_path ? <Image src={`https://image.tmdb.org/t/p/w92${person.profile_path}`} alt="" width={34} height={34} unoptimized /> : person.name.slice(0, 1)}
           </span>

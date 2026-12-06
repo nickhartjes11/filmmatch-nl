@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import StreamingLogo from './StreamingLogo';
 import FilmAvatar, { FILM_AVATARS, findFilmAvatar } from './FilmAvatar';
 import { InstallAppCard } from './InstallApp';
+import NotificationSettings from './NotificationSettings';
 import type { Movie, MovieRating, StreamingPlatform } from './types';
 
 interface PersonSearchResult {
@@ -391,6 +392,8 @@ export default function ProfileView({
             </fieldset>
           </section>
         </div>
+
+        <NotificationSettings className={card} />
 
         <InstallAppCard className={card} />
 

@@ -1312,6 +1312,7 @@ function FilmMatchApp() {
   };
 
   const selectPerson = (person: PersonSearchResult) => {
+    if (currentView !== 'dashboard') setCurrentView('dashboard');
     if (libraryView !== 'discover') {
       setPreviousLibraryView(libraryView);
       setLibraryView('discover');

@@ -321,7 +321,18 @@ export default function TopNavigation({
             ))}
           </nav>
 
-          <div className="fm-search-slot">{children}</div>
+          {/* Een acteur of regisseur gekozen, of Enter in het zoekveld: menu dicht, zodat je de resultaten ziet. */}
+          <div
+            className="fm-search-slot"
+            onClick={(event) => {
+              if (event.target instanceof Element && event.target.closest('[role="option"]')) setMenuOpen(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && event.target instanceof HTMLInputElement) setMenuOpen(false);
+            }}
+          >
+            {children}
+          </div>
 
         <div
           className="fm-platforms"

@@ -478,7 +478,9 @@ const CDN_CACHE_CONTROL = 'public, max-age=0, s-maxage=3600, stale-while-revalid
 // meteen tonen terwijl Vercel op de achtergrond de nieuwe versie ophaalt.
 const PERSON_CDN_CACHE_CONTROL = 'public, max-age=0, s-maxage=86400, stale-while-revalidate=604800';
 // Zo lang gebruiken we bewaarde filmgegevens op een acteurpagina, ook als de film niet op een dienst staat.
-const PERSON_MOVIE_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
+// Oude films die nergens te streamen zijn veranderen zelden; komt er een op een dienst, dan ziet de
+// nachtelijke catalogus dat en staat hij meteen goed in je tips.
+const PERSON_MOVIE_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 
 export async function GET(request: Request) {
   const response = await handleGet(request);

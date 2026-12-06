@@ -31,10 +31,21 @@ export function createAdminClient(): SupabaseClient | null {
   return createClient(url, serviceKey, { auth: { persistSession: false } });
 }
 
-// Zet een melding in het logboek. Geeft false terug als deze melding al eens verstuurd is.
-export async function claimNotification(admin: SupabaseClient, recipient: string, kind: string, ref: string): Promise<boolean> {
+// Zet een melding in het logboek. Geeft false terug als deze melding al verstuurd is.
+// Met cooldownHours mag dezelfde melding na die tijd opnieuw (bijv. een nieuw vriendverzoek na intrekken).
+export async function claimNotification(admin: SupabaseClient, recipient: string, kind: string, ref: string, cooldownHours?: number): Promise<boolean> {
   const { error } = await admin.from('push_log').insert({ recipient, kind, ref });
-  return !error;
+  if (!error) return true;
+  if (!cooldownHours) return false;
+  const cutoff = new Date(Date.now() - cooldownHours * 3600_000).toISOString();
+  const { data } = await admin.from('push_log').update({ sent_at: new Date().toISOString() })
+    .eq('recipient', recipient).eq('kind', kind).eq('ref', ref).lt('sent_at', cutoff).select('ref');
+  return Boolean(data?.length);
+}
+
+// Haalt een melding weer uit het logboek, bijv. als er geen enkel toestel was om hem naar te sturen.
+export async function releaseNotification(admin: SupabaseClient, recipient: string, kind: string, ref: string): Promise<void> {
+  await admin.from('push_log').delete().eq('recipient', recipient).eq('kind', kind).eq('ref', ref);
 }
 
 // Stuurt een melding naar alle toestellen van één gebruiker. Verlopen toestellen worden opgeruimd.

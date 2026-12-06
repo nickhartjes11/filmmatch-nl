@@ -1319,6 +1319,14 @@ function FilmMatchApp() {
     }
     setSelectedPerson(person);
     setSearchQuery(person.name);
+    // Net als bij een klik op een acteur bij een film: geopende film sluiten en naar boven,
+    // zodat je meteen de films van deze persoon ziet (ook als je al naar beneden was gescrold).
+    setSpotlightMovieId(null);
+    setSelectedSpotlightMovie(null);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      document.querySelector('.dashboard-content')?.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   const filteredMovies = useMemo(() => {

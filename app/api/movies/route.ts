@@ -446,10 +446,12 @@ async function withMissingCredits<T extends CreditsFields>(movies: T[], apiKey: 
   }));
   if (supabase && found.size) {
     // Alleen deze twee kolommen bijwerken; de rest van de catalogusrij blijft zoals hij is.
-    void supabase
+    const db = supabase;
+    void Promise.all([...found].map(([id, credits]) => db
       .from('cached_movies')
-      .upsert([...found].map(([id, credits]) => ({ id, director: credits.director, cast_members: credits.cast })), { onConflict: 'id' })
-      .then(({ error }) => { if (error) console.warn('Regisseur en cast opslaan mislukt:', error.message); });
+      .update({ director: credits.director, cast_members: credits.cast })
+      .eq('id', id)
+      .then(({ error }) => { if (error) console.warn('Regisseur en cast opslaan mislukt:', error.message); })));
   }
   return movies.map((movie) => {
     const credits = found.get(movie.id);
@@ -827,7 +829,7 @@ async function handleGet(request: Request) {
         .map((id) => cachedMap.get(id))
         .filter((movie) => movie !== undefined && movie !== null);
 
-      const { movies: ratedMovieList, ratings } = await applyImdbRatings(resultList, omdbKey);
+      const { movies: ratedMovieList, ratings } = await applyImdbRatings(await withMissingCredits(resultList, apiKey), omdbKey);
       const ratedMovies = await withReadableTitles(ratedMovieList, apiKey);
       saveCachedMovies(ratedMovies.filter((movie) => missingIds.includes(movie.id)));
       return NextResponse.json({ movies: await withImdbVotes(await withRuntimeAndLanguage(ratedMovies, apiKey), ratings) });
@@ -1201,7 +1203,7 @@ async function handleGet(request: Request) {
       page: Number(page),
       totalPages,
       ...(didYouMean ? { didYouMean } : {}),
-      movies: await withImdbVotes(finalMovies, imdbRatings),
+      movies: await withImdbVotes(await withMissingCredits(finalMovies, apiKey), imdbRatings),
     });
   } catch {
     return NextResponse.json({ error: 'Interne serverfout' }, { status: 500 });

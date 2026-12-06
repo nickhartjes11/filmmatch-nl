@@ -15,7 +15,6 @@ import {
 import { avatarGradient, formatRating, useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
 import { MovieCard } from './MovieGrid';
 import type { FriendActivityItem, Movie } from './types';
-import { filmRuntimeLabel, formatFilmLanguage } from './filmRuntime';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 
@@ -866,15 +865,14 @@ export default function FriendActivityPage({
                   const movie = resolveMovie(item);
                   const mine = myRatings[item.movieId];
                   const inWatchlist = myWatchlistIds.includes(item.movieId);
-                  const seen = watchedSet.has(item.movieId) || mine !== undefined;
-                  const meta = [movie.release_date?.split('-')[0], movie.genres?.slice(0, 2).join(', '), filmRuntimeLabel(movie), formatFilmLanguage(movie.original_language)].filter(Boolean).join(' · ');
                   return (
                     <li key={item.id} className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-white/5 sm:gap-4 sm:px-4">
                       <button type="button" onClick={() => openActivity(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 sm:gap-4">
                         <Poster path={movie.poster_path} className="h-[4.5rem] w-12" />
                         <span className="min-w-0 flex-1">
-                          {/* Titel op een eigen regel (die mag worden ingekort), het cijfer eronder: zo blijft het altijd zichtbaar. */}
-                          <strong className="block truncate text-[0.9375rem] font-bold text-white">{movie.title}</strong>
+                          {/* Volledige titel (loopt door op een volgende regel), het cijfer eronder.
+                              Jaar, genre en speelduur zie je als je de film opent. */}
+                          <strong className="block break-words text-[0.9375rem] font-bold leading-snug text-white">{movie.title}</strong>
                           <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-sky-50">
                             <span className="min-w-0 truncate">
                               {showNames || !activeFriend
@@ -884,10 +882,7 @@ export default function FriendActivityPage({
                             {item.rating > 0 && (
                               <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-extrabold ${ratingColors(item.rating)}`}>{formatRating(item.rating)}</span>
                             )}
-                          </span>
-                          <span className="mt-1 block truncate text-xs text-sky-100/65">
-                            {meta}{meta ? ' · ' : ''}{formatElapsedTime(item.minutesAgo)}
-                            {typeof movie.match_percentage === 'number' && !seen ? ` · ${movie.match_percentage}% match voor jou` : ''}
+                            <span className="shrink-0 text-xs text-sky-100/60">· {formatElapsedTime(item.minutesAgo).toLocaleLowerCase()}</span>
                           </span>
                         </span>
                       </button>

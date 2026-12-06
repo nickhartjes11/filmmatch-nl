@@ -398,6 +398,28 @@ const CATALOG_GENRE_ALIASES: Record<string, string[]> = {
   Televisiefilm: ['TV Film', 'Tv-film'],
 };
 
+// Bioscooplijsten die de nachtelijke taak (/api/cron/cinema) klaarzet. Na zoveel tijd zijn ze te oud
+// (bijvoorbeeld als de taak een nacht mislukte) en halen we de lijst weer live op.
+const CINEMA_LIST_MAX_AGE_MS = 36 * 60 * 60 * 1000;
+
+// Eén bioscooppagina uit de database, of null als die er (nog) niet is: dan live ophalen bij TMDB.
+async function readCinemaList(mode: 'now' | 'upcoming', page: number): Promise<{ movies: unknown[]; totalPages: number } | null> {
+  if (!supabase || !Number.isSafeInteger(page) || page < 1) return null;
+  try {
+    const { data, error } = await supabase
+      .from('cinema_lists')
+      .select('movies, total_pages, updated_at')
+      .eq('mode', mode)
+      .eq('page', page)
+      .maybeSingle();
+    if (error || !data || !Array.isArray(data.movies)) return null;
+    if (Date.now() - Date.parse(data.updated_at) > CINEMA_LIST_MAX_AGE_MS) return null;
+    return { movies: data.movies, totalPages: Number(data.total_pages) || 1 };
+  } catch {
+    return null;
+  }
+}
+
 interface CatalogRequest {
   providers: string[];
   genres: string[];
@@ -531,6 +553,11 @@ async function handleGet(request: Request) {
   const nowPlaying = searchParams.get('nowPlaying') === 'true';
   const upcoming = searchParams.get('upcoming') === 'true';
   const cinemaList = nowPlaying || upcoming;
+  // Bioscoop: eerst de lijst van vannacht. fresh=1 (gebruikt door de nachtelijke taak zelf) haalt live op.
+  if (cinemaList && searchParams.get('fresh') !== '1') {
+    const stored = await readCinemaList(upcoming ? 'upcoming' : 'now', Number.parseInt(page, 10));
+    if (stored) return NextResponse.json({ page: Number(page), totalPages: stored.totalPages, movies: stored.movies });
+  }
   const sortBy = searchParams.get('sortBy');
   // "Kort & goed": alleen films tot zoveel minuten (60-180), met genoeg stemmen.
   const shortParam = Number.parseInt(searchParams.get('short') || '', 10);

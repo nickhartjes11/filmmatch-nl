@@ -5,6 +5,10 @@
       "schedule": "0 3 * * *"
     },
     {
+      "path": "/api/cron/cinema",
+      "schedule": "30 3 * * *"
+    },
+    {
       "path": "/api/cron/imdb",
       "schedule": "0 5 * * *"
     },

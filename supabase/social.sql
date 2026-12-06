@@ -19,6 +19,8 @@
 -- ---------------------------------------------------------------------------
 alter table public.profiles
   add column if not exists avatar_id text,
+  -- Titel, poster en genres van films uit de registratie, zodat het profiel ze kan tonen.
+  add column if not exists taste_movie_metadata jsonb not null default '{}'::jsonb,
   add column if not exists disliked_movie_ids bigint[] not null default '{}',
   add column if not exists unseen_movie_ids bigint[] not null default '{}',
   add column if not exists notify_friends boolean not null default true,

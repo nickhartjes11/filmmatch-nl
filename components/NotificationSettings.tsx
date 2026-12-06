@@ -91,7 +91,6 @@ export default function NotificationSettings({ className = '' }: { className?: s
       const response = await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription }) });
       if (!response.ok) throw new Error();
       setDevice('on');
-      setMessage('Meldingen staan aan op dit toestel. 🎉');
     } catch {
       setMessage('Meldingen aanzetten is niet gelukt. Probeer het opnieuw.');
     } finally {
@@ -110,7 +109,6 @@ export default function NotificationSettings({ className = '' }: { className?: s
         await subscription.unsubscribe();
       }
       setDevice('off');
-      setMessage('Meldingen staan uit op dit toestel.');
     } finally {
       setBusy(false);
     }
@@ -131,7 +129,7 @@ export default function NotificationSettings({ className = '' }: { className?: s
   const deviceText: Record<Exclude<DeviceState, 'loading'>, string> = {
     'unsupported': 'Deze browser ondersteunt geen meldingen. Gebruik FilmMatch als app op je telefoon.',
     'needs-install': 'Op iPhone werken meldingen alleen als FilmMatch op je beginscherm staat.',
-    'off': 'Krijg een seintje bij vriendverzoeken en als een film van je watchlist op jouw dienst komt.',
+    'off': 'Seintje bij vriendverzoeken en als een watchlist-film op jouw dienst komt.',
     'on': 'Meldingen staan aan op dit toestel.',
     'blocked': 'Je hebt meldingen voor FilmMatch geblokkeerd. Zet ze weer aan in de instellingen van je telefoon of browser.',
   };
@@ -143,22 +141,22 @@ export default function NotificationSettings({ className = '' }: { className?: s
 
   return (
     <section aria-labelledby="notifications-title" className={className}>
-      <div className="flex flex-wrap items-center gap-4">
-        <span aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[#102d46] text-3xl">🔔</span>
+      <div className="flex items-start gap-3">
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#102d46] text-xl">🔔</span>
         <div className="min-w-0 flex-1">
-          <h2 id="notifications-title" className="text-lg font-black tracking-tight">Meldingen</h2>
-          <p className="text-sm text-sky-100/80">{deviceText[device]}</p>
+          <h2 id="notifications-title" className="text-base font-black tracking-tight">Meldingen</h2>
+          <p className="text-sm leading-snug text-sky-100/80">{deviceText[device]}</p>
+          {device === 'off' && <button type="button" disabled={busy} onClick={() => void turnOn()} className="mt-3 rounded-full bg-rose-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-400 disabled:opacity-60">Meldingen aanzetten</button>}
+          {device === 'on' && <button type="button" disabled={busy} onClick={() => void turnOff()} className="mt-3 rounded-full border border-sky-200/25 px-4 py-2 text-xs font-bold text-sky-50 transition hover:bg-sky-200/15 disabled:opacity-60">Uitzetten</button>}
+          {device === 'needs-install' && <button type="button" onClick={() => setShowIos(true)} className="mt-3 rounded-full bg-rose-500 px-4 py-2 text-xs font-bold text-white">Zo werkt het</button>}
         </div>
-        {device === 'off' && <button type="button" disabled={busy} onClick={() => void turnOn()} className="rounded-full bg-rose-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-400 disabled:opacity-60">Meldingen aanzetten</button>}
-        {device === 'on' && <button type="button" disabled={busy} onClick={() => void turnOff()} className="rounded-full border border-sky-200/25 px-4 py-2 text-xs font-bold text-sky-50 transition hover:bg-sky-200/15 disabled:opacity-60">Uitzetten</button>}
-        {device === 'needs-install' && <button type="button" onClick={() => setShowIos(true)} className="rounded-full bg-rose-500 px-4 py-2 text-xs font-bold text-white">Zo werkt het</button>}
       </div>
 
       {device === 'on' && (
-        <ul className="mt-4 space-y-2">
+        <ul className="mt-3 space-y-2">
           {options.map((option) => (
             <li key={option.key}>
-              <button type="button" role="switch" aria-checked={prefs[option.key]} onClick={() => void togglePref(option.key)} className="flex w-full items-center gap-3 rounded-xl bg-[#102d46] px-4 py-3 text-left">
+              <button type="button" role="switch" aria-checked={prefs[option.key]} onClick={() => void togglePref(option.key)} className="flex w-full items-center gap-3 rounded-xl bg-[#102d46] px-3 py-2.5 text-left">
                 <span className="min-w-0 flex-1"><strong className="block text-sm">{option.label}</strong><span className="text-xs text-sky-100/75">{option.hint}</span></span>
                 <span aria-hidden="true" className={'relative h-6 w-11 shrink-0 rounded-full transition ' + (prefs[option.key] ? 'bg-rose-500' : 'bg-sky-200/25')}>
                   <span className={'absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ' + (prefs[option.key] ? 'left-[1.375rem]' : 'left-0.5')} />

@@ -168,20 +168,20 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
  
   return (
     <section aria-labelledby="install-app-title" className={className}>
-      <div className="flex flex-wrap items-center gap-4">
+      <div className="flex items-start gap-3">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/icon-192.png" alt="" className="h-14 w-14 shrink-0 rounded-2xl" />
+        <img src="/icons/icon-192.png" alt="" className="h-10 w-10 shrink-0 rounded-xl" />
         <div className="min-w-0 flex-1">
-          <h2 id="install-app-title" className="text-lg font-black tracking-tight">📲 FilmMatch als app</h2>
-          <p className="text-sm text-sky-100/80">
-            {standalone ? 'Je gebruikt FilmMatch al als app. Top!' : 'Zet FilmMatch op het beginscherm van je telefoon, dan open je hem met één tik.'}
+          <h2 id="install-app-title" className="text-base font-black tracking-tight">FilmMatch als app</h2>
+          <p className="text-sm leading-snug text-sky-100/80">
+            {standalone ? 'Je gebruikt FilmMatch al als app. Top!' : 'Zet FilmMatch op je beginscherm, dan open je hem met één tik.'}
           </p>
+          {!standalone && (
+            <button type="button" onClick={() => void onInstall()} className="mt-3 rounded-full bg-rose-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-400">
+              {ios ? 'Zo werkt het' : canPrompt ? 'Installeren' : 'Hoe werkt het?'}
+            </button>
+          )}
         </div>
-        {!standalone && (
-          <button type="button" onClick={() => void onInstall()} className="rounded-full bg-rose-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-400">
-            {ios ? 'Zo werkt het' : canPrompt ? 'Installeren' : 'Hoe werkt het?'}
-          </button>
-        )}
       </div>
       {message && <p role="status" className="mt-3 text-sm text-sky-100/85">{message}</p>}
       {showIos && <IosInstallDialog onClose={() => setShowIos(false)} />}

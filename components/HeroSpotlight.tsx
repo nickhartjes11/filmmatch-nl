@@ -450,7 +450,7 @@ export default function HeroSpotlight({
             </p>}
 
             {/* Regisseur & Cast (klikbaar) */}
-            <div className="hidden flex-wrap items-center gap-x-4 gap-y-1.5 pt-0.5 text-[0.8125rem] sm:flex">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-xs sm:gap-x-4 sm:gap-y-1.5 sm:text-[0.8125rem]">
               {displayedMovie.director && (
                 <div className="flex items-center gap-1.5">
                   <span className="text-sky-100/80">Regie:</span>
@@ -468,7 +468,7 @@ export default function HeroSpotlight({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-sky-100/80">Cast:</span>
                   {displayedMovie.cast.slice(0, 4).map((actor, idx) => (
-                    <span key={actor} className="inline-flex items-center">
+                    <span key={actor} className={`items-center ${idx >= 2 ? 'hidden sm:inline-flex' : 'inline-flex'}`}>
                       <button
                         type="button"
                         onClick={() => onSelectPerson?.(actor, 'Acting')}
@@ -477,7 +477,7 @@ export default function HeroSpotlight({
                         {actor}
                       </button>
                       {idx < Math.min(displayedMovie.cast!.length, 4) - 1 && (
-                        <span className="text-sky-100/80 ml-1">,</span>
+                        <span className={`text-sky-100/80 ml-1 ${idx >= 1 ? 'hidden sm:inline' : ''}`}>,</span>
                       )}
                     </span>
                   ))}

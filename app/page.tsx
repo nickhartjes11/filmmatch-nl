@@ -5,9 +5,8 @@ import { isAuthRetryableFetchError, type User } from '@supabase/supabase-js';
 import LandingView from '../components/LandingView';
 import SiteFooter from '../components/SiteFooter';
 import RegisterFlow from '../components/RegisterFlow';
-import { ONBOARDING_MOVIES, canFinishTasteSelection, toOnboardingMovie, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
+import { ONBOARDING_MOVIES as ONBOARDING_FAVORITES, canFinishTasteSelection, toOnboardingMovie, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
 import ProfileView from '../components/ProfileView';
-import LibraryBannerArt from '../components/LibraryBannerArt';
 import DashboardHeader from '../components/DashboardHeader';
 import FriendActivityPage from '../components/FriendActivityPage';
 import WatchTogetherPage from '../components/WatchTogetherPage';
@@ -16,170 +15,24 @@ import AuthPage from '../components/AuthPage';
 import MovieGrid from '../components/MovieGrid';
 import MovieRatingDialog from '../components/MovieRatingDialog';
 import TopNavigation from '../components/Topnavigation';
-import type { DiscoveryMode, FriendActivityItem, LibraryView, Movie, MovieRating, StreamingPlatform } from '../components/types';
+import type { DiscoveryMode, FriendActivityItem, LibraryView, Movie, MovieRating } from '../components/types';
 import FriendPicksRail from '../components/FriendPicksRail';
 import { InstallAppBanner } from '../components/InstallApp';
+import LocalRegistrationPreview from '../components/LocalRegistrationPreview';
+import PersonHeader from '../components/PersonHeader';
+import { LibraryBanner, LibrarySortControls } from '../components/LibraryBanner';
 import { useFriendRatings } from '../lib/friends/useFriendData';
+import { groupFriendRatingsByMovie } from '../lib/friends/friendInsights';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateMatchScore, type MatchPreferences, type MovieTasteSignals, type RatedMovieTasteSignals } from '@/lib/recommendations/matchScore';
-import { pickDiverseSeeds } from '@/lib/recommendations/diversity';
-
-interface MovieApiResult extends Partial<Movie> {
-  id: number;
-  title: string;
-  vote_average?: number;
-  imdb_rating?: string | number;
-  imdbRating?: string | number;
-}
-
-interface PersonSearchResult {
-  id: number;
-  name: string;
-  known_for_department: string;
-  profile_path: string | null;
-  birthday?: string | null;
-  biography?: string;
-  place_of_birth?: string | null;
-}
-
-function calculateAge(birthday?: string | null): number | null {
-  if (!birthday) return null;
-  const date = new Date(`${birthday}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return null;
-  const today = new Date();
-  let age = today.getFullYear() - date.getFullYear();
-  const passed = today.getMonth() > date.getMonth() || (today.getMonth() === date.getMonth() && today.getDate() >= date.getDate());
-  if (!passed) age -= 1;
-  return age >= 0 ? age : null;
-}
-
-interface MovieTasteMetadata extends MovieTasteSignals {
-  title?: string;
-  poster_path?: string;
-  year?: string;
-  release_date: string;
-  runtime_minutes: number | null;
-}
-
-type AppView = 'landing' | 'register' | 'login' | 'dashboard' | 'profile' | 'activity' | 'friends' | 'watch-together';
-
-function mapMovieResults(list: MovieApiResult[]): Movie[] {
-  return (list || []).map((movie) => {
-    const genres = Array.isArray(movie.genres) ? movie.genres : [];
-    const imdbRating = movie.imdb_rating ?? movie.imdbRating;
-    const hasImdbRating = imdbRating !== undefined && Number.isFinite(Number(imdbRating)) && Number(imdbRating) > 0;
-
-    return {
-      ...movie,
-      ...(hasImdbRating ? { rating: String(imdbRating), rating_source: 'IMDb' } : {}),
-      id: movie.id,
-      title: movie.title || 'Onbekende titel',
-      overview: movie.overview || '',
-      poster_path: movie.poster_path || '',
-      backdrop_path: movie.backdrop_path || '',
-      release_date: movie.release_date || '',
-      runtime: movie.runtime || (movie.runtime_minutes ? `${movie.runtime_minutes}m` : undefined),
-      genres,
-      providers: Array.isArray(movie.providers) ? movie.providers : [],
-      friend_recommendation: undefined,
-    };
-  });
-}
-
-const TARGET_DISCOVERY_COUNT = 25;
-// Voor hoeveel van je best beoordeelde films we TMDB-aanbevelingen ophalen.
-const MAX_RECOMMENDATION_SEEDS = 6;
-
-function matchesDiscoveryFilters(
-  movie: Movie,
-  selectedPlatforms: string[],
-  minimumImdbRating: number,
-  releaseYearBefore: number | null,
-  maxRuntimeMinutes: number | null,
-  isCinema = false
-): boolean {
-  const year = Number.parseInt(movie.release_date?.slice(0, 4) || '', 10);
-  const matchesPlatform = isCinema || selectedPlatforms.length === 0 ||
-    Boolean(movie.providers?.some((p) => selectedPlatforms.includes(p.provider_name)));
-  const matchesImdb = minimumImdbRating === 0 || (
-    movie.rating_source === 'IMDb' && Number.parseFloat(movie.rating || '0') >= minimumImdbRating
-  );
-  const matchesYear = releaseYearBefore === null || !Number.isFinite(year) || year <= releaseYearBefore;
-  const matchesRuntime = maxRuntimeMinutes === null || !movie.runtime_minutes || movie.runtime_minutes <= maxRuntimeMinutes;
-
-  return matchesPlatform && matchesImdb && matchesYear && matchesRuntime;
-}
-
-const FIVE_PLATFORMS: StreamingPlatform[] = [
-  { name: 'Netflix', logo_path: '/pbpMk2JmcoNnQwx5JGpXngfoWtp.jpg', id: 8, mark: 'N', color: '#e50914' },
-  { name: 'Prime Video', logo_path: '/gMZdpavHmxFNnLpMHwVxfqeux2g.png', id: 119, mark: 'P', color: '#1769aa' },
-  { name: 'Disney+', logo_path: '/5eZ872CghnHFLB1j8grszbrx0dx.png', id: 337, mark: 'D+', color: '#172b73' },
-  { name: 'HBO Max', logo_path: '/skypuy7SXuugIQeYg0IglmzoKaS.png', id: 1899, mark: 'H', color: '#5428a8' },
-  { name: 'Videoland', logo_path: '/3IdfSLRjSoDoo9lrpvX4oxZmnVi.png', id: 72, mark: 'V', color: '#e30a64' },
-];
-
-const ONBOARDING_FAVORITES = ONBOARDING_MOVIES;
-
-// Registratie: je smaak wordt eerst op dit apparaat bewaard. Zodra je account bestaat
-// (ook als je eerst je e-mail moet bevestigen) slaan we hem op in je profiel.
-const ONBOARDING_DRAFT_KEY = 'filmmatch:onboarding-draft';
-const ONBOARDING_DRAFT_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
-interface OnboardingDraft {
-  savedAt: number;
-  displayName: string;
-  services: string[];
-  favorites: number[];
-  dislikes: number[];
-  unseen: number[];
-  dislikedGenres: string[];
-  metadata: Record<string, unknown>;
-}
-function storeOnboardingDraft(draft: OnboardingDraft) {
-  try { localStorage.setItem(ONBOARDING_DRAFT_KEY, JSON.stringify(draft)); } catch { /* geen opslag beschikbaar */ }
-}
-function readOnboardingDraft(): OnboardingDraft | null {
-  try {
-    const value = JSON.parse(localStorage.getItem(ONBOARDING_DRAFT_KEY) || 'null');
-    if (!value || typeof value !== 'object' || !Array.isArray(value.services) || !Array.isArray(value.favorites)) return null;
-    if (Date.now() - Number(value.savedAt || 0) > ONBOARDING_DRAFT_MAX_AGE_MS) return null;
-    if (!value.services.length || !canFinishTasteSelection(value.favorites, value.dislikes || [])) return null;
-    return value as OnboardingDraft;
-  } catch {
-    return null;
-  }
-}
-function clearOnboardingDraft() {
-  try { localStorage.removeItem(ONBOARDING_DRAFT_KEY); } catch { /* geen opslag beschikbaar */ }
-}
-
-type LibrarySort = 'default' | 'rating' | 'match';
-const LIBRARY_SORT_STORAGE_PREFIX = 'filmmatch:sort:';
-const LIBRARY_SORT_DEFAULTS: Record<Exclude<LibraryView, 'discover'>, LibrarySort> = { watchlist: 'match', watched: 'default', cinema: 'match' };
-// Opslagsleutel per pagina. Bioscoop heeft een nieuwe sleutel, zodat iedereen opnieuw op "Beste match" begint.
-const librarySortKey = (view: string) => LIBRARY_SORT_STORAGE_PREFIX + (view === 'cinema' ? 'cinema-v2' : view);
-
-// Bioscoop: alleen de grote films tonen.
-// - Nu: geen heruitbrengingen van oude films, en alleen de populairste titels.
-// - Binnenkort: alleen wat in de komende maanden uitkomt, en alleen de populairste titels.
-const CINEMA_NOW_LIMIT = 24;
-const CINEMA_UPCOMING_LIMIT = 20;
-const CINEMA_UPCOMING_DAYS = 120;
-function curateCinemaMovies(movies: Movie[], mode: 'now' | 'upcoming'): Movie[] {
-  const today = new Date();
-  const thisYear = today.getFullYear();
-  const horizon = new Date(today.getTime() + CINEMA_UPCOMING_DAYS * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const fitting = movies.filter((movie) => {
-    if (mode === 'now') {
-      const year = Number.parseInt(movie.release_date?.slice(0, 4) || '', 10);
-      return !Number.isFinite(year) || year >= thisYear - 1;
-    }
-    const release = movie.nl_release_date || movie.release_date || '';
-    return !release || release <= horizon;
-  });
-  return [...fitting]
-    .sort((a, b) => (b.popularity ?? 0) - (a.popularity ?? 0))
-    .slice(0, mode === 'now' ? CINEMA_NOW_LIMIT : CINEMA_UPCOMING_LIMIT);
-}
+import {
+  ALL_PLATFORM_NAMES, FIVE_PLATFORMS, TARGET_DISCOVERY_COUNT, buildWatchedStats, chooseRecommendationSeedIds, computePreferredGenres,
+  filterLibraryMovies, pickMovieForTonight, platformsWithProviderLogos,
+  type AppView, type MovieApiResult, type MovieTasteMetadata, type PersonSearchResult,
+} from '../lib/filmmatch/catalog';
+import { clearOnboardingDraft, readOnboardingDraft, storeOnboardingDraft, type OnboardingDraft } from '../lib/filmmatch/onboardingDraft';
+import { useLibrarySort } from '../lib/filmmatch/useLibrarySort';
+import { fetchCatalogMovies, fetchFriendsActivity, fetchSeedRecommendations } from '../lib/filmmatch/requests';
 
 function FilmMatchApp() {
   const [currentView, setCurrentView] = useState<AppView>('landing');
@@ -211,22 +64,9 @@ function FilmMatchApp() {
   }, [pageKey]);
   const [previousLibraryView, setPreviousLibraryView] = useState<LibraryView>('discover');
   const [discoveryMode, setDiscoveryMode] = useState<DiscoveryMode>('recommended');
-  const [librarySort, setLibrarySort] = useState<LibrarySort>('default');
-  // Onthoud per pagina hoe er gesorteerd werd; watchlist en bioscoop beginnen op "Beste match".
-  useEffect(() => {
-    if (libraryView === 'discover') return;
-    let stored: string | null = null;
-    try { stored = localStorage.getItem(librarySortKey(libraryView)); } catch { /* geen opslag beschikbaar */ }
-    // Gezien heeft geen "Beste match": je hebt die films al gezien.
-    const allowed = libraryView === 'watched' ? ['default', 'rating'] : ['default', 'rating', 'match'];
-    setLibrarySort(stored && allowed.includes(stored) ? stored as LibrarySort : LIBRARY_SORT_DEFAULTS[libraryView]);
-  }, [libraryView]);
+  const { librarySort, chooseLibrarySort } = useLibrarySort(libraryView);
   // Bioscoop: wat nu draait, of wat binnenkort uitkomt.
   const [cinemaMode, setCinemaMode] = useState<'now' | 'upcoming'>('now');
-  const chooseLibrarySort = (sort: LibrarySort) => {
-    setLibrarySort(sort);
-    try { localStorage.setItem(librarySortKey(libraryView), sort); } catch { /* geen opslag beschikbaar */ }
-  };
   const [library, setLibrary] = useState<{ watchlist: Movie[]; watched: Movie[] }>({ watchlist: [], watched: [] });
 
   const [loadedMovies, setLoadedMovies] = useState<Movie[]>([]);
@@ -239,22 +79,15 @@ function FilmMatchApp() {
   // Cijfers van vrienden, zodat de filmspotlight kan laten zien wat je vrienden ervan vonden.
   const friendIdsForRatings = useMemo(() => friendsList.map((friend) => friend.id), [friendsList]);
   const { rows: friendRatingRows, avatars: friendAvatarIds } = useFriendRatings(friendIdsForRatings);
-  const friendRatingsByMovie = useMemo(() => {
-    const names = new Map(friendsList.map((friend) => [friend.id, (friend.display_name.trim() || 'Vriend').split(/\s+/)[0]]));
-    const byMovie: Record<number, Array<{ id: string; name: string; avatarId: string | null; rating: number }>> = {};
-    for (const row of friendRatingRows) {
-      if (!names.has(row.user_id)) continue;
-      const list = byMovie[row.movie_id] ?? (byMovie[row.movie_id] = []);
-      if (!list.some((item) => item.id === row.user_id)) list.push({ id: row.user_id, name: names.get(row.user_id)!, avatarId: friendAvatarIds[row.user_id] ?? null, rating: row.rating });
-    }
-    Object.values(byMovie).forEach((list) => list.sort((a, b) => b.rating - a.rating));
-    return byMovie;
-  }, [friendRatingRows, friendAvatarIds, friendsList]);
+  const friendRatingsByMovie = useMemo(
+    () => groupFriendRatingsByMovie(friendRatingRows, friendsList, friendAvatarIds),
+    [friendRatingRows, friendAvatarIds, friendsList]
+  );
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [movieLoadError, setMovieLoadError] = useState('');
   const [visibleMovieLimit, setVisibleMovieLimit] = useState(TARGET_DISCOVERY_COUNT);
-  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(FIVE_PLATFORMS.map((p) => p.name));
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>(ALL_PLATFORM_NAMES);
   const [minimumImdbRating, setMinimumImdbRating] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedPerson, setSelectedPerson] = useState<PersonSearchResult | null>(null);
@@ -380,7 +213,7 @@ function FilmMatchApp() {
     setFriendsList([]);
     setFriendRequestCount(0);
     setChosenPlatforms([]);
-    setSelectedPlatforms(FIVE_PLATFORMS.map((platform) => platform.name));
+    setSelectedPlatforms(ALL_PLATFORM_NAMES);
     setSelectedFavorites([]);
     setDislikedMovieIds([]);
     setUnseenMovieIds([]);
@@ -531,14 +364,10 @@ function FilmMatchApp() {
   );
 
   // De films waarop de aanbevelingen gebaseerd worden: eerst je hoogste cijfers (8+), daarna je favorieten.
-  const recommendationSeedIds = useMemo(() => {
-    const lowRated = new Set(movieRatings.filter((item) => item.rating < 8).map((item) => item.movie_id));
-    const topRated = [...movieRatings].filter((item) => item.rating >= 8).sort((a, b) => b.rating - a.rating).map((item) => item.movie_id);
-    const favorites = selectedFavorites.filter((id) => !lowRated.has(id));
-    // Hoge cijfers en favorieten om de beurt uit verschillende genres, zodat niet alleen je eerste hartjes tellen.
-    const ordered = [...new Set([...topRated, ...favorites])].map((id) => tasteById.get(id) ?? { id, genres: [] });
-    return pickDiverseSeeds(ordered, MAX_RECOMMENDATION_SEEDS).join(',');
-  }, [movieRatings, selectedFavorites, tasteById]);
+  const recommendationSeedIds = useMemo(
+    () => chooseRecommendationSeedIds(movieRatings, selectedFavorites, tasteById),
+    [movieRatings, selectedFavorites, tasteById]
+  );
 
   const includeSeedCandidates = libraryView === 'discover' && !searchQuery.trim() && !selectedPerson;
   const movies = useMemo(() => {
@@ -567,31 +396,7 @@ function FilmMatchApp() {
     [movieRatings]
   );
 
-  const preferredGenres = useMemo(() => {
-    const genreWeights = new Map<string, { name: string; weight: number }>();
-    const ratedById = new Map(ratedMovies.map((m) => [m.id, m.rating]));
-    const favoriteIds = new Set(favoriteMovies.map((m) => m.id));
-
-    const addGenres = (genres: readonly string[], weight: number) => {
-      if (weight <= 0) return;
-      Array.from(new Set(genres.map((g) => g.trim()).filter(Boolean))).forEach((name) => {
-        const key = name.toLocaleLowerCase();
-        const cur = genreWeights.get(key);
-        genreWeights.set(key, { name: cur?.name || name, weight: (cur?.weight || 0) + weight / Math.max(1, genres.length) / Math.sqrt(Math.max(1, ONBOARDING_FAVORITES.filter((film) => film.genres.some((genre) => genre.toLocaleLowerCase() === key)).length / 3)) });
-      });
-    };
-
-    const ratingWeight = (r: number) => Math.max(0, (r - 5.5) / 4.5);
-    favoriteMovies.forEach((m) => {
-      const r = ratedById.get(m.id);
-      addGenres(m.genres, r === undefined ? 1 : ratingWeight(r));
-    });
-    ratedMovies.forEach((m) => {
-      if (!favoriteIds.has(m.id)) addGenres(m.genres, ratingWeight(m.rating));
-    });
-
-    return Array.from(genreWeights.values()).sort((a, b) => b.weight - a.weight).map((g) => g.name).slice(0, 2);
-  }, [favoriteMovies, ratedMovies]);
+  const preferredGenres = useMemo(() => computePreferredGenres(favoriteMovies, ratedMovies), [favoriteMovies, ratedMovies]);
 
   const profileTasteMovies = useMemo(() => {
     const byId = new Map<number, string[]>();
@@ -643,46 +448,10 @@ function FilmMatchApp() {
       if (authUserRef.current !== userId) return;
       if (error) throw error;
       const profiles: { id: string; display_name: string }[] = data ?? [];
-      const friendIds = profiles.map((row) => row.id);
       setFriendsList(profiles);
-      if (friendIds.length === 0) {
-        setFriendsActivity([]);
-        return;
-      }
-      const { data: ratings } = await supabase.from('movie_ratings').select('user_id, movie_id, rating, created_at').in('user_id', friendIds).order('created_at', { ascending: false }).limit(60);
+      const activity = await fetchFriendsActivity(supabase, profiles);
       if (authUserRef.current !== userId) return;
-      const profileMap = new Map((profiles || []).map((p) => [p.id, p.display_name || 'Vriend']));
-      const movieIds = Array.from(new Set((ratings || []).map((r) => r.movie_id)));
-      let movieMap: Record<number, { title: string; poster_path: string }> = {};
-
-      // De API geeft maximaal 25 films per keer terug, dus vragen we ze in porties op.
-      for (let offset = 0; offset < movieIds.length; offset += 25) {
-        const res = await fetch(`/api/movies?metadataIds=${movieIds.slice(offset, offset + 25).join(',')}`);
-        if (!res.ok) continue;
-        const d = await res.json();
-        if (Array.isArray(d.movies)) {
-          movieMap = { ...movieMap, ...Object.fromEntries(d.movies.map((m: Movie) => [m.id, { title: m.title, poster_path: m.poster_path || '' }])) };
-        }
-      }
-
-      if (authUserRef.current !== userId) return;
-      setFriendsActivity((ratings || []).map((item, index) => {
-        const friendName = profileMap.get(item.user_id) || 'Vriend';
-        const movieInfo = movieMap[item.movie_id];
-        const createdDate = item.created_at ? new Date(item.created_at) : new Date();
-        return {
-          id: index + 1,
-          friendId: item.user_id,
-          name: friendName,
-          initial: friendName.slice(0, 1).toUpperCase(),
-          avatarGradient: 'from-rose-500 to-amber-500',
-          recentFilm: movieInfo?.title || 'Onbekende film',
-          movieId: item.movie_id,
-          poster_path: movieInfo?.poster_path || '',
-          rating: Number(item.rating),
-          minutesAgo: Math.max(1, Math.round((Date.now() - createdDate.getTime()) / 60000)),
-        };
-      }));
+      setFriendsActivity(activity);
     } catch (e) {
       console.warn('Friends activity load error:', e);
     }
@@ -724,7 +493,7 @@ function FilmMatchApp() {
       if (!supabase) return;
       const { data: profile } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
       const name = profile?.display_name || String(user.user_metadata?.display_name || user.email?.split('@')[0] || 'Gebruiker');
-      const services = profile?.streaming_services || FIVE_PLATFORMS.map((p) => p.name);
+      const services = profile?.streaming_services || ALL_PLATFORM_NAMES;
       const favorites: number[] = [...new Set<number>((profile?.favorite_movie_ids || []).map(Number))];
       const negatives: number[] = [...new Set<number>((profile?.disliked_movie_ids || []).map(Number))].filter((id) => !favorites.includes(id));
       const unseen: number[] = [...new Set<number>((profile?.unseen_movie_ids || []).map(Number))].filter((id) => !favorites.includes(id) && !negatives.includes(id));
@@ -1132,7 +901,7 @@ function FilmMatchApp() {
   const movieQuery = searchQuery.trim();
   const moviePersonId = selectedPerson?.id;
   const isCinemaRequest = libraryView === 'cinema';
-  const movieProviders = isCinemaRequest ? '' : (selectedPlatforms.length ? selectedPlatforms : FIVE_PLATFORMS.map((platform) => platform.name)).join(',');
+  const movieProviders = isCinemaRequest ? '' : (selectedPlatforms.length ? selectedPlatforms : ALL_PLATFORM_NAMES).join(',');
   const movieGenre = !isCinemaRequest && !movieQuery && !moviePersonId ? preferredGenres[0] ?? '' : '';
 
   // Fetch only when the actual catalogue query changes.
@@ -1147,39 +916,19 @@ function FilmMatchApp() {
     setLoading(true);
 
     const timer = setTimeout(async () => {
-      const candidateMovies: Movie[] = [];
       setMovieLoadError('');
       try {
-        // Bioscoop: 3 pagina's van TMDB, zodat je (bijna) alles ziet wat er draait.
-        const pages = isCinemaRequest ? [1, 2, 3] : movieQuery || moviePersonId ? [1] : [1, 2];
-        const requests = pages.map(async (p) => {
-          const params = new URLSearchParams({ page: String(p) });
-          if (isCinemaRequest) {
-            params.set(cinemaMode === 'upcoming' ? 'upcoming' : 'nowPlaying', 'true');
-          } else {
-            params.set('providers', movieProviders);
-            if (moviePersonId) params.set('personId', String(moviePersonId));
-            else if (movieQuery) params.set('query', movieQuery);
-            else if (movieGenre) params.set('genre', movieGenre);
-          }
-          const res = await fetch(`/api/movies?${params.toString()}`, { signal: controller.signal });
-          return res.ok ? res.json() : null;
-        });
-
-        const results = await Promise.all(requests);
+        const result = await fetchCatalogMovies({
+          cinemaMode: isCinemaRequest ? cinemaMode : null,
+          providers: movieProviders,
+          query: movieQuery,
+          personId: moviePersonId,
+          genre: movieGenre,
+        }, controller.signal);
         if (!isActive) return;
-        const suggestion = results.find((data) => data?.didYouMean)?.didYouMean;
-        setSearchSuggestion(movieQuery && typeof suggestion === 'string' ? { query: movieQuery, title: suggestion } : null);
-
-        results.forEach((data) => {
-          if (!data) return;
-          const mapped = mapMovieResults(data.movies || []);
-          const existingIds = new Set(candidateMovies.map((m) => m.id));
-          candidateMovies.push(...mapped.filter((m) => !existingIds.has(m.id)));
-        });
-
-        setLoadedMovies(isCinemaRequest ? curateCinemaMovies(candidateMovies, cinemaMode) : candidateMovies);
-      } catch (e) {
+        setSearchSuggestion(result.didYouMean ? { query: movieQuery, title: result.didYouMean } : null);
+        setLoadedMovies(result.movies);
+      } catch {
         if (isActive) setMovieLoadError('Films konden niet worden geladen.');
       } finally {
         if (isActive) setLoading(false);
@@ -1194,7 +943,7 @@ function FilmMatchApp() {
   }, [authReady, authUserId, libraryView, isCinemaRequest, cinemaMode, movieQuery, moviePersonId, movieProviders, movieGenre]);
 
   // Haal TMDB-aanbevelingen op voor de films die de gebruiker het best vond.
-  const seedProviders = (selectedPlatforms.length ? selectedPlatforms : FIVE_PLATFORMS.map((platform) => platform.name)).join(',');
+  const seedProviders = (selectedPlatforms.length ? selectedPlatforms : ALL_PLATFORM_NAMES).join(',');
   useEffect(() => {
     if (!authReady || !authUserId || !recommendationSeedIds) {
       setSeedRecommendations({ movies: [], recommendedBy: new Map() });
@@ -1202,28 +951,8 @@ function FilmMatchApp() {
     }
     const controller = new AbortController();
     void (async () => {
-      const seedIds = recommendationSeedIds.split(',').map(Number);
-      const results = await Promise.all(seedIds.map(async (seedId) => {
-        try {
-          const params = new URLSearchParams({ similarTo: String(seedId), providers: seedProviders, page: '1' });
-          const response = await fetch(`/api/movies?${params.toString()}`, { signal: controller.signal });
-          if (!response.ok) return { seedId, movies: [] as Movie[] };
-          const data = await response.json();
-          return { seedId, movies: mapMovieResults(Array.isArray(data.movies) ? data.movies : []) };
-        } catch {
-          return { seedId, movies: [] as Movie[] };
-        }
-      }));
-      if (controller.signal.aborted) return;
-      const moviesById = new Map<number, Movie>();
-      const recommendedBy = new Map<number, number[]>();
-      results.forEach(({ seedId, movies: recommended }) => {
-        recommended.forEach((movie) => {
-          moviesById.set(movie.id, movie);
-          recommendedBy.set(movie.id, [...(recommendedBy.get(movie.id) ?? []), seedId]);
-        });
-      });
-      setSeedRecommendations({ movies: [...moviesById.values()], recommendedBy });
+      const result = await fetchSeedRecommendations(recommendationSeedIds.split(',').map(Number), seedProviders, controller.signal);
+      if (!controller.signal.aborted) setSeedRecommendations(result);
     })();
     return () => controller.abort();
   }, [authReady, authUserId, recommendationSeedIds, seedProviders]);
@@ -1329,94 +1058,27 @@ function FilmMatchApp() {
     }
   };
 
-  const filteredMovies = useMemo(() => {
-    const watchedIds = new Set(library.watched.map((m) => m.id));
-    let catalog = libraryView === 'watchlist' ? [...library.watchlist] : libraryView === 'watched' ? [...library.watched] : movies;
-
-    if (librarySort === 'rating') {
-      const sortRating = (movie: Movie) =>
-        (libraryView === 'watched' ? ratingsByMovieId[movie.id] : undefined) ??
-        (movie.rating_source === 'IMDb' ? Number(movie.rating) || 0 : 0);
-      catalog.sort((a, b) => sortRating(b) - sortRating(a));
-    } else if (librarySort === 'match') {
-      if (libraryView === 'watchlist' || libraryView === 'watched') {
-        catalog = catalog.map((movie) => ({
-          ...movie,
-          match_percentage: calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences),
-        }));
-      }
-      catalog.sort((a, b) => (b.match_percentage || 0) - (a.match_percentage || 0));
-    } else if (libraryView === 'cinema' && cinemaMode === 'upcoming') {
-      // Binnenkort: eerstvolgende premières eerst.
-      const releaseOf = (movie: Movie) => movie.nl_release_date || movie.release_date || '9999-12-31';
-      catalog = [...catalog].sort((a, b) => releaseOf(a).localeCompare(releaseOf(b)));
-    }
-
-    const isCinema = libraryView === 'cinema';
-    return catalog.filter((m) => {
-      const matchQuery = libraryView === 'discover' || selectedPerson || !searchQuery.trim() || `${m.title} ${m.overview}`.toLowerCase().includes(searchQuery.trim().toLowerCase());
-      // Bij zoeken alle films tonen; MovieGrid zet wat niet op jouw diensten staat in een aparte groep.
-      const isTextSearch = libraryView === 'discover' && Boolean(searchQuery.trim()) && !selectedPerson;
-      const matchesFilters = (libraryView !== 'discover' && !isCinema) || isTextSearch || matchesDiscoveryFilters(m, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, isCinema);
-      const isUnwatched = (libraryView !== 'discover' && !isCinema) || (libraryView === 'discover' && Boolean(searchQuery.trim())) || !watchedIds.has(m.id);
-      return matchQuery && matchesFilters && isUnwatched;
-    });
-  }, [movies, library, libraryView, searchQuery, selectedPerson, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, librarySort, ratingsByMovieId, matchPreferences, cinemaMode]);
+  const hasSelectedPerson = Boolean(selectedPerson);
+  const filteredMovies = useMemo(() => filterLibraryMovies({
+    movies, library, libraryView, librarySort, cinemaMode, searchQuery, hasSelectedPerson,
+    selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, ratingsByMovieId, matchPreferences,
+  }), [movies, library, libraryView, searchQuery, hasSelectedPerson, selectedPlatforms, minimumImdbRating, releaseYearBefore, maxRuntimeMinutes, librarySort, ratingsByMovieId, matchPreferences, cinemaMode]);
 
   // Watchlist en Gezien zijn je eigen lijsten: toon ze helemaal, zonder "meer laden".
   const visibleMovies = libraryView === 'watchlist' || libraryView === 'watched' || libraryView === 'cinema' ? filteredMovies : filteredMovies.slice(0, visibleMovieLimit);
   const spotlightMovie = spotlightMovieId ? (selectedSpotlightMovie || visibleMovies.find((m) => m.id === spotlightMovieId) || null) : null;
   const topMatch = spotlightMovie;
   // Statistieken voor de Gezien-banner.
-  const watchedStats = (() => {
-    const ratings = library.watched.map((movie) => ratingsByMovieId[movie.id]).filter((value): value is number => typeof value === 'number');
-    const average = ratings.length ? ratings.reduce((sum, value) => sum + value, 0) / ratings.length : null;
-    const genreCounts = new Map<string, number>();
-    library.watched.forEach((movie) => (movie.genres || []).forEach((genre) => genreCounts.set(genre, (genreCounts.get(genre) || 0) + 1)));
-    const favoriteGenre = [...genreCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
-    return [
-      `${library.watched.length} ${library.watched.length === 1 ? 'film' : 'films'}`,
-      average !== null ? `gemiddeld cijfer ${average.toFixed(1).replace('.', ',')}` : null,
-      favoriteGenre ? `vaakst gekeken: ${favoriteGenre.toLocaleLowerCase()}` : null,
-    ].filter(Boolean).join(' · ');
-  })();
-  const librarySortControls = (
-    <div className="flex max-w-full flex-wrap items-center gap-1" role="group" aria-label="Films sorteren">
-      <button type="button" onClick={() => chooseLibrarySort('default')} aria-pressed={librarySort === 'default'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'default' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
-        {libraryView === 'cinema' ? (cinemaMode === 'upcoming' ? 'Releasedatum' : 'Populair') : 'Recent'}
-      </button>
-      <button type="button" onClick={() => chooseLibrarySort('rating')} aria-pressed={librarySort === 'rating'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'rating' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
-        {libraryView === 'watched' ? 'Mijn hoogste cijfer' : 'Hoogste cijfer'}
-      </button>
-      {libraryView !== 'watched' && <button type="button" onClick={() => chooseLibrarySort('match')} aria-pressed={librarySort === 'match'} className={`rounded-full px-3 py-2 text-xs font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${librarySort === 'match' ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-white'}`}>
-        Beste match
-      </button>}
-    </div>
-  );
+  const librarySortControls = <LibrarySortControls libraryView={libraryView} cinemaMode={cinemaMode} librarySort={librarySort} onChange={chooseLibrarySort} />;
   const gridMatches = libraryView === 'watched' ? visibleMovies : topMatch ? visibleMovies.filter((m) => m.id !== topMatch.id) : visibleMovies;
   const showRecommendationRows = libraryView === 'discover' && !searchQuery.trim() && !selectedPerson;
   const isWatchlist = libraryView === 'watchlist';
-  // Kies uit de watchlist een film voor vanavond: het liefst één die op jouw diensten staat,
-  // willekeurig uit de 3 beste matches, zodat je bij nog een klik iets anders krijgt.
   const pickForTonight = () => {
-    const watchedIdSet = new Set(library.watched.map((movie) => movie.id));
-    const candidates = library.watchlist.filter((movie) => !watchedIdSet.has(movie.id));
-    const available = selectedPlatforms.length
-      ? candidates.filter((movie) => movie.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name)))
-      : candidates;
-    const pool = available.length ? available : candidates;
-    if (!pool.length) return;
-    const ranked = pool
-      .map((movie) => ({ movie, score: calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences) }))
-      .sort((a, b) => b.score - a.score)
-      .slice(0, 3)
-      .filter(({ movie }) => movie.id !== spotlightMovieId || pool.length === 1);
-    const choice = ranked[Math.floor(Math.random() * ranked.length)]?.movie;
+    const choice = pickMovieForTonight(library.watchlist, library.watched, selectedPlatforms, matchPreferences, spotlightMovieId);
     if (choice) selectSpotlightMovie(choice);
   };
   const isWatched = libraryView === 'watched';
   const showLibraryBanner = (isCinemaRequest || isWatchlist || isWatched) && !topMatch;
-  const libraryBannerImage = isCinemaRequest ? '/cinema-banner.png' : isWatchlist ? '/watchlist-banner.png' : '/gezien-banner.png';
 
   if (!authReady) {
     return (
@@ -1517,25 +1179,7 @@ function FilmMatchApp() {
     );
   }
 
-  // Prefer the same provider artwork used by the movie cards and hero.
-  const providerLogos = new Map<number, string>();
-  for (const movie of [...library.watched, ...library.watchlist, ...movies]) {
-    for (const provider of movie.providers || []) {
-      if (provider.logo_path?.trim()) {
-        providerLogos.set(provider.provider_id, provider.logo_path);
-      }
-    }
-  }
-  const navigationPlatforms = FIVE_PLATFORMS.map((platform) => {
-    // TMDB can list Prime Video and HBO under different regional IDs.
-    const idsByName: Record<string, number[]> = {
-      'Prime Video': [119, 9],
-      'HBO Max': [1899, 384],
-    };
-    const ids = idsByName[platform.name] || (typeof platform.id === 'number' ? [platform.id] : []);
-    const logo = ids.map((id) => providerLogos.get(id)).find(Boolean);
-    return { ...platform, logo_path: logo || platform.logo_path };
-  });
+  const navigationPlatforms = platformsWithProviderLogos(FIVE_PLATFORMS, [...library.watched, ...library.watchlist, ...movies]);
 
   return (
     <div className="dashboard-shell min-h-screen text-neutral-100 flex flex-col selection:bg-sky-700 selection:text-white">
@@ -1720,73 +1364,16 @@ function FilmMatchApp() {
               {authError && <p role="alert" className="rounded-lg border border-rose-300/20 bg-rose-300/10 px-3 py-2 text-xs text-rose-100">{authError}</p>}
               {movieLoadError && <p role="alert" className="rounded-lg border border-rose-300/20 bg-rose-300/10 px-3 py-2 text-xs text-rose-100">{movieLoadError}</p>}
 
-              {selectedPerson && (
-                <section className="flex flex-col gap-5 rounded-2xl border border-white/10 bg-slate-900/70 p-5 sm:flex-row sm:items-center">
-                  {selectedPerson.profile_path ? (
-                    <div className="h-32 w-28 shrink-0 overflow-hidden rounded-xl bg-white/5 sm:h-40 sm:w-32">
-                      <img src={`https://image.tmdb.org/t/p/w342${selectedPerson.profile_path}`} alt={selectedPerson.name} className="h-full w-full object-cover" />
-                    </div>
-                  ) : (
-                    <div className="flex h-32 w-28 shrink-0 items-center justify-center rounded-xl bg-white/5 text-4xl text-neutral-500 sm:h-40 sm:w-32">
-                      {selectedPerson.name.charAt(0)}
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1 space-y-2">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-amber-300">
-                      {selectedPerson.known_for_department === 'Directing' ? 'Regisseur' : 'Acteur / actrice'}
-                    </p>
-                    <h2 className="text-2xl font-black text-white sm:text-3xl">{selectedPerson.name}</h2>
-                    <div className="flex flex-wrap gap-x-3 text-sm text-neutral-300">
-                      {selectedPerson.birthday && (
-                        <span>Geboren {new Date(`${selectedPerson.birthday}T00:00:00`).toLocaleDateString('nl-NL')} {calculateAge(selectedPerson.birthday) !== null && `· ${calculateAge(selectedPerson.birthday)} jaar`}</span>
-                      )}
-                      {selectedPerson.place_of_birth && <span>{selectedPerson.place_of_birth}</span>}
-                    </div>
-                    {selectedPerson.biography && <p className="max-w-4xl text-sm text-neutral-300">{selectedPerson.biography.slice(0, 420)}…</p>}
-                  </div>
-                </section>
-              )}
+              {selectedPerson && <PersonHeader person={selectedPerson} />}
 
               {showLibraryBanner && (
-                <header className="relative isolate flex min-h-24 items-center overflow-hidden rounded-2xl border border-sky-200/20 bg-[#10283e] px-5 py-4 sm:min-h-28 sm:px-8">
-                  {isCinemaRequest ? (
-                    <>
-                      <img src={libraryBannerImage} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-[65%_50%]" />
-                      <div aria-hidden="true" className="absolute inset-0 -z-10 bg-gradient-to-r from-[#10283e] via-[#10283e]/55 to-transparent" />
-                    </>
-                  ) : <LibraryBannerArt src={libraryBannerImage} />}
-                  <div>
-                    <h1 className="text-2xl font-black tracking-tight text-white sm:text-3xl">{isWatchlist ? 'Jouw watchlist' : isWatched ? 'Gezien' : 'In de bioscoop'}</h1>
-                    {isCinemaRequest && (
-                      <div className="mt-3 inline-flex rounded-full border border-white/15 bg-[#0f2a41]/80 p-1 backdrop-blur-md" role="group" aria-label="Bioscoopfilms kiezen">
-                        {([['now', 'Nu te zien'], ['upcoming', 'Binnenkort']] as const).map(([mode, label]) => (
-                          <button
-                            key={mode}
-                            type="button"
-                            onClick={() => setCinemaMode(mode)}
-                            aria-pressed={cinemaMode === mode}
-                            className={`rounded-full px-4 py-1.5 text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${cinemaMode === mode ? 'bg-rose-500 text-white shadow-md' : 'text-sky-100 hover:text-white'}`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {isWatched && library.watched.length > 0 && <p className="mt-1 text-sm text-sky-100/85">{watchedStats}</p>}
-                    {isWatchlist && library.watchlist.length > 0 && (
-                      <>
-                        <p className="mt-1 text-sm text-sky-100/85">Twijfel je wat je vanavond kijkt? Laat FilmMatch kiezen.</p>
-                        <button
-                          type="button"
-                          onClick={pickForTonight}
-                          className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full bg-rose-500 px-4 text-sm font-bold text-white shadow-lg shadow-rose-950/25 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200"
-                        >
-                          <span aria-hidden="true">🎲</span> Kies er een voor vanavond
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </header>
+                <LibraryBanner
+                  view={isCinemaRequest ? 'cinema' : isWatchlist ? 'watchlist' : 'watched'}
+                  cinemaMode={cinemaMode}
+                  onCinemaModeChange={setCinemaMode}
+                  watchedStats={isWatched && library.watched.length > 0 ? buildWatchedStats(library.watched, ratingsByMovieId) : undefined}
+                  onPickForTonight={isWatchlist && library.watchlist.length > 0 ? pickForTonight : undefined}
+                />
               )}
 
               {loading && !showRecommendationRows && !isWatchlist && !(isCinemaRequest && selectedSpotlightMovie) ? (
@@ -1891,90 +1478,6 @@ function FilmMatchApp() {
           onRemoveWatched={() => { void removeWatched(ratingMovie.movie); setRatingMovie(null); }}
         />
       )}
-    </div>
-  );
-}
-
-
-
-
-function LocalRegistrationPreview({ initialStep }: { initialStep: 1 | 2 | 3 | 4 | 5 }) {
-  const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(initialStep);
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmation, setConfirmation] = useState('');
-  const [services, setServices] = useState<string[]>(['Netflix', 'Prime Video', 'Disney+']);
-  const [favorites, setFavorites] = useState<number[]>([]);
-  const [negatives, setNegatives] = useState<number[]>([]);
-  const [unseen, setUnseen] = useState<number[]>([]);
-  const [details, setDetails] = useState<Record<number, OnboardingMovie>>({});
-  const remember = (items: OnboardingMovie[]) => setDetails((current) => ({ ...current, ...Object.fromEntries(items.map((movie) => [movie.id, movie])) }));
-  const reactToMovie = (movie: OnboardingMovie, reaction: MovieReaction | null) => {
-    remember([movie]);
-    setFavorites((ids) => [...ids.filter((id) => id !== movie.id), ...(reaction === 'like' ? [movie.id] : [])]);
-    setNegatives((ids) => [...ids.filter((id) => id !== movie.id), ...(reaction === 'dislike' ? [movie.id] : [])]);
-    setUnseen((ids) => [...ids.filter((id) => id !== movie.id), ...(reaction === 'unseen' ? [movie.id] : [])]);
-  };
-  const changeStep = (next: 1 | 2 | 3 | 4 | 5) => {
-    setStep(next);
-    const url = new URL(window.location.href);
-    url.searchParams.set('preview', 'register');
-    url.searchParams.set('step', String(next));
-    window.history.replaceState(null, '', url.toString());
-    window.scrollTo({ top: 0, behavior: 'auto' });
-  };
-  const leavePreview = () => {
-    const url = new URL(window.location.href);
-    url.searchParams.delete('preview');
-    url.searchParams.delete('step');
-    window.location.assign(url.toString());
-  };
-  const matching = password.length > 0 && password === confirmation;
-  return (
-    <div className="min-h-screen bg-[#173553] text-white">
-      <nav aria-label="Lokale registratiepreview" className="relative z-50 flex flex-wrap items-center justify-center gap-2 border-b border-sky-200/25 bg-[#173553] px-4 py-3">
-        <p className="w-full text-center text-xs text-sky-100">Lokale preview — geen account- of profielgegevens opgeslagen</p>
-        <button type="button" disabled={step === 1} onClick={() => changeStep((step - 1) as 1 | 2 | 3 | 4 | 5)} className="min-h-11 rounded-full border border-sky-200/30 px-3 text-sm disabled:opacity-40">← Vorige</button>
-        {[1, 2, 3].map((number) => (
-          <button key={number} type="button" aria-label={`Bekijk stap ${number}`} aria-pressed={step === number} onClick={() => changeStep(number as 1 | 2 | 3 | 4 | 5)} className={`h-11 w-11 rounded-full text-sm font-semibold ${step === number ? 'bg-rose-500 text-white' : 'bg-sky-100/10 text-sky-100'}`}>{number}</button>
-        ))}
-        <button type="button" disabled={step === 3} onClick={() => changeStep((step + 1) as 1 | 2 | 3 | 4 | 5)} className="min-h-11 rounded-full border border-sky-200/30 px-3 text-sm disabled:opacity-40">Volgende →</button>
-        <button type="button" onClick={leavePreview} className="min-h-11 rounded-full px-3 text-xs text-sky-100 underline underline-offset-4">Preview sluiten</button>
-      </nav>
-      <RegisterFlow
-        registerStep={step}
-        setRegisterStep={changeStep}
-        displayName={name}
-        setDisplayName={setName}
-        accountEmail={email}
-        setAccountEmail={setEmail}
-        accountPassword={password}
-        setAccountPassword={setPassword}
-        confirmPassword={confirmation}
-        setConfirmPassword={setConfirmation}
-        passwordsMatch={matching}
-        canCreateAccount={Boolean(name.trim() && email.trim() && password.length >= 8 && matching)}
-        authError=""
-        authNotice=""
-        authLoading={false}
-        supabaseConfigured={true}
-        platforms={FIVE_PLATFORMS}
-        chosenPlatforms={services}
-        toggleRegisterPlatform={(platform) => setServices((current) => current.includes(platform) ? current.filter((item) => item !== platform) : [...current, platform])}
-        onboardingFavorites={ONBOARDING_FAVORITES}
-        selectedFavorites={favorites}
-        dislikedMovieIds={negatives}
-        unseenMovieIds={unseen}
-        savedTasteMovies={Object.values(details)}
-        onMovieReaction={reactToMovie}
-        onMovieMetadata={remember}
-        toggleFavorite={(id) => setFavorites((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])}
-        onSignUp={(event) => { event.preventDefault(); leavePreview(); }}
-        onCompleteOnboarding={leavePreview}
-        onOpenDashboard={leavePreview}
-        onCancel={leavePreview}
-      />
     </div>
   );
 }

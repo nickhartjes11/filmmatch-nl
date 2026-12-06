@@ -133,3 +133,25 @@ export function buildFriendPicks(
     .slice(0, limit);
 }
  
+export interface FriendMovieRating {
+  id: string;
+  name: string;
+  avatarId: string | null;
+  rating: number;
+}
+
+// Per film: welke vrienden hem een cijfer gaven (hoogste cijfer eerst, één keer per vriend).
+export function groupFriendRatingsByMovie(
+  rows: readonly FriendRatingRow[], friends: ReadonlyArray<{ id: string; display_name: string }>, avatars: Readonly<Record<string, string>>
+): Record<number, FriendMovieRating[]> {
+  const names = new Map(friends.map((friend) => [friend.id, (friend.display_name.trim() || 'Vriend').split(/\s+/)[0]]));
+  const byMovie: Record<number, FriendMovieRating[]> = {};
+  for (const row of rows) {
+    const name = names.get(row.user_id);
+    if (!name) continue;
+    const list = byMovie[row.movie_id] ?? (byMovie[row.movie_id] = []);
+    if (!list.some((item) => item.id === row.user_id)) list.push({ id: row.user_id, name, avatarId: avatars[row.user_id] ?? null, rating: row.rating });
+  }
+  Object.values(byMovie).forEach((list) => list.sort((a, b) => b.rating - a.rating));
+  return byMovie;
+}

@@ -23,6 +23,8 @@ export interface TopNavigationProps {
   friendsActive: boolean;
   watchTogetherActive: boolean;
   profileActive: boolean;
+  // Vragenpagina binnen de app.
+  helpActive?: boolean;
   displayName: string;
   avatarId?: string | null;
   watchlistCount: number;
@@ -39,6 +41,7 @@ export interface TopNavigationProps {
   onOpenProfile: () => void;
   // Opent het profiel direct op het tabblad Instellingen.
   onOpenSettings?: () => void;
+  onOpenHelp?: () => void;
   onLogout: () => void;
   onTogglePlatform: (name: string) => void;
   onMinimumImdbRatingChange: (rating: number) => void;
@@ -123,6 +126,7 @@ export default function TopNavigation({
   friendsActive,
   watchTogetherActive,
   profileActive,
+  helpActive = false,
   displayName,
   avatarId,
   watchlistCount,
@@ -135,6 +139,7 @@ export default function TopNavigation({
   onOpenWatchTogether,
   onOpenProfile,
   onOpenSettings,
+  onOpenHelp,
   onLogout,
   onTogglePlatform,
   onResetToHome,
@@ -155,7 +160,7 @@ export default function TopNavigation({
   const root = useRef<HTMLElement>(null);
 
   const libraryActive =
-    !friendsActive && !watchTogetherActive && !profileActive;
+    !friendsActive && !watchTogetherActive && !profileActive && !helpActive;
 
   const navigate = (action: () => void) => {
     setMenuOpen(false);
@@ -239,8 +244,8 @@ export default function TopNavigation({
       label: 'Hoe werkt FilmMatch?',
       icon: 'ℹ️',
       menuOnly: true,
-      active: false,
-      action: () => router.push('/hoe-werkt-het'),
+      active: helpActive,
+      action: onOpenHelp || (() => router.push('/hoe-werkt-het')),
     },
     {
       label: 'Vrienden',

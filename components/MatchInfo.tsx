@@ -28,7 +28,14 @@ export default function MatchInfo() {
             Het percentage komt uit jouw cijfers, favoriete genres, regisseurs en acteurs, plus het IMDb-cijfer.
             Hoe meer films je beoordeelt, hoe beter het klopt.
           </span>{' '}
-          <Link href="/hoe-werkt-het#matchpercentage" className="whitespace-nowrap font-bold text-rose-200 underline-offset-4 hover:underline">
+          <Link
+            href="/hoe-werkt-het#matchpercentage"
+            onClick={(event) => {
+              // Binnen de app: de vragenpagina openen zonder de app te verlaten (app/page.tsx luistert hiernaar).
+              const handled = !window.dispatchEvent(new CustomEvent('filmmatch:open-help', { detail: 'matchpercentage', cancelable: true }));
+              if (handled) event.preventDefault();
+            }}
+            className="whitespace-nowrap font-bold text-rose-200 underline-offset-4 hover:underline">
             Meer uitleg ›
           </Link>
         </div>

@@ -1,157 +1,32 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
 import SiteFooter from '../../components/SiteFooter';
-import OpenFromHash from '../../components/OpenFromHash';
+import HowItWorksContent from '../../components/HowItWorks';
+import OpenInApp from './OpenInApp';
 
 export const metadata: Metadata = {
   title: 'Hoe werkt FilmMatch? | FilmMatch.nl',
   description: 'Uitleg over je matchpercentage, betere tips, je watchlist, Samen kijken, vrienden en meldingen.',
 };
 
-interface Question { id: string; emoji: string; question: string; answer: ReactNode }
-
-const QUESTIONS: Question[] = [
-  {
-    id: 'matchpercentage',
-    emoji: '🎯',
-    question: 'Hoe komt mijn matchpercentage tot stand?',
-    answer: (
-      <>
-        <p>Het percentage laat zien hoe goed een film bij jou past. We kijken naar drie dingen:</p>
-        <ul>
-          <li><strong>Jouw smaak:</strong> lijkt de film op films die jij een hoog (of juist laag) cijfer gaf? We kijken naar genre, regisseur en acteurs.</li>
-          <li><strong>Tips van vergelijkbare films:</strong> films die vaak worden aangeraden bij films die jij goed vond, scoren hoger.</li>
-          <li><strong>Kwaliteit:</strong> het IMDb-cijfer telt een beetje mee.</li>
-        </ul>
-        <p>Genres die je hebt uitgesloten, halen het percentage flink omlaag. Heb je nog maar weinig films beoordeeld, dan liggen de percentages dichter bij elkaar. Hoe meer je beoordeelt, hoe beter het klopt.</p>
-      </>
-    ),
-  },
-  {
-    id: 'betere-tips',
-    emoji: '📈',
-    question: 'Hoe worden mijn tips beter?',
-    answer: (
-      <>
-        <ul>
-          <li><strong>Geef cijfers</strong> aan films die je gezien hebt. Dit helpt het meest, ook bij films die je niks vond.</li>
-          <li><strong>Doe je 5 van vandaag.</strong> Elke dag vijf films op Aanbevolen: ken je ze, geef dan een ❤️ of 💔 met een cijfer.</li>
-          <li><strong>Sluit genres uit</strong> die je nooit wilt zien, bij Profiel → Instellingen.</li>
-          <li><strong>Kies je streamingdiensten</strong>, zodat je alleen films ziet die je echt kunt kijken.</li>
-        </ul>
-      </>
-    ),
-  },
-  {
-    id: 'vijf-van-vandaag',
-    emoji: '🗓️',
-    question: 'Wat is Jouw 5 van vandaag?',
-    answer: (
-      <p>Elke dag staan er na middernacht vijf nieuwe films voor je klaar, allemaal op jouw streamingdiensten. Gezien? Kies ❤️ of 💔 en geef een cijfer. Nog niet gezien? Zet hem op je watchlist of tik op Niet gezien. Een minuutje per dag, en je tips worden steeds beter. Je voortgang zie je ook bij Profiel → Filmprofiel.</p>
-    ),
-  },
-  {
-    id: 'watchlist-gezien',
-    emoji: '🔖',
-    question: 'Wat is het verschil tussen Watchlist en Gezien?',
-    answer: (
-      <p>Op je <strong>watchlist</strong> zet je films die je nog wilt zien. Bij <strong>Gezien</strong> staan films die je al gekeken hebt, met jouw cijfer. Geef je een film van je watchlist een cijfer, dan verhuist hij vanzelf naar Gezien. Weet je niet wat je vanavond moet kijken? Op je watchlist kiest FilmMatch er een voor je.</p>
-    ),
-  },
-  {
-    id: 'samen-kijken',
-    emoji: '🍿',
-    question: 'Hoe werkt Samen kijken?',
-    answer: (
-      <p>Kies bij Samen kijken met wie je kijkt, met maximaal drie vrienden tegelijk. FilmMatch zoekt films die jullie allemaal nog niet gezien hebben en die bij jullie allebei passen, op de streamingdiensten die jullie hebben. Films die jullie allebei op je watchlist hebben, krijgen een plek bovenaan.</p>
-    ),
-  },
-  {
-    id: 'vrienden',
-    emoji: '👯',
-    question: 'Wat zien mijn vrienden van mij?',
-    answer: (
-      <>
-        <p>Alleen mensen die je als vriend hebt geaccepteerd, zien iets van je:</p>
-        <ul>
-          <li>je naam, je avatar en je streamingdiensten;</li>
-          <li>de cijfers die je films geeft.</li>
-        </ul>
-        <p>Je watchlist zien ze niet. Bij Samen kijken ziet FilmMatch alleen welke films jullie <em>allebei</em> op je watchlist hebben. Je e-mailadres is nooit zichtbaar voor anderen.</p>
-      </>
-    ),
-  },
-  {
-    id: 'streamingdiensten',
-    emoji: '📺',
-    question: 'Waarom staat een film niet (meer) op mijn dienst?',
-    answer: (
-      <p>Waar je een film kunt kijken, komt van TMDB en JustWatch en wordt elke dag bijgewerkt. Streamingdiensten halen regelmatig films weg of voegen ze toe, dus het kan een dag achterlopen. In het menu tik je op een logo om een dienst aan of uit te zetten.</p>
-    ),
-  },
-  {
-    id: 'imdb',
-    emoji: '⭐',
-    question: 'Waar komen de IMDb-cijfers vandaan?',
-    answer: (
-      <p>De cijfers komen van IMDb en worden elke dag ververst. Staat er &ldquo;nog weinig stemmen&rdquo; bij, dan is de film nieuw en kan het cijfer de komende tijd nog flink veranderen.</p>
-    ),
-  },
-  {
-    id: 'meldingen',
-    emoji: '🔔',
-    question: 'Hoe zet ik meldingen aan?',
-    answer: (
-      <p>Ga naar Profiel → Instellingen → Meldingen en tik op Meldingen aanzetten. Je kiest zelf welke meldingen je wilt: vriendverzoeken, en als een film van je watchlist op jouw dienst komt. Op een iPhone werken meldingen alleen als FilmMatch op je beginscherm staat.</p>
-    ),
-  },
-  {
-    id: 'beginscherm',
-    emoji: '📱',
-    question: 'Hoe zet ik FilmMatch op mijn beginscherm?',
-    answer: (
-      <>
-        <p><strong>iPhone (Safari):</strong> tik op het deel-icoon onderin en kies Zet op beginscherm.</p>
-        <p><strong>Android (Chrome):</strong> tik op de drie puntjes rechtsboven en kies App installeren of Toevoegen aan startscherm.</p>
-      </>
-    ),
-  },
-];
-
+// Losse pagina voor bezoekers zonder account (en Google). Ingelogd? Dan opent OpenInApp de vragen binnen de app,
+// met het menu en de balk onderin.
 export default function HowItWorksPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#173553] text-sky-50">
-      <main className="mx-auto w-full max-w-2xl flex-1 px-5 py-10 sm:py-14">
-        <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold text-sky-100 underline-offset-4 hover:text-white hover:underline">
-          ← Terug naar FilmMatch.nl
+      <OpenInApp />
+      <header className="border-b border-white/5 bg-[#173553]/90 px-5 py-4">
+        <Link href="/" aria-label="Naar FilmMatch.nl" className="inline-flex items-center gap-3 text-[19px] font-extrabold text-white">
+          <span aria-hidden="true" className="flex h-9 w-9 items-center justify-center rounded-[11px] bg-gradient-to-br from-rose-400 to-rose-600 text-[19px] shadow-[0_6px_16px_-6px_rgba(244,63,94,.8)]">🍿</span>
+          <span>Film<span className="text-rose-400">Match</span>.nl</span>
         </Link>
-
-        <h1 className="mt-6 text-3xl font-black tracking-tight text-white sm:text-4xl">Hoe werkt FilmMatch?</h1>
-        <p className="mt-2 text-sky-100/85">De antwoorden op de meest gestelde vragen. Tik op een vraag om hem open te klappen.</p>
-
-        <ul className="mt-8 space-y-3">
-          {QUESTIONS.map((item) => (
-            <li key={item.id}>
-              <details id={item.id} className="group scroll-mt-6 rounded-2xl border border-sky-200/20 bg-[#1b3b56] open:bg-[#1f4361]">
-                <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-4 focus-visible:outline-2 focus-visible:outline-sky-300 [&::-webkit-details-marker]:hidden">
-                  <span aria-hidden="true" className="text-2xl leading-none">{item.emoji}</span>
-                  <span className="flex-1 font-bold text-white">{item.question}</span>
-                  <span aria-hidden="true" className="text-sky-100/80 transition group-open:rotate-180">⌄</span>
-                </summary>
-                <div className="space-y-3 border-t border-sky-200/15 px-4 pb-4 pt-3 text-[15px] leading-relaxed text-sky-100/90 [&_li]:ml-5 [&_li]:list-disc [&_strong]:text-white [&_ul]:space-y-1.5">
-                  {item.answer}
-                </div>
-              </details>
-            </li>
-          ))}
-        </ul>
-
-        <p className="mt-8 text-sm text-sky-100/75">
+      </header>
+      <main className="w-full flex-1 px-5 py-8 sm:py-12">
+        <HowItWorksContent />
+        <p className="mx-auto mt-8 max-w-2xl text-sm text-sky-100/75">
           Staat je vraag er niet bij? Lees ook de <Link href="/privacy" className="underline underline-offset-4 hover:text-white">privacyverklaring</Link>.
         </p>
       </main>
-      <OpenFromHash />
       <SiteFooter />
     </div>
   );

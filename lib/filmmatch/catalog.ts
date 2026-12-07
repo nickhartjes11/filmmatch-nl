@@ -4,7 +4,7 @@ import { calculateMatchScore, type MatchPreferences, type MovieTasteSignals, typ
 import { pickDiverseSeeds } from '../recommendations/diversity.ts';
 import { ONBOARDING_MOVIES } from '../recommendations/onboardingCatalog.ts';
 
-export type AppView = 'landing' | 'register' | 'login' | 'dashboard' | 'profile' | 'activity' | 'friends' | 'watch-together';
+export type AppView = 'landing' | 'register' | 'login' | 'dashboard' | 'profile' | 'activity' | 'friends' | 'watch-together' | 'help';
 
 export interface MovieApiResult extends Partial<Movie> {
   id: number;

@@ -35,6 +35,7 @@ import { useLibrarySort } from '../lib/filmmatch/useLibrarySort';
 import { useDailyFive } from '../lib/filmmatch/useDailyFive';
 import type { DailyFiveAction } from '../lib/filmmatch/dailyFive';
 import { DailyFiveBanner, DailyFiveSheet } from '../components/DailyFive';
+import HowItWorksContent from '../components/HowItWorks';
 import { fetchCatalogMovies, fetchFriendsActivity, fetchSeedRecommendations } from '../lib/filmmatch/requests';
 
 function FilmMatchApp() {
@@ -48,7 +49,13 @@ function FilmMatchApp() {
     setCurrentView(view);
   };
   // Pagina die geopend moet worden na het tikken op een pushmelding.
-  const pendingOpenRef = useRef<'friends' | 'watchlist' | null>(null);
+  const pendingOpenRef = useRef<'friends' | 'watchlist' | 'help' | null>(null);
+  // Vragenpagina binnen de app: welke vraag openklappen.
+  const [helpQuestion, setHelpQuestion] = useState<string | null>(null);
+  const openHelp = (question: string | null = null) => {
+    setHelpQuestion(question);
+    navigateToView('help');
+  };
   const goBackToPreviousView = () => {
     const prev = viewHistory[viewHistory.length - 1] || 'dashboard';
     setViewHistory((h) => h.slice(0, -1));
@@ -490,6 +497,18 @@ function FilmMatchApp() {
     };
   }, [authUserId]);
 
+  // "Meer uitleg" bij het matchpercentage: vragenpagina binnen de app openen.
+  const openHelpRef = useRef(openHelp);
+  useEffect(() => { openHelpRef.current = openHelp; });
+  useEffect(() => {
+    const onOpenHelp = (event: Event) => {
+      event.preventDefault();
+      openHelpRef.current(event instanceof CustomEvent && typeof event.detail === 'string' ? event.detail : null);
+    };
+    window.addEventListener('filmmatch:open-help', onOpenHelp);
+    return () => window.removeEventListener('filmmatch:open-help', onOpenHelp);
+  }, []);
+
   // Geopend via een pushmelding: ga na het inloggen meteen naar de juiste pagina.
   useEffect(() => {
     if (currentView !== 'dashboard' || !authUserId || !pendingOpenRef.current) return;
@@ -498,6 +517,8 @@ function FilmMatchApp() {
     if (target === 'friends') {
       navigateToView('friends');
       void loadFriendsActivity(authUserId);
+    } else if (target === 'help') {
+      navigateToView('help');
     } else {
       setLibraryView('watchlist');
       setPreviousLibraryView('watchlist');
@@ -798,7 +819,8 @@ function FilmMatchApp() {
       authResult = url.searchParams.get('auth');
       // Geopend via een pushmelding: onthoud naar welke pagina we moeten.
       const open = url.searchParams.get('open');
-      if (open === 'friends' || open === 'watchlist') pendingOpenRef.current = open;
+      if (open === 'friends' || open === 'watchlist' || open === 'help') pendingOpenRef.current = open;
+      if (open === 'help') setHelpQuestion(url.searchParams.get('vraag'));
       // Geopend via /aanmelden of /inloggen: meteen het juiste scherm tonen.
       // Wie al ingelogd is, wordt hieronder in verifySession alsnog doorgestuurd.
       if (open === 'register' || open === 'login') {
@@ -809,6 +831,7 @@ function FilmMatchApp() {
       if (authResult || open) {
         url.searchParams.delete('auth');
         url.searchParams.delete('open');
+        url.searchParams.delete('vraag');
         window.history.replaceState(null, '', url.pathname + url.search + url.hash);
       }
     } catch { /* geen geldige url */ }
@@ -1223,6 +1246,8 @@ function FilmMatchApp() {
         friendsActive={currentView === 'friends' || currentView === 'activity'}
         watchTogetherActive={currentView === 'watch-together'}
         profileActive={currentView === 'profile'}
+        helpActive={currentView === 'help'}
+        onOpenHelp={() => openHelp()}
         displayName={displayName}
         avatarId={avatarId}
         watchlistCount={library.watchlist.length}
@@ -1317,8 +1342,10 @@ function FilmMatchApp() {
               onDismiss={dailyFive.dismissBanner}
             />
           )}
-          {currentView !== 'profile' && libraryView === 'discover' && <InstallAppBanner />}
-          {currentView === 'profile' ? (
+          {currentView !== 'profile' && currentView !== 'help' && libraryView === 'discover' && <InstallAppBanner />}
+          {currentView === 'help' ? (
+            <HowItWorksContent openId={helpQuestion} />
+          ) : currentView === 'profile' ? (
             <ProfileView
               tabRequest={profileTabRequest}
               dailyFive={dailyFive.state}

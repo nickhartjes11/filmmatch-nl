@@ -236,7 +236,7 @@ export default function TopNavigation({
       action: onOpenSettings || onOpenProfile,
     },
     {
-      label: 'Hoe werkt het?',
+      label: 'Hoe werkt FilmMatch?',
       icon: 'ℹ️',
       menuOnly: true,
       active: false,

@@ -216,7 +216,7 @@ export default function TopNavigation({
     },
     {
       label: 'Gezien',
-      icon: '✅',
+      icon: '👁️',
       active: libraryActive && libraryView === 'watched',
       action: () => onNavigate('watched'),
     },

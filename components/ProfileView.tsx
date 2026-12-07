@@ -55,6 +55,8 @@ interface ProfileViewProps {
   profileHeaderPosters: Array<{ id: number; title: string; poster_path: string }>;
   profileFriendCount: number;
   favoriteFilmTitles?: string[];
+  // Verandert dit verzoek, dan springt het profiel naar dat tabblad (bijv. via het tandwiel in het menu).
+  tabRequest?: { tab: 'overview' | 'settings'; id: number };
   watchedCredits?: Record<number, { director?: string | null; cast?: readonly string[]; genres?: readonly string[] }>;
 }
 
@@ -146,9 +148,14 @@ export default function ProfileView({
   authLoading, authError, authNotice, saveProfile, goBackToPreviousView,
   onOpenWatched, dislikedGenres, toggleDislikedGenre,
   genreOptions, onSelectMovieSpotlight,
-  libraryWatched, movieRatings, profileFriendCount, onOpenFriends, watchedCredits,
+  libraryWatched, movieRatings, profileFriendCount, onOpenFriends, watchedCredits, tabRequest,
 }: ProfileViewProps) {
-  const [tab, setTab] = useState<'overview' | 'settings'>('overview');
+  const [tab, setTab] = useState<'overview' | 'settings'>(tabRequest?.tab ?? 'overview');
+  const [handledTabRequest, setHandledTabRequest] = useState(tabRequest);
+  if (tabRequest !== handledTabRequest) {
+    setHandledTabRequest(tabRequest);
+    if (tabRequest) setTab(tabRequest.tab);
+  }
   const [avatarStatus, setAvatarStatus] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   // De avatarkeuze staat dicht; open hem via het potlood.
   const [avatarPickerOpen, setAvatarPickerOpen] = useState(false);

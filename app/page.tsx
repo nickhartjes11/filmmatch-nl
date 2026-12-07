@@ -38,6 +38,8 @@ function FilmMatchApp() {
   const [currentView, setCurrentView] = useState<AppView>('landing');
   const [watchTogetherFriendId, setWatchTogetherFriendId] = useState('');
   const [viewHistory, setViewHistory] = useState<AppView[]>([]);
+  // Welk tabblad het profiel moet tonen bij openen (tandwiel = Instellingen).
+  const [profileTabRequest, setProfileTabRequest] = useState<{ tab: 'overview' | 'settings'; id: number }>({ tab: 'overview', id: 0 });
   const navigateToView = (view: AppView) => {
     if (view !== currentView) setViewHistory((history) => [...history, currentView]);
     setCurrentView(view);
@@ -1227,7 +1229,14 @@ function FilmMatchApp() {
           navigateToView('watch-together');
           if (authUserId) void loadFriendsActivity(authUserId);
         }}
-        onOpenProfile={() => navigateToView('profile')}
+        onOpenProfile={() => {
+          setProfileTabRequest((request) => ({ tab: 'overview', id: request.id + 1 }));
+          navigateToView('profile');
+        }}
+        onOpenSettings={() => {
+          setProfileTabRequest((request) => ({ tab: 'settings', id: request.id + 1 }));
+          navigateToView('profile');
+        }}
         onLogout={handleSignOut}
         onTogglePlatform={togglePlatform}
         onMinimumImdbRatingChange={(rating) => setMinimumImdbRating(rating)}
@@ -1271,6 +1280,7 @@ function FilmMatchApp() {
           {currentView !== 'profile' && libraryView === 'discover' && <InstallAppBanner />}
           {currentView === 'profile' ? (
             <ProfileView
+              tabRequest={profileTabRequest}
               avatarId={avatarId}
               onChangeAvatar={changeAvatar}
               displayName={displayName}

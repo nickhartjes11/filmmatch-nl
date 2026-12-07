@@ -36,6 +36,8 @@ export interface TopNavigationProps {
   onOpenFriends: () => void;
   onOpenWatchTogether: () => void;
   onOpenProfile: () => void;
+  // Opent het profiel direct op het tabblad Instellingen.
+  onOpenSettings?: () => void;
   onLogout: () => void;
   onTogglePlatform: (name: string) => void;
   onMinimumImdbRatingChange: (rating: number) => void;
@@ -54,6 +56,10 @@ interface NavigationItem {
   quietCount?: boolean;
   // Staat ook in de balk onderin; op een telefoon dan niet nog eens in het menu.
   inTabBar?: boolean;
+  // Klein icoontje voor het label (alleen in het uitklapmenu).
+  icon?: string;
+  // Alleen in het uitklapmenu; op een groot scherm staat dit al bij je profiel.
+  menuOnly?: boolean;
 }
 
 function PlatformLogo({ platform }: { platform: StreamingPlatform }) {
@@ -127,6 +133,7 @@ export default function TopNavigation({
   onOpenFriends,
   onOpenWatchTogether,
   onOpenProfile,
+  onOpenSettings,
   onLogout,
   onTogglePlatform,
   onResetToHome,
@@ -209,13 +216,22 @@ export default function TopNavigation({
     },
     {
       label: 'Gezien',
+      icon: '✅',
       active: libraryActive && libraryView === 'watched',
       action: () => onNavigate('watched'),
     },
     {
       label: 'In de bioscoop',
+      icon: '🎬',
       active: libraryActive && libraryView === 'cinema',
       action: () => onNavigate('cinema'),
+    },
+    {
+      label: 'Instellingen',
+      icon: '⚙️',
+      menuOnly: true,
+      active: false,
+      action: onOpenSettings || onOpenProfile,
     },
     {
       label: 'Vrienden',
@@ -303,10 +319,11 @@ export default function TopNavigation({
               <button
                 key={item.label}
                 type="button"
-                className={`fm-nav-button${item.inTabBar ? ' fm-nav-in-tabbar' : ''}`}
+                className={`fm-nav-button${item.inTabBar ? ' fm-nav-in-tabbar' : ''}${item.menuOnly ? ' fm-nav-menu-only' : ''}`}
                 aria-current={item.active ? 'page' : undefined}
                 onClick={() => navigate(item.action)}
               >
+                {item.icon && <span className="fm-nav-icon" aria-hidden="true">{item.icon}</span>}
                 {item.label}
 
                 {item.count !== undefined && (
@@ -413,8 +430,8 @@ export default function TopNavigation({
             { label: 'Aanbevolen', icon: '🏠', item: items[0] },
             { label: 'Watchlist', icon: '🔖', item: items[1] },
             { label: 'Zoeken', icon: '🔎', item: null },
-            { label: 'Vrienden', icon: '👯', item: items[4] },
-            { label: 'Samen', icon: '🍿', item: items[5] },
+            { label: 'Vrienden', icon: '👯', item: items[5] },
+            { label: 'Samen', icon: '🍿', item: items[6] },
           ].map(({ label, icon, item }) => {
             const active = item ? item.active && !searching : searching;
             return (

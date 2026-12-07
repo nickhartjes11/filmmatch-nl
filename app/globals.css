@@ -203,3 +203,10 @@ body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-
 @media (min-width: 1560px) {
   .fm-menu-backdrop { display: none; }
 }
+
+/* Icoontjes en Instellingen alleen in het uitklapmenu; op een groot scherm staat de navigatie in één rij. */
+.fm-nav-icon { width: 20px; text-align: center; font-size: 15px; line-height: 1; }
+@media (min-width: 1560px) {
+  .fm-nav-icon,
+  .fm-nav-button.fm-nav-menu-only { display: none; }
+}

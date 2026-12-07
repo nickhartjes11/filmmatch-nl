@@ -15,6 +15,7 @@ import type {
 } from './types';
 
 import { createPortal } from 'react-dom';
+import { useRouter } from 'next/navigation';
 import FilmAvatar, { findFilmAvatar } from './FilmAvatar';
 export interface TopNavigationProps {
   libraryView: LibraryView;
@@ -139,6 +140,7 @@ export default function TopNavigation({
   onResetToHome,
   children,
 }: TopNavigationProps) {
+  const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   // Menu geopend via Zoeken onderin: dan is alleen Zoeken actief (niet ook de pagina eronder).
   const [openedForSearch, setOpenedForSearch] = useState(false);
@@ -234,6 +236,13 @@ export default function TopNavigation({
       action: onOpenSettings || onOpenProfile,
     },
     {
+      label: 'Hoe werkt het?',
+      icon: 'ℹ️',
+      menuOnly: true,
+      active: false,
+      action: () => router.push('/hoe-werkt-het'),
+    },
+    {
       label: 'Vrienden',
       inTabBar: true,
       active: friendsActive,
@@ -248,6 +257,9 @@ export default function TopNavigation({
       action: onOpenWatchTogether,
     },
   ];
+
+  // De balk onderin zoekt items op naam, zodat de volgorde in het menu vrij is.
+  const byLabel = (label: string) => items.find((item) => item.label === label) ?? null;
 
   return (
     <header
@@ -427,11 +439,11 @@ export default function TopNavigation({
       <nav aria-label="Snelmenu" className="fixed inset-x-0 bottom-0 z-40 border-t border-sky-200/15 bg-[#132c43]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
         <ul className="grid grid-cols-5">
           {[
-            { label: 'Aanbevolen', icon: '🏠', item: items[0] },
-            { label: 'Watchlist', icon: '🔖', item: items[1] },
+            { label: 'Aanbevolen', icon: '🏠', item: byLabel('Aanbevolen') },
+            { label: 'Watchlist', icon: '🔖', item: byLabel('Watchlist') },
             { label: 'Zoeken', icon: '🔎', item: null },
-            { label: 'Vrienden', icon: '👯', item: items[5] },
-            { label: 'Samen', icon: '🍿', item: items[6] },
+            { label: 'Vrienden', icon: '👯', item: byLabel('Vrienden') },
+            { label: 'Samen', icon: '🍿', item: byLabel('Samen kijken') },
           ].map(({ label, icon, item }) => {
             const active = item ? item.active && !searching : searching;
             return (

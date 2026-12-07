@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import StreamingLogo from './StreamingLogo';
+import MatchInfo from './MatchInfo';
 import FilmAvatar from './FilmAvatar';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, explainMatch, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
@@ -502,6 +503,7 @@ export default function HeroSpotlight({
                 </svg>
                 {matchScore}% FilmMatch
               </span>}
+              {matchScore !== null && <MatchInfo />}
 
               {displayedMovie.rating && displayedMovie.rating_source === 'IMDb' && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[0.8125rem] font-bold text-white backdrop-blur-md">

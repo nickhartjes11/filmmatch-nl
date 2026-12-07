@@ -11,6 +11,9 @@ export default function SiteFooter({ className = '' }: SiteFooterProps) {
     <footer className={`relative z-10 w-full px-4 py-6 text-center text-xs leading-relaxed text-sky-100/80 ${className}`}>
       <nav aria-label="Voettekst" className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
         <span>© {year} FilmMatch.nl</span>
+        <Link href="/hoe-werkt-het" className="underline underline-offset-4 transition hover:text-white">
+          Hoe werkt het?
+        </Link>
         <Link href="/privacy" className="underline underline-offset-4 transition hover:text-white">
           Privacyverklaring
         </Link>

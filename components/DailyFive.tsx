@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { DailyFiveAction, DailyFiveState } from '../lib/filmmatch/dailyFive';
 import StreamingLogo from './StreamingLogo';
 import type { Movie } from './types';
@@ -32,8 +32,9 @@ export function DailyFiveBanner({ remaining, total, onStart, onDismiss }: DailyF
   return (
     <div role="status" className="flex items-center gap-3 rounded-2xl border border-rose-300/25 bg-gradient-to-r from-rose-500/15 to-sky-500/10 py-2 pl-4 pr-2 text-sm text-sky-50">
       <span aria-hidden="true" className="text-xl leading-none">🎯</span>
-      <button type="button" onClick={onStart} className="min-w-0 flex-1 py-1.5 text-left">
-        <strong className="text-white">{started ? `Nog ${remaining} van je 5 van vandaag` : `Je ${total} films van vandaag staan klaar`}</strong>
+      <button type="button" onClick={onStart} className="min-w-0 flex-1 py-1 text-left">
+        <strong className="block text-white">Verbeter je FilmMatch</strong>
+        <span className="text-sky-100/85">{started ? `Nog ${remaining} van je 5 films van vandaag` : `Je ${total} films van vandaag staan klaar`}</span>
         <span className="ml-2 whitespace-nowrap font-bold text-rose-200">{started ? 'Verder' : 'Start'} ›</span>
       </button>
       <button type="button" onClick={onDismiss} aria-label="Melding voor vandaag verbergen" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sky-100 transition hover:bg-white/10">✕</button>
@@ -49,12 +50,17 @@ interface DailyFiveSheetProps {
   platforms?: readonly string[];
 }
 
-const LOVE_SCORES = [6, 7, 8, 9, 10];
-const DISLIKE_SCORES = [1, 2, 3, 4, 5];
+// Schuifbalk per hartje, met halve cijfers. Begint in het midden.
+const RANGES = {
+  love: { min: 6, max: 10, start: 8 },
+  dislike: { min: 1, max: 5.5, start: 3 },
+} as const;
+const formatScore = (score: number) => score.toFixed(1).replace('.', ',');
 
 // Venster dat van onderen omhoog komt, met één film tegelijk.
 export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: DailyFiveSheetProps) {
   const [mood, setMood] = useState<'love' | 'dislike' | null>(null);
+  const [score, setScore] = useState<number>(RANGES.love.start);
   const [shownId, setShownId] = useState<number | null>(null);
   const [brokenPoster, setBrokenPoster] = useState<number | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -80,7 +86,12 @@ export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: Dai
   const year = movie?.release_date?.slice(0, 4);
   const ownProviders = movie?.providers?.filter((item) => platforms.includes(item.provider_name)) ?? [];
   const providers = (ownProviders.length ? ownProviders : movie?.providers ?? []).slice(0, 3);
-  const scores = mood === 'love' ? LOVE_SCORES : DISLIKE_SCORES;
+  const range = RANGES[mood ?? 'love'];
+  const chooseMood = (choice: 'love' | 'dislike') => {
+    if (mood === choice) { setMood(null); return; }
+    setMood(choice);
+    setScore(RANGES[choice].start);
+  };
 
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-[#071b2f]/80 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
@@ -132,7 +143,7 @@ export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: Dai
                   type="button"
                   aria-label={choice === 'love' ? 'Gezien, vond ik goed' : 'Gezien, viel tegen'}
                   aria-pressed={mood === choice}
-                  onClick={() => setMood(mood === choice ? null : choice)}
+                  onClick={() => chooseMood(choice)}
                   className={`flex h-16 w-16 items-center justify-center rounded-full border text-3xl transition ${mood === choice ? 'border-rose-300 bg-rose-400/25 scale-105' : 'border-sky-200/25 bg-[#173553] hover:bg-sky-200/10'}`}
                 >
                   <span aria-hidden="true">{choice === 'love' ? '❤️' : '💔'}</span>
@@ -141,17 +152,30 @@ export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: Dai
             </div>
 
             {mood && (
-              <div className="flex justify-center gap-2" role="group" aria-label="Welk cijfer geef je?">
-                {scores.map((score) => (
-                  <button
-                    key={score}
-                    type="button"
-                    onClick={() => onAction(movie, mood, score)}
-                    className="h-11 w-11 rounded-full border border-sky-200/30 bg-[#173553] text-base font-black text-white transition hover:border-rose-300 hover:bg-rose-400/25"
-                  >
-                    {score}
-                  </button>
-                ))}
+              <div className="space-y-3 rounded-2xl bg-[#173553] p-4">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="daily-five-score" className="text-sm font-semibold text-sky-100">Jouw cijfer</label>
+                  <output htmlFor="daily-five-score" aria-live="polite" className="text-2xl font-black tabular-nums text-white">{formatScore(score)}</output>
+                </div>
+                <input
+                  id="daily-five-score"
+                  type="range"
+                  min={range.min}
+                  max={range.max}
+                  step={0.5}
+                  value={score}
+                  onChange={(event) => setScore(Number(event.target.value))}
+                  aria-valuetext={`${formatScore(score)} van de 10`}
+                  style={{ '--rating-fill': `${((score - range.min) / (range.max - range.min)) * 100}%` } as CSSProperties}
+                  className="fm-daily-slider block h-7 w-full cursor-pointer appearance-none bg-transparent focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300"
+                />
+                <div className="flex justify-between text-xs text-sky-100/70">
+                  <span>{formatScore(range.min)}</span>
+                  <span>{formatScore(range.max)}</span>
+                </div>
+                <button type="button" onClick={() => onAction(movie, mood, score)} className="w-full rounded-full bg-rose-500 py-2.5 text-sm font-bold text-white transition hover:bg-rose-400">
+                  Opslaan ›
+                </button>
               </div>
             )}
 
@@ -160,7 +184,7 @@ export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: Dai
                 🔖 Watchlist
               </button>
               <button type="button" onClick={() => onAction(movie, 'skip')} className="rounded-full px-4 py-2.5 text-sm font-semibold text-sky-100/75 transition hover:bg-white/10 hover:text-white">
-                Overslaan ›
+                Niet gezien ›
               </button>
             </div>
           </div>

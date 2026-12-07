@@ -210,3 +210,9 @@ body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-
   .fm-nav-icon,
   .fm-nav-button.fm-nav-menu-only { display: none; }
 }
+
+/* Schuifbalk voor het cijfer bij Jouw 5 van vandaag. */
+.fm-daily-slider::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, #f43f5e var(--rating-fill), #42647e var(--rating-fill)); }
+.fm-daily-slider::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -9px; border: 2px solid #e0f2fe; border-radius: 50%; background: #f43f5e; }
+.fm-daily-slider::-moz-range-track { height: 6px; border-radius: 999px; background: linear-gradient(to right, #f43f5e var(--rating-fill), #42647e var(--rating-fill)); }
+.fm-daily-slider::-moz-range-thumb { width: 20px; height: 20px; border: 2px solid #e0f2fe; border-radius: 50%; background: #f43f5e; }

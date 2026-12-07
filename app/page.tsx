@@ -1518,7 +1518,7 @@ function FilmMatchApp() {
       </div>
 
       {dailyFiveOpen && dailyFive.state && (
-        <DailyFiveSheet state={dailyFive.state} onAction={handleDailyFiveAction} onClose={() => setDailyFiveOpen(false)} />
+        <DailyFiveSheet state={dailyFive.state} platforms={selectedPlatforms} onAction={handleDailyFiveAction} onClose={() => setDailyFiveOpen(false)} />
       )}
       {ratingMovie && (
         <MovieRatingDialog

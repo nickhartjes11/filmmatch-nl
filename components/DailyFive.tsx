@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState } from 'react';
 import type { DailyFiveAction, DailyFiveState } from '../lib/filmmatch/dailyFive';
+import StreamingLogo from './StreamingLogo';
 import type { Movie } from './types';
 
 const posterUrl = (path: string) => (path.startsWith('/') ? `https://image.tmdb.org/t/p/w342${path}` : path);
@@ -44,13 +45,15 @@ interface DailyFiveSheetProps {
   state: DailyFiveState;
   onAction: (movie: Movie, action: DailyFiveAction, rating?: number) => void;
   onClose: () => void;
+  // Je eigen diensten: die logo's tonen we bij de film.
+  platforms?: readonly string[];
 }
 
 const LOVE_SCORES = [6, 7, 8, 9, 10];
 const DISLIKE_SCORES = [1, 2, 3, 4, 5];
 
 // Venster dat van onderen omhoog komt, met één film tegelijk.
-export function DailyFiveSheet({ state, onAction, onClose }: DailyFiveSheetProps) {
+export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: DailyFiveSheetProps) {
   const [mood, setMood] = useState<'love' | 'dislike' | null>(null);
   const [shownId, setShownId] = useState<number | null>(null);
   const [brokenPoster, setBrokenPoster] = useState<number | null>(null);
@@ -75,7 +78,8 @@ export function DailyFiveSheet({ state, onAction, onClose }: DailyFiveSheetProps
   }, []);
 
   const year = movie?.release_date?.slice(0, 4);
-  const provider = movie?.providers?.[0]?.provider_name;
+  const ownProviders = movie?.providers?.filter((item) => platforms.includes(item.provider_name)) ?? [];
+  const providers = (ownProviders.length ? ownProviders : movie?.providers ?? []).slice(0, 3);
   const scores = mood === 'love' ? LOVE_SCORES : DISLIKE_SCORES;
 
   return (
@@ -104,9 +108,20 @@ export function DailyFiveSheet({ state, onAction, onClose }: DailyFiveSheetProps
             </div>
             <div className="text-center">
               <p className="text-lg font-black leading-tight text-white">{movie.title}</p>
-              <p className="mt-1 text-xs text-sky-100/75">
-                {[year, provider, movie.rating ? `${movie.rating_source === 'IMDb' ? 'IMDb' : '⭐'} ${movie.rating}` : null].filter(Boolean).join(' · ')}
-              </p>
+              <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-sm text-sky-100/80">
+                {year && <span className="font-semibold">{year}</span>}
+                {movie.rating && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 font-bold text-white">
+                    {movie.rating_source === 'IMDb'
+                      ? <span className="rounded bg-[#f5c518] px-1 text-[10px] font-black text-black">IMDb</span>
+                      : <span aria-hidden="true">⭐</span>}
+                    {movie.rating}
+                  </span>
+                )}
+                {providers.map((item) => (
+                  <StreamingLogo key={item.provider_id} name={item.provider_name} logoPath={item.logo_path} className="h-7 w-7 rounded-lg" />
+                ))}
+              </div>
               <p className="mt-1 text-[11px] text-sky-100/55">Film {index + 1} van {state.movies.length}</p>
             </div>
 

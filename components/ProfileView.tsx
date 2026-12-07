@@ -276,6 +276,7 @@ export default function ProfileView({
             dailyFive={dailyFive}
             onOpenDailyFive={onOpenDailyFive}
             onOpenWatched={onOpenWatched}
+            onSelectMovie={onSelectMovieSpotlight}
             card={card}
           />
         ) : tab === 'overview' ? (

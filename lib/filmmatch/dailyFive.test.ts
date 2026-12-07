@@ -42,20 +42,39 @@ test('remainingCount en overgeslagen films verlopen na 30 dagen', () => {
 });
 
 describe('buildFilmProfile', () => {
-  test('filmtype uit je favoriete genre, met decennium en regisseur', () => {
-    const watched = [
-      film(1, { genres: ['Thriller'], release_date: '1995-01-01', director: 'David Fincher' }),
-      film(2, { genres: ['Thriller', 'Misdaad'], release_date: '1999-01-01', director: 'David Fincher' }),
-      film(3, { genres: ['Komedie'], release_date: '2004-01-01' }),
-    ];
-    const profile = buildFilmProfile(watched, { 1: 9, 2: 8, 3: 4 });
-    assert.equal(profile.genres[0].name, 'Thriller');
-    assert.equal(profile.decade, 1990);
-    assert.equal(profile.type?.name, 'De Spanningszoeker');
-    assert.match(profile.type?.description ?? '', /jaren '90.*David Fincher is jouw regisseur/);
+  const imdb = (rating: string) => ({ rating, rating_source: 'IMDb' as const });
+  const watched = [
+    film(1, { genres: ['Sciencefiction', 'Drama'], release_date: '1995-01-01', director: 'Christopher Nolan', ...imdb('8.0') }),
+    film(2, { genres: ['Sciencefiction'], release_date: '1999-01-01', director: 'Christopher Nolan', ...imdb('6.9') }),
+    film(3, { genres: ['Sciencefiction', 'Actie'], release_date: '1998-01-01', ...imdb('7.5') }),
+    film(4, { genres: ['Komedie', 'Drama'], release_date: '2015-01-01', ...imdb('8.0') }),
+    film(5, { genres: ['Komedie'], release_date: '2016-01-01', ...imdb('7.0') }),
+    film(6, { genres: ['Komedie', 'Drama'], release_date: '2018-01-01', ...imdb('7.2') }),
+  ];
+  const ratings = { 1: 9, 2: 9, 3: 8, 4: 5, 5: 6, 6: 6.5 };
+
+  test('jij vs. IMDb, guilty pleasure en overschat', () => {
+    const profile = buildFilmProfile(watched, ratings);
+    assert.equal(profile.versusImdb?.films, 6);
+    // Verschillen: +1, +2,1, +0,5, -3, -1, -0,7 → gemiddeld -0,18.
+    assert.ok(Math.abs((profile.versusImdb?.difference ?? 0) - (-1.1 / 6)) < 1e-9);
+    assert.equal(profile.guiltyPleasure?.movie.id, 2);
+    assert.equal(profile.overrated?.movie.id, 4);
   });
 
-  test('te weinig films: nog geen filmtype', () => {
-    assert.equal(buildFilmProfile([film(1, { genres: ['Drama'] })], {}).type, null);
+  test('hoogste en laagste genre, opvallend genre en filmtype zonder drama', () => {
+    const profile = buildFilmProfile(watched, ratings);
+    assert.equal(profile.highestGenre?.name, 'Sciencefiction');
+    assert.equal(profile.lowestGenre?.name, 'Komedie');
+    assert.equal(profile.standout?.name, 'Sciencefiction');
+    assert.equal(profile.type?.name, 'De Toekomstdromer');
+    assert.equal(profile.decade, null);
+    assert.match(profile.type?.description ?? '', /Christopher Nolan is jouw regisseur/);
+  });
+
+  test('te weinig films: nog niets', () => {
+    const profile = buildFilmProfile([film(1, { genres: ['Drama'] })], {});
+    assert.equal(profile.type, null);
+    assert.equal(profile.versusImdb, null);
   });
 });

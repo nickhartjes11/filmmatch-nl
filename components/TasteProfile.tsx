@@ -1,6 +1,7 @@
 'use client';
 
-import { buildFilmProfile, decadeLabel, type GenreCredits } from '../lib/filmmatch/filmProfile';
+import Image from 'next/image';
+import { buildFilmProfile, formatScore, type FilmDifference, type GenreCredits } from '../lib/filmmatch/filmProfile';
 import type { DailyFiveState } from '../lib/filmmatch/dailyFive';
 import { DailyFiveDots } from './DailyFive';
 import type { Movie, MovieRating } from './types';
@@ -13,14 +14,38 @@ interface TasteProfileProps {
   dailyFive: DailyFiveState | null;
   onOpenDailyFive: () => void;
   onOpenWatched: () => void;
+  onSelectMovie: (movieId: number) => void;
   card: string;
 }
 
-// Tabblad Filmprofiel: je dagelijkse vijf, je filmtype en je smaak-DNA.
-export default function TasteProfile({ watched, movieRatings, ratingsByMovieId, watchedCredits, dailyFive, onOpenDailyFive, onOpenWatched, card }: TasteProfileProps) {
+const posterUrl = (path: string) => (path.startsWith('/') ? `https://image.tmdb.org/t/p/w185${path}` : path);
+
+// Eén film met jouw cijfer naast dat van IMDb (guilty pleasure of overschat).
+function DifferenceFilm({ label, emoji, item, onSelect }: { label: string; emoji: string; item: FilmDifference; onSelect: (id: number) => void }) {
+  return (
+    <button type="button" onClick={() => onSelect(item.movie.id)} className="flex w-full items-center gap-3 rounded-xl bg-[#102d46] p-2.5 text-left transition hover:bg-[#15395a]">
+      <span className="relative block aspect-[2/3] w-11 shrink-0 overflow-hidden rounded-lg bg-[#173553]">
+        {item.movie.poster_path && <Image src={posterUrl(item.movie.poster_path)} alt="" fill unoptimized sizes="44px" className="object-cover" />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs text-sky-100/70"><span aria-hidden="true">{emoji} </span>{label}</span>
+        <strong className="block truncate text-white">{item.movie.title}</strong>
+        <span className="text-xs text-sky-100/80">
+          Jij <strong className="text-amber-200">{formatScore(item.own)}</strong> · IMDb {formatScore(item.imdb)}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+// Tabblad Filmprofiel: je dagelijkse vijf, je filmtype en wat jou anders maakt.
+export default function TasteProfile({ watched, movieRatings, ratingsByMovieId, watchedCredits, dailyFive, onOpenDailyFive, onOpenWatched, onSelectMovie, card }: TasteProfileProps) {
   const profile = buildFilmProfile(watched, ratingsByMovieId, watchedCredits);
   const remaining = dailyFive ? dailyFive.movies.filter((movie) => !dailyFive.done[movie.id]).length : 0;
-  const maxScore = profile.genres[0]?.score || 1;
+  // Gezien telt ook films die je een cijfer gaf (bijv. bij je registratie), zodat het klopt met Beoordeeld.
+  const seenCount = new Set([...watched.map((movie) => movie.id), ...movieRatings.map((item) => item.movie_id)]).size;
+  const versus = profile.versusImdb;
+  const hasDifferences = Boolean(versus || profile.guiltyPleasure || profile.overrated || profile.highestGenre || profile.standout);
   const average = movieRatings.length
     ? (movieRatings.reduce((sum, item) => sum + item.rating, 0) / movieRatings.length).toFixed(1).replace('.', ',')
     : '—';
@@ -65,7 +90,7 @@ export default function TasteProfile({ watched, movieRatings, ratingsByMovieId, 
         <div className="grid grid-cols-3 gap-2 text-center">
           <button type="button" onClick={onOpenWatched} className="rounded-xl bg-[#102d46] px-2 py-3 transition hover:bg-[#15395a]">
             <p className="text-[11px] text-sky-100/70">Gezien</p>
-            <p className="text-xl font-black tabular-nums text-white">{watched.length}</p>
+            <p className="text-xl font-black tabular-nums text-white">{seenCount}</p>
           </button>
           <div className="rounded-xl bg-[#102d46] px-2 py-3">
             <p className="text-[11px] text-sky-100/70">Beoordeeld</p>
@@ -78,26 +103,39 @@ export default function TasteProfile({ watched, movieRatings, ratingsByMovieId, 
         </div>
       </section>
 
-      <section aria-labelledby="taste-dna" className={card}>
-        <h2 id="taste-dna" className="text-lg font-black tracking-tight">Smaak-DNA</h2>
-        {profile.genres.length ? (
-          <ul className="space-y-2.5">
-            {profile.genres.map((genre) => (
-              <li key={genre.name} className="grid grid-cols-[7rem_1fr] items-center gap-3 text-sm">
-                <span className="truncate font-semibold">{genre.name}</span>
-                <span className="h-2.5 overflow-hidden rounded-full bg-[#102d46]" aria-label={`${genre.films} ${genre.films === 1 ? 'film' : 'films'}`}>
-                  <span className="block h-full rounded-full bg-gradient-to-r from-rose-500 to-rose-300" style={{ width: `${Math.max(8, (genre.score / maxScore) * 100)}%` }} />
-                </span>
-              </li>
-            ))}
-          </ul>
+      <section aria-labelledby="taste-different" className={card}>
+        <h2 id="taste-different" className="text-lg font-black tracking-tight">Wat jou anders maakt</h2>
+        {hasDifferences ? (
+          <div className="space-y-3">
+            {versus && (
+              <div className="flex items-start gap-3">
+                <span aria-hidden="true" className="text-2xl leading-none">{versus.difference <= -0.3 ? '🧐' : versus.difference >= 0.3 ? '😊' : '⚖️'}</span>
+                <p className="text-sm leading-relaxed text-sky-100/85">
+                  <strong className="block text-base text-white">
+                    {versus.difference <= -0.3 ? 'Je bent strenger dan gemiddeld' : versus.difference >= 0.3 ? 'Je bent milder dan gemiddeld' : 'Je zit op één lijn met IMDb'}
+                  </strong>
+                  {Math.abs(versus.difference) >= 0.05
+                    ? <>Je geeft films gemiddeld <strong className="text-white">{formatScore(Math.abs(versus.difference))} {versus.difference < 0 ? 'lager' : 'hoger'}</strong> dan IMDb</>
+                    : <>Je cijfers liggen gemiddeld precies op die van IMDb</>}
+                  {' '}(over {versus.films} films).
+                </p>
+              </div>
+            )}
+            {profile.guiltyPleasure && <DifferenceFilm label="Guilty pleasure" emoji="💖" item={profile.guiltyPleasure} onSelect={onSelectMovie} />}
+            {profile.overrated && <DifferenceFilm label="Overschat volgens jou" emoji="🙄" item={profile.overrated} onSelect={onSelectMovie} />}
+            {profile.highestGenre && (
+              <ul className="space-y-1.5 border-t border-sky-200/15 pt-3 text-sm text-sky-100/85">
+                {profile.highestGenre && (
+                  <li>⬆️ Hoogste cijfers: <strong className="text-white">{profile.highestGenre.name.toLowerCase()}</strong>, gemiddeld <strong className="text-amber-200">{formatScore(profile.highestGenre.average)}</strong> <span className="text-sky-100/60">({profile.highestGenre.films} films)</span></li>
+                )}
+                {profile.lowestGenre && (
+                  <li>⬇️ Laagste cijfers: <strong className="text-white">{profile.lowestGenre.name.toLowerCase()}</strong>, gemiddeld <strong className="text-amber-200">{formatScore(profile.lowestGenre.average)}</strong> <span className="text-sky-100/60">({profile.lowestGenre.films} films)</span></li>
+                )}
+              </ul>
+            )}
+          </div>
         ) : (
-          <p className="text-sm text-sky-100/80">Nog geen gegevens. Markeer films als gezien om je smaak-DNA te zien.</p>
-        )}
-        {profile.decade && (
-          <p className="border-t border-sky-200/15 pt-3 text-sm text-sky-100/85">
-            <span aria-hidden="true">🗓️ </span>Jouw decennium: <strong className="text-white">{decadeLabel(profile.decade)}</strong>
-          </p>
+          <p className="text-sm text-sky-100/80">Beoordeel nog een paar films, dan laten we zien hoe jouw smaak afwijkt van die van anderen. Je 5 van vandaag helpen daarbij.</p>
         )}
       </section>
     </div>

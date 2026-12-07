@@ -6,6 +6,8 @@ import StreamingLogo from './StreamingLogo';
 import FilmAvatar, { FILM_AVATARS, findFilmAvatar } from './FilmAvatar';
 import { InstallAppCard } from './InstallApp';
 import NotificationSettings from './NotificationSettings';
+import TasteProfile from './TasteProfile';
+import type { DailyFiveState } from '../lib/filmmatch/dailyFive';
 import type { Movie, MovieRating, StreamingPlatform } from './types';
 
 interface PersonSearchResult {
@@ -14,6 +16,8 @@ interface PersonSearchResult {
   known_for_department: string;
   profile_path: string | null;
 }
+
+type ProfileTab = 'overview' | 'taste' | 'settings';
 
 interface ProfileViewProps {
   avatarId: string | null;
@@ -56,7 +60,10 @@ interface ProfileViewProps {
   profileFriendCount: number;
   favoriteFilmTitles?: string[];
   // Verandert dit verzoek, dan springt het profiel naar dat tabblad (bijv. via het tandwiel in het menu).
-  tabRequest?: { tab: 'overview' | 'settings'; id: number };
+  tabRequest?: { tab: ProfileTab; id: number };
+  // Jouw 5 van vandaag, voor het tabblad Filmprofiel.
+  dailyFive?: DailyFiveState | null;
+  onOpenDailyFive?: () => void;
   watchedCredits?: Record<number, { director?: string | null; cast?: readonly string[]; genres?: readonly string[] }>;
 }
 
@@ -148,9 +155,9 @@ export default function ProfileView({
   authLoading, authError, authNotice, saveProfile, goBackToPreviousView,
   onOpenWatched, dislikedGenres, toggleDislikedGenre,
   genreOptions, onSelectMovieSpotlight,
-  libraryWatched, movieRatings, profileFriendCount, onOpenFriends, watchedCredits, tabRequest,
+  libraryWatched, movieRatings, profileFriendCount, onOpenFriends, watchedCredits, tabRequest, dailyFive = null, onOpenDailyFive = () => {}, ratingsByMovieId,
 }: ProfileViewProps) {
-  const [tab, setTab] = useState<'overview' | 'settings'>(tabRequest?.tab ?? 'overview');
+  const [tab, setTab] = useState<ProfileTab>(tabRequest?.tab ?? 'overview');
   const [handledTabRequest, setHandledTabRequest] = useState(tabRequest);
   if (tabRequest !== handledTabRequest) {
     setHandledTabRequest(tabRequest);
@@ -253,14 +260,25 @@ export default function ProfileView({
         </header>
 
         <nav aria-label="Profiel" className="flex gap-5 border-b border-sky-200/20">
-          {(['overview', 'settings'] as const).map((item) => (
+          {(['overview', 'taste', 'settings'] as const).map((item) => (
             <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)} className="border-b-2 border-transparent px-1 pb-2.5 text-sm font-bold text-sky-100/80 hover:text-white aria-pressed:border-rose-500 aria-pressed:text-white">
-              {item === 'overview' ? 'Overzicht' : 'Instellingen'}
+              {item === 'overview' ? 'Overzicht' : item === 'taste' ? 'Filmprofiel' : 'Instellingen'}
             </button>
           ))}
         </nav>
 
-        {tab === 'overview' ? (
+        {tab === 'taste' ? (
+          <TasteProfile
+            watched={watched}
+            movieRatings={movieRatings}
+            ratingsByMovieId={ratingsByMovieId}
+            watchedCredits={watchedCredits}
+            dailyFive={dailyFive}
+            onOpenDailyFive={onOpenDailyFive}
+            onOpenWatched={onOpenWatched}
+            card={card}
+          />
+        ) : tab === 'overview' ? (
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <section aria-labelledby="profile-best-genres" className={card}>
               <h2 id="profile-best-genres" className="text-lg font-black tracking-tight">Jouw filmsmaak</h2>

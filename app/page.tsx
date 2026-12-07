@@ -32,6 +32,9 @@ import {
 } from '../lib/filmmatch/catalog';
 import { clearOnboardingDraft, readOnboardingDraft, storeOnboardingDraft, type OnboardingDraft } from '../lib/filmmatch/onboardingDraft';
 import { useLibrarySort } from '../lib/filmmatch/useLibrarySort';
+import { useDailyFive } from '../lib/filmmatch/useDailyFive';
+import type { DailyFiveAction } from '../lib/filmmatch/dailyFive';
+import { DailyFiveBanner, DailyFiveSheet } from '../components/DailyFive';
 import { fetchCatalogMovies, fetchFriendsActivity, fetchSeedRecommendations } from '../lib/filmmatch/requests';
 
 function FilmMatchApp() {
@@ -39,7 +42,7 @@ function FilmMatchApp() {
   const [watchTogetherFriendId, setWatchTogetherFriendId] = useState('');
   const [viewHistory, setViewHistory] = useState<AppView[]>([]);
   // Welk tabblad het profiel moet tonen bij openen (tandwiel = Instellingen).
-  const [profileTabRequest, setProfileTabRequest] = useState<{ tab: 'overview' | 'settings'; id: number }>({ tab: 'overview', id: 0 });
+  const [profileTabRequest, setProfileTabRequest] = useState<{ tab: 'overview' | 'taste' | 'settings'; id: number }>({ tab: 'overview', id: 0 });
   const navigateToView = (view: AppView) => {
     if (view !== currentView) setViewHistory((history) => [...history, currentView]);
     setCurrentView(view);
@@ -397,6 +400,20 @@ function FilmMatchApp() {
     () => Object.fromEntries(movieRatings.map((mr) => [mr.movie_id, mr.rating])),
     [movieRatings]
   );
+
+  // Jouw 5 van vandaag: gekozen uit de aanbevelingen, alleen films die je nog niet kent.
+  const [dailyFiveOpen, setDailyFiveOpen] = useState(false);
+  const dailyFiveJudgedIds = useMemo(() => [
+    ...selectedFavorites, ...dislikedMovieIds, ...movieRatings.map((item) => item.movie_id),
+    ...library.watched.map((movie) => movie.id), ...library.watchlist.map((movie) => movie.id),
+  ], [selectedFavorites, dislikedMovieIds, movieRatings, library]);
+  const dailyFive = useDailyFive({
+    userId: authUserId,
+    candidates: movies,
+    candidatesReady: includeSeedCandidates && discoveryMode === 'recommended' && !loading && loadedMovies.length > 0,
+    judgedIds: dailyFiveJudgedIds,
+    platforms: selectedPlatforms,
+  });
 
   const preferredGenres = useMemo(() => computePreferredGenres(favoriteMovies, ratedMovies), [favoriteMovies, ratedMovies]);
 
@@ -999,26 +1016,41 @@ function FilmMatchApp() {
     if (supabase) await supabase.from('user_watched').delete().match({ user_id: authUserId, movie_id: movie.id });
   };
 
+  // Film als gezien opslaan met een cijfer (ook gebruikt door Jouw 5 van vandaag).
+  const saveWatchedRating = async (movie: Movie, rating: number) => {
+    const supabase = createSupabaseBrowserClient();
+    if (supabase && authUserId) {
+      await supabase.from('movie_ratings').upsert({ user_id: authUserId, movie_id: movie.id, rating }, { onConflict: 'user_id,movie_id' });
+      await supabase.from('user_watched').upsert({ user_id: authUserId, movie_id: movie.id, movie_data: movie, created_at: new Date().toISOString() });
+      await supabase.from('user_watchlist').delete().match({ user_id: authUserId, movie_id: movie.id });
+    }
+    setMovieRatings((cur) => [...cur.filter((r) => r.movie_id !== movie.id), { movie_id: movie.id, rating }]);
+    setLibrary((prev) => ({
+      watchlist: prev.watchlist.filter((m) => m.id !== movie.id),
+      watched: [movie, ...prev.watched.filter((m) => m.id !== movie.id)],
+    }));
+  };
+
   const confirmMovieRating = async () => {
     if (!ratingMovie || draftMovieRating === null) return;
     setRatingSaving(true);
     try {
-      const supabase = createSupabaseBrowserClient();
-      if (supabase && authUserId) {
-        await supabase.from('movie_ratings').upsert({ user_id: authUserId, movie_id: ratingMovie.movie.id, rating: draftMovieRating }, { onConflict: 'user_id,movie_id' });
-        await supabase.from('user_watched').upsert({ user_id: authUserId, movie_id: ratingMovie.movie.id, movie_data: ratingMovie.movie, created_at: new Date().toISOString() });
-        await supabase.from('user_watchlist').delete().match({ user_id: authUserId, movie_id: ratingMovie.movie.id });
-      }
-      setMovieRatings((cur) => [...cur.filter((r) => r.movie_id !== ratingMovie.movie.id), { movie_id: ratingMovie.movie.id, rating: draftMovieRating }]);
-      setLibrary((prev) => ({
-        watchlist: prev.watchlist.filter((m) => m.id !== ratingMovie.movie.id),
-        watched: [ratingMovie.movie, ...prev.watched.filter((m) => m.id !== ratingMovie.movie.id)],
-      }));
+      await saveWatchedRating(ratingMovie.movie, draftMovieRating);
       setRatingMovie(null);
     } finally {
       setRatingSaving(false);
     }
   };
+
+  const handleDailyFiveAction = (movie: Movie, action: DailyFiveAction, rating?: number) => {
+    // Eerst door naar de volgende film; opslaan gebeurt op de achtergrond.
+    dailyFive.markDone(movie, action);
+    if ((action === 'love' || action === 'dislike') && rating !== undefined) void saveWatchedRating(movie, rating);
+    if (action === 'watchlist' && !library.watchlist.some((m) => m.id === movie.id)) void toggleWatchlist(movie);
+  };
+  const showDailyFiveBanner = currentView === 'dashboard' && libraryView === 'discover' && discoveryMode === 'recommended'
+    && !searchQuery.trim() && !selectedPerson && !spotlightMovieId
+    && Boolean(dailyFive.state) && dailyFive.remaining > 0 && !dailyFive.state?.bannerDismissed;
 
   const selectSpotlightMovie = (movie?: Movie | null) => {
     if (!movie) {
@@ -1277,10 +1309,20 @@ function FilmMatchApp() {
               <button type="button" onClick={() => setShowWelcome(false)} aria-label="Welkomstbericht sluiten" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sky-100 transition hover:bg-white/10">✕</button>
             </div>
           )}
+          {showDailyFiveBanner && (
+            <DailyFiveBanner
+              remaining={dailyFive.remaining}
+              total={dailyFive.total}
+              onStart={() => setDailyFiveOpen(true)}
+              onDismiss={dailyFive.dismissBanner}
+            />
+          )}
           {currentView !== 'profile' && libraryView === 'discover' && <InstallAppBanner />}
           {currentView === 'profile' ? (
             <ProfileView
               tabRequest={profileTabRequest}
+              dailyFive={dailyFive.state}
+              onOpenDailyFive={() => setDailyFiveOpen(true)}
               avatarId={avatarId}
               onChangeAvatar={changeAvatar}
               displayName={displayName}
@@ -1475,6 +1517,9 @@ function FilmMatchApp() {
         </main>
       </div>
 
+      {dailyFiveOpen && dailyFive.state && (
+        <DailyFiveSheet state={dailyFive.state} onAction={handleDailyFiveAction} onClose={() => setDailyFiveOpen(false)} />
+      )}
       {ratingMovie && (
         <MovieRatingDialog
           movie={ratingMovie.movie}

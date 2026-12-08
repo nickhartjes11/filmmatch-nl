@@ -36,11 +36,45 @@ function seededRandom(seedText: string): () => number {
   };
 }
 
-function pickSome<T>(items: T[], count: number, random: () => number): T[] {
+// Sleutel voor een filmreeks op basis van de titel: "Spider-Man: Far From Home" → "spider-man",
+// "Toy Story 3" → "toy story", "The Batman" → "batman".
+export function seriesKey(title: string): string {
+  return title
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/:| - | – /)[0]
+    .replace(/\b(part|deel|chapter|hoofdstuk)\b.*$/, '')
+    .replace(/\b(\d+|ii|iii|iv|v|vi)\s*$/, '')
+    .replace(/^(the|de|het|a|an|een)\s+/, '')
+    .replace(/[^a-z0-9\- ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+// Twee films uit dezelfde reeks? Via de collectie van TMDB als die bekend is, anders via de titel.
+// "The Amazing Spider-Man" en "Spider-Man: Homecoming" horen bij elkaar: de ene titel bevat de andere als geheel woord.
+export function sameSeries(a: Movie, b: Movie): boolean {
+  if (a.collection_movie_ids?.includes(b.id) || b.collection_movie_ids?.includes(a.id)) return true;
+  const keyA = seriesKey(a.title);
+  const keyB = seriesKey(b.title);
+  if (!keyA || !keyB) return false;
+  if (keyA === keyB) return true;
+  const [shorter, longer] = keyA.length <= keyB.length ? [keyA, keyB] : [keyB, keyA];
+  if (shorter.length < 5) return false;
+  return new RegExp(`(^|[ ])${shorter.replace(/[-]/g, '\\-')}($|[ ])`).test(longer);
+}
+
+// Kies willekeurig uit de lijst, maar nooit twee films uit dezelfde reeks.
+function pickSome(items: readonly Movie[], count: number, random: () => number, picked: Movie[]): Movie[] {
   const pool = [...items];
-  const picked: T[] = [];
-  while (picked.length < count && pool.length) picked.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
-  return picked;
+  const chosen: Movie[] = [];
+  while (chosen.length < count && pool.length) {
+    const [movie] = pool.splice(Math.floor(random() * pool.length), 1);
+    if ([...picked, ...chosen].some((other) => other.id === movie.id || sameSeries(other, movie))) continue;
+    chosen.push(movie);
+  }
+  picked.push(...chosen);
+  return chosen;
 }
 
 export interface PickDailyFiveOptions {
@@ -58,25 +92,23 @@ export function pickDailyFive({ candidates, excludeIds, platforms, seed }: PickD
     return Boolean(movie.providers?.some((provider) => platforms.includes(provider.provider_name)));
   });
   const random = seededRandom(seed);
+  const picked: Movie[] = [];
 
   // Bekend: de films met de meeste stemmen op IMDb.
   const byVotes = [...eligible].sort((a, b) => (b.imdb_votes ?? 0) - (a.imdb_votes ?? 0));
-  const known = pickSome(byVotes.slice(0, 30), KNOWN_COUNT, random);
+  const known = pickSome(byVotes.slice(0, 30), KNOWN_COUNT, random, picked);
 
   // Nieuw voor jou: de beste matches die nog niet gekozen zijn.
-  const knownIds = new Set(known.map((movie) => movie.id));
-  const byMatch = eligible.filter((movie) => !knownIds.has(movie.id)).sort((a, b) => (b.match_percentage ?? 0) - (a.match_percentage ?? 0));
-  const fresh = pickSome(byMatch.slice(0, 15), DAILY_FIVE_SIZE - known.length, random);
+  const byMatch = eligible.filter((movie) => !picked.includes(movie)).sort((a, b) => (b.match_percentage ?? 0) - (a.match_percentage ?? 0));
+  const fresh = pickSome(byMatch.slice(0, 15), DAILY_FIVE_SIZE - known.length, random, picked);
+
+  // Te weinig van één soort? Aanvullen met wat er over is (ook dan maximaal één per reeks).
+  if (picked.length < DAILY_FIVE_SIZE) pickSome(byMatch, DAILY_FIVE_SIZE - picked.length, () => 0, picked);
+  const extra = picked.filter((movie) => !known.includes(movie) && !fresh.includes(movie));
 
   // Afwisselen, zodat je niet eerst drie bekende en dan twee onbekende krijgt.
-  const order = [known[0], fresh[0], known[1], fresh[1], known[2]];
-  const result = order.filter((movie): movie is Movie => Boolean(movie));
-  // Te weinig van één soort? Aanvullen met wat er over is.
-  for (const movie of [...known, ...fresh, ...byMatch]) {
-    if (result.length >= DAILY_FIVE_SIZE) break;
-    if (!result.some((item) => item.id === movie.id)) result.push(movie);
-  }
-  return result.slice(0, DAILY_FIVE_SIZE);
+  const order = [known[0], fresh[0], known[1], fresh[1], known[2], ...extra];
+  return order.filter((movie): movie is Movie => Boolean(movie)).slice(0, DAILY_FIVE_SIZE);
 }
 
 export function remainingCount(state: DailyFiveState | null): number {

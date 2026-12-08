@@ -1,13 +1,13 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Movie } from '../../components/types';
-import { activeSkippedIds, dayKey, pickDailyFive, remainingCount } from './dailyFive.ts';
+import { activeSkippedIds, dayKey, pickDailyFive, remainingCount, sameSeries, seriesKey } from './dailyFive.ts';
 import { buildFilmProfile } from './filmProfile.ts';
 
 const netflix = { provider_id: 8, provider_name: 'Netflix', logo_path: '/n.png' };
 const disney = { provider_id: 337, provider_name: 'Disney+', logo_path: '/d.png' };
 const film = (id: number, extra: Partial<Movie> = {}): Movie => ({
-  id, title: `Film ${id}`, overview: '', poster_path: `/p${id}.jpg`, release_date: '2010-01-01', genres: [], providers: [netflix], ...extra,
+  id, title: `Film ${id.toString(36)}x`, overview: '', poster_path: `/p${id}.jpg`, release_date: '2010-01-01', genres: [], providers: [netflix], ...extra,
 } as Movie);
 
 describe('pickDailyFive', () => {
@@ -31,6 +31,31 @@ describe('pickDailyFive', () => {
   test('weinig films: geeft wat er is', () => {
     assert.equal(pickDailyFive({ candidates: candidates.slice(0, 3), excludeIds: new Set(), platforms: ['Netflix'], seed: 's' }).length, 3);
     assert.equal(pickDailyFive({ candidates, excludeIds: new Set(), platforms: [], seed: 's' }).length, 0);
+  });
+});
+
+describe('maximaal één film per reeks', () => {
+  test('seriesKey en sameSeries', () => {
+    assert.equal(seriesKey('Spider-Man: Far From Home'), 'spider-man');
+    assert.equal(seriesKey('Toy Story 3'), 'toy story');
+    assert.equal(seriesKey('The Batman'), 'batman');
+    assert.ok(sameSeries(film(1, { title: 'Spider-Man: Homecoming' }), film(2, { title: 'The Amazing Spider-Man 2' })));
+    assert.ok(sameSeries(film(1, { title: 'Spider-Man: Into the Spider-Verse' }), film(2, { title: 'Spider-Man' })));
+    assert.ok(sameSeries(film(1, { title: 'Batman Begins' }), film(2, { title: 'The Batman' })));
+    assert.ok(sameSeries(film(1, { title: 'Iets' }), film(2, { title: 'Anders', collection_movie_ids: [1] })));
+    assert.ok(!sameSeries(film(1, { title: 'Up' }), film(2, { title: 'Up in the Air' })));
+    assert.ok(!sameSeries(film(1, { title: 'Inception' }), film(2, { title: 'Interstellar' })));
+  });
+
+  test('drie Spider-Man-films in de top: er komt er maar één in je vijf', () => {
+    const spiders = ['Spider-Man', 'Spider-Man 2', 'Spider-Man: Homecoming', 'The Amazing Spider-Man', 'Spider-Man: No Way Home']
+      .map((title, i) => film(200 + i, { title, imdb_votes: 5_000_000 - i, match_percentage: 95 }));
+    const others = Array.from({ length: 10 }, (_, i) => film(300 + i, { title: `Andere film ${String.fromCharCode(65 + i)}`, imdb_votes: 1000 - i, match_percentage: 50 }));
+    for (const day of ['2026-12-08', '2026-12-09', '2026-12-10']) {
+      const picked = pickDailyFive({ candidates: [...spiders, ...others], excludeIds: new Set(), platforms: ['Netflix'], seed: `u:${day}` });
+      assert.equal(picked.length, 5);
+      assert.equal(picked.filter((movie) => movie.title.includes('Spider-Man')).length, 1);
+    }
   });
 });
 

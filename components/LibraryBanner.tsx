@@ -6,13 +6,12 @@ import LibraryBannerArt from './LibraryBannerArt';
 const BANNER_IMAGES = { cinema: '/cinema-banner.png', watchlist: '/watchlist-banner.png', watched: '/gezien-banner.png' } as const;
 const TITLES = { cinema: 'In de bioscoop', watchlist: 'Jouw watchlist', watched: 'Gezien' } as const;
 
-export function LibraryBanner({ view, cinemaMode, onCinemaModeChange, watchedStats, onPickForTonight }: {
+export function LibraryBanner({ view, cinemaMode, onCinemaModeChange, watchedStats }: {
   view: 'cinema' | 'watchlist' | 'watched';
   cinemaMode: 'now' | 'upcoming';
   onCinemaModeChange: (mode: 'now' | 'upcoming') => void;
   // Alleen gegeven als er films in de lijst staan.
   watchedStats?: string;
-  onPickForTonight?: () => void;
 }) {
   const image = BANNER_IMAGES[view];
   return (
@@ -42,18 +41,6 @@ export function LibraryBanner({ view, cinemaMode, onCinemaModeChange, watchedSta
           </div>
         )}
         {view === 'watched' && watchedStats && <p className="mt-1 text-sm text-sky-100/85">{watchedStats}</p>}
-        {view === 'watchlist' && onPickForTonight && (
-          <>
-            <p className="mt-1 text-sm text-sky-100/85">Twijfel je wat je vanavond kijkt? Laat FilmMatch kiezen.</p>
-            <button
-              type="button"
-              onClick={onPickForTonight}
-              className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-full bg-rose-500 px-4 text-sm font-bold text-white shadow-lg shadow-rose-950/25 transition hover:bg-rose-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-200"
-            >
-              <span aria-hidden="true">🎲</span> Kies er een voor vanavond
-            </button>
-          </>
-        )}
       </div>
     </header>
   );

@@ -51,7 +51,7 @@ export const QUESTIONS: Question[] = [
     emoji: '🔖',
     question: 'Wat is het verschil tussen Watchlist en Gezien?',
     answer: (
-      <p>Op je <strong>watchlist</strong> zet je films die je nog wilt zien. Bij <strong>Gezien</strong> staan films die je al gekeken hebt, met jouw cijfer. Geef je een film van je watchlist een cijfer, dan verhuist hij vanzelf naar Gezien. Weet je niet wat je vanavond moet kijken? Op je watchlist kiest FilmMatch er een voor je.</p>
+      <p>Op je <strong>watchlist</strong> zet je films die je nog wilt zien. Bij <strong>Gezien</strong> staan films die je al gekeken hebt, met jouw cijfer. Geef je een film van je watchlist een cijfer, dan verhuist hij vanzelf naar Gezien.</p>
     ),
   },
   {

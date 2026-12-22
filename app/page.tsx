@@ -27,7 +27,7 @@ import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateMatchScore, type MatchPreferences, type MovieTasteSignals, type RatedMovieTasteSignals } from '@/lib/recommendations/matchScore';
 import {
   ALL_PLATFORM_NAMES, FIVE_PLATFORMS, TARGET_DISCOVERY_COUNT, buildWatchedStats, chooseRecommendationSeedIds, computePreferredGenres,
-  filterLibraryMovies, pickMovieForTonight, platformsWithProviderLogos,
+  filterLibraryMovies, platformsWithProviderLogos,
   type AppView, type MovieApiResult, type MovieTasteMetadata, type PersonSearchResult,
 } from '../lib/filmmatch/catalog';
 import { clearOnboardingDraft, readOnboardingDraft, storeOnboardingDraft, type OnboardingDraft } from '../lib/filmmatch/onboardingDraft';
@@ -1156,10 +1156,6 @@ function FilmMatchApp() {
   const gridMatches = libraryView === 'watched' ? visibleMovies : topMatch ? visibleMovies.filter((m) => m.id !== topMatch.id) : visibleMovies;
   const showRecommendationRows = libraryView === 'discover' && !searchQuery.trim() && !selectedPerson;
   const isWatchlist = libraryView === 'watchlist';
-  const pickForTonight = () => {
-    const choice = pickMovieForTonight(library.watchlist, library.watched, selectedPlatforms, matchPreferences, spotlightMovieId);
-    if (choice) selectSpotlightMovie(choice);
-  };
   const isWatched = libraryView === 'watched';
   const showLibraryBanner = (isCinemaRequest || isWatchlist || isWatched) && !topMatch;
 
@@ -1477,7 +1473,6 @@ function FilmMatchApp() {
                   cinemaMode={cinemaMode}
                   onCinemaModeChange={setCinemaMode}
                   watchedStats={isWatched && library.watched.length > 0 ? buildWatchedStats(library.watched, ratingsByMovieId) : undefined}
-                  onPickForTonight={isWatchlist && library.watchlist.length > 0 ? pickForTonight : undefined}
                 />
               )}
 

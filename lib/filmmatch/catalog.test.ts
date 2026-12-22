@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { Movie } from '../../components/types';
 import {
   buildWatchedStats, calculateAge, chooseRecommendationSeedIds, computePreferredGenres, curateCinemaMovies,
-  filterLibraryMovies, mapMovieResults, matchesDiscoveryFilters, pickMovieForTonight, platformsWithProviderLogos,
+  filterLibraryMovies, mapMovieResults, matchesDiscoveryFilters, platformsWithProviderLogos,
   FIVE_PLATFORMS, type LibraryFilterOptions,
 } from './catalog.ts';
 
@@ -147,17 +147,5 @@ describe('filterLibraryMovies', () => {
     const movies = [film(1, { providers: [netflix], rating: '6', rating_source: 'IMDb' }), film(2, { providers: [netflix], rating: '8', rating_source: 'IMDb' })];
     filterLibraryMovies({ ...base, movies, librarySort: 'rating' });
     assert.deepEqual(movies.map((m) => m.id), [1, 2]);
-  });
-});
-
-describe('pickMovieForTonight', () => {
-  const prefs = { favoriteMovies: [], ratedMovies: [] };
-  test('liefst een film op je eigen diensten, nooit een geziene film', () => {
-    const watchlist = [film(1, { providers: [netflix] }), film(2), film(3, { providers: [netflix] })];
-    const choice = pickMovieForTonight(watchlist, [film(3)], ['Netflix'], prefs, null, () => 0);
-    assert.equal(choice?.id, 1);
-  });
-  test('lege watchlist geeft niets', () => {
-    assert.equal(pickMovieForTonight([], [], [], prefs, null), null);
   });
 });

@@ -183,6 +183,7 @@ body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-
   .fm-primary-nav { gap: 2px; padding: 4px; border-radius: 999px; background: rgba(12,32,52,.5); }
   .fm-nav-button { padding: 9px 13px; }
   .fm-nav-button[aria-current="page"] { background: #f1f5f9; color: #173553; }
+  .fm-nav-button[aria-current="page"] .fm-count-quiet { background: rgba(23,53,83,.14); color: #173553; }
   .fm-nav-button[aria-current="page"]::after { display: none; }
   .fm-platforms { flex-shrink: 0; overflow: visible; }
 }

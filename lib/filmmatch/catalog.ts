@@ -256,24 +256,3 @@ export function filterLibraryMovies(options: LibraryFilterOptions): Movie[] {
     return matchQuery && matchesFilters && isUnwatched;
   });
 }
-
-// Kies uit de watchlist een film voor vanavond: het liefst één die op jouw diensten staat,
-// willekeurig uit de 3 beste matches, zodat je bij nog een klik iets anders krijgt.
-export function pickMovieForTonight(
-  watchlist: readonly Movie[], watched: readonly Movie[], selectedPlatforms: string[], matchPreferences: MatchPreferences,
-  currentId: number | null, random = Math.random
-): Movie | null {
-  const watchedIdSet = new Set(watched.map((movie) => movie.id));
-  const candidates = watchlist.filter((movie) => !watchedIdSet.has(movie.id));
-  const available = selectedPlatforms.length
-    ? candidates.filter((movie) => movie.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name)))
-    : candidates;
-  const pool = available.length ? available : candidates;
-  if (!pool.length) return null;
-  const ranked = pool
-    .map((movie) => ({ movie, score: calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences) }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
-    .filter(({ movie }) => movie.id !== currentId || pool.length === 1);
-  return ranked[Math.floor(random() * ranked.length)]?.movie ?? null;
-}

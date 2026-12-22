@@ -129,19 +129,22 @@ const MIN_SEARCH_VOTES_ELSEWHERE = 250;
 
 // Zoeken: voor films die niet op jouw diensten staan, vertellen waar je ze wel kunt zien.
 async function withWatchNotes<T extends { id: number; providers?: Array<{ provider_name: string }> }>(
-  movies: T[], selected: Set<string> | null, apiKey: string
+  movies: T[], selected: Set<string> | null, apiKey: string, knownWatchData: ReadonlyMap<number, any> = new Map()
 ): Promise<Array<T & { watch_note?: string | null }>> {
   return Promise.all(movies.map(async (movie) => {
     const available = (movie.providers || []).some((provider) => !selected || selected.size === 0 || selected.has(provider.provider_name));
     if (available) return movie;
     try {
-      const response = await fetchWithTimeout(
-        `https://api.themoviedb.org/3/movie/${movie.id}/watch/providers?api_key=${apiKey}`,
-        { next: { revalidate: 86400 } },
-        2500
-      );
-      if (!response.ok) return { ...movie, watch_note: null };
-      const nl = (await response.json())?.results?.NL;
+      let nl = knownWatchData.get(movie.id);
+      if (!knownWatchData.has(movie.id)) {
+        const response = await fetchWithTimeout(
+          `https://api.themoviedb.org/3/movie/${movie.id}/watch/providers?api_key=${apiKey}`,
+          { next: { revalidate: 86400 } },
+          2500
+        );
+        if (!response.ok) return { ...movie, watch_note: null };
+        nl = (await response.json())?.results?.NL;
+      }
       const names = (list: any[] | undefined) => [...new Set((list || []).map((provider: any) => TARGET_PROVIDERS[provider.provider_id] || provider.provider_name).filter(Boolean))] as string[];
       const streaming = names(nl?.flatrate);
       const rent = names(nl?.rent);
@@ -353,13 +356,13 @@ async function applyImdbRatings<T extends { imdb_id?: string | null; rating?: un
 // Dat antwoord bewaart Next een week; een gevonden speelduur zetten we ook in de filmcache.
 const MOVIE_FACTS_REVALIDATE_SECONDS = 7 * 24 * 60 * 60;
 async function withRuntimeAndLanguage<T extends { id: number; runtime_minutes?: number | null; original_language?: string | null }>(
-  movies: T[], apiKey: string, knownLanguages: Map<number, string> = new Map()
+  movies: T[], apiKey: string, knownLanguages: Map<number, string> = new Map(), alreadyFetched: ReadonlyMap<number, unknown> = new Map()
 ): Promise<T[]> {
   const runtimeFixes: Array<{ id: number; runtime_minutes: number }> = [];
   const result = await Promise.all(movies.map(async (movie) => {
     let language = movie.original_language || knownLanguages.get(movie.id) || null;
     let runtime = movie.runtime_minutes || null;
-    if (!runtime || !language) {
+    if ((!runtime || !language) && !alreadyFetched.has(movie.id)) {
       try {
         const response = await fetchWithTimeout(
           `https://api.themoviedb.org/3/movie/${movie.id}?api_key=${apiKey}&language=nl-NL`,
@@ -454,8 +457,8 @@ async function readCinemaList(mode: 'now' | 'upcoming', page: number): Promise<{
 // Vul ze dan hier aan (één TMDB-vraag per film, een week bewaard) en sla ze op, zodat het maar één keer hoeft.
 type CreditsFields = { id: number; director?: string | null; cast?: string[] };
 interface TmdbCredits { crew?: Array<{ job?: string; name?: string }>; cast?: Array<{ name?: string }> }
-async function withMissingCredits<T extends CreditsFields>(movies: T[], apiKey: string): Promise<T[]> {
-  const missing = movies.filter((movie) => !movie.director && !(movie.cast || []).length);
+async function withMissingCredits<T extends CreditsFields>(movies: T[], apiKey: string, alreadyFetched: ReadonlyMap<number, unknown> = new Map()): Promise<T[]> {
+  const missing = movies.filter((movie) => !movie.director && !(movie.cast || []).length && !alreadyFetched.has(movie.id));
   if (!missing.length) return movies;
   const found = new Map<number, { director: string | null; cast: string[] }>();
   await Promise.all(missing.map(async (movie) => {
@@ -1066,6 +1069,9 @@ async function handleGet(request: Request) {
     }
 
     const newMovieIds = new Set<number>();
+    // Films die we zojuist volledig bij TMDB ophaalden, met waar ze in Nederland te zien zijn. Wat daar ontbreekt
+    // (bijvoorbeeld de speelduur), heeft TMDB niet: dat hoeven we niet nog eens te vragen.
+    const fetchedWatchData = new Map<number, any>();
     const enrichedWithoutRatings = await Promise.all(
       rawMovies.map(async (movie: any) => {
         if (cachedMoviesMap.has(movie.id)) {
@@ -1075,34 +1081,27 @@ async function handleGet(request: Request) {
         }
 
         try {
-          const [providerResponse, externalIdsResponse, detailsResponse] =
-            await Promise.all([
-              fetchWithTimeout(
-                `https://api.themoviedb.org/3/movie/${movie.id}/watch/providers?api_key=${apiKey}`,
-                { next: { revalidate: 86400 } },
-                2500
-              ).catch(() => null),
-              fetchWithTimeout(
-                `https://api.themoviedb.org/3/movie/${movie.id}/external_ids?api_key=${apiKey}`,
-                { next: { revalidate: 86400 } },
-                2500
-              ).catch(() => null),
-              fetchWithTimeout(
-                `https://api.themoviedb.org/3/movie/${movie.id}?api_key=${apiKey}&language=nl-NL&append_to_response=credits`,
-                { next: { revalidate: 3600 } },
-                2500
-              ).catch(() => null),
-            ]);
-
-          const providerData = providerResponse?.ok
-            ? await providerResponse.json()
-            : null;
-          const externalIdsData = externalIdsResponse?.ok
-            ? await externalIdsResponse.json()
-            : null;
+          // Alles in één aanvraag. Met drie losse aanvragen per film (60 per zoekopdracht) liep er vaak een
+          // tegen de tijdslimiet aan: dan wachtte je 2,5 seconde en miste de film ook nog gegevens.
+          const detailsResponse = await fetchWithTimeout(
+            `https://api.themoviedb.org/3/movie/${movie.id}?api_key=${apiKey}&language=nl-NL&append_to_response=credits,external_ids,watch/providers`,
+            { next: { revalidate: 86400 } },
+            2500
+          ).catch(() => null);
           const detailsData = detailsResponse?.ok
             ? await detailsResponse.json()
             : null;
+          let providerData = detailsData?.['watch/providers'] ?? null;
+          if (detailsData && !providerData) {
+            // Vangnet: stuurt TMDB de kijkinformatie niet mee, dan los opvragen.
+            const providerResponse = await fetchWithTimeout(
+              `https://api.themoviedb.org/3/movie/${movie.id}/watch/providers?api_key=${apiKey}`,
+              { next: { revalidate: 86400 } },
+              2500
+            ).catch(() => null);
+            providerData = providerResponse?.ok ? await providerResponse.json() : null;
+          }
+          if (providerData) fetchedWatchData.set(movie.id, providerData.results?.NL ?? null);
           const dutchFlatrateProviders: any[] =
             providerData?.results?.NL?.flatrate || [];
           const providerMap = new Map<string, Provider>();
@@ -1119,7 +1118,7 @@ async function handleGet(request: Request) {
             }
           });
 
-          const imdbId = externalIdsData?.imdb_id || detailsData?.imdb_id || null;
+          const imdbId = detailsData?.external_ids?.imdb_id || detailsData?.imdb_id || null;
           // Het IMDb-cijfer volgt hieronder voor alle films tegelijk.
           const realImdbRating: string | null = null;
 
@@ -1197,7 +1196,8 @@ async function handleGet(request: Request) {
           );
         }),
       apiKey,
-      new Map<number, string>(rawMovies.filter((movie) => movie.original_language).map((movie) => [movie.id, movie.original_language]))
+      new Map<number, string>(rawMovies.filter((movie) => movie.original_language).map((movie) => [movie.id, movie.original_language])),
+      fetchedWatchData
     );
 
     let finalMovies: any[] = providerFilteredMovies;
@@ -1209,7 +1209,7 @@ async function handleGet(request: Request) {
         !selectedProviderNames || selectedProviderNames.size === 0 || selectedProviderNames.has(provider.provider_name));
       const relevant = providerFilteredMovies.filter((movie: any) =>
         isAvailable(movie) || (voteCounts.get(movie.id) ?? 0) >= MIN_SEARCH_VOTES_ELSEWHERE);
-      finalMovies = await withWatchNotes(relevant, selectedProviderNames, apiKey);
+      finalMovies = await withWatchNotes(relevant, selectedProviderNames, apiKey, fetchedWatchData);
     }
     if (cinemaList) {
       // Nu te zien: al in de Nederlandse bioscoop. Binnenkort: komt in Nederland nog uit.
@@ -1231,7 +1231,7 @@ async function handleGet(request: Request) {
       page: Number(page),
       totalPages,
       ...(didYouMean ? { didYouMean } : {}),
-      movies: await withImdbVotes(await withMissingCredits(finalMovies, apiKey), imdbRatings),
+      movies: await withImdbVotes(await withMissingCredits(finalMovies, apiKey, fetchedWatchData), imdbRatings),
     });
   } catch {
     return NextResponse.json({ error: 'Interne serverfout' }, { status: 500 });

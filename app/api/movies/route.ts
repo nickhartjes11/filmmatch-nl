@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { unstable_cache } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import { resolveImdbRatings, validImdbRating, type ResolvedImdbRating } from '../../../lib/imdbRatings';
 import { withReadableTitles } from '../../../lib/readableTitles';
@@ -36,6 +37,30 @@ const supabase = supabaseUrl && supabaseKey
       db: { retry: false },
     })
   : null;
+
+// "Topfilms die je nog niet zag": een zwaardere databasevraag, die na een stille periode soms langer dan
+// de gewone tijdslimiet duurt. Daarom een eigen, ruimere limiet, los van de noodrem hierboven.
+const TOP_MOVIES_TIMEOUT_MS = 8000;
+const topMoviesDb = supabaseUrl && supabaseKey
+  ? createClient(supabaseUrl, supabaseKey, {
+      global: { fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(TOP_MOVIES_TIMEOUT_MS) }) },
+      db: { retry: false },
+    })
+  : null;
+interface TopMovie { id: number; title?: string; imdb_id?: string | null }
+// De cijfers veranderen één keer per nacht: bewaar elke lijst 6 uur. Mislukt het verversen, dan blijft de
+// vorige lijst staan; een fout wordt nooit bewaard. ('use cache' vraagt Cache Components voor de hele site.)
+const readTopMovies = unstable_cache(
+  async (providers: string[], page: number): Promise<{ movies: TopMovie[]; totalPages: number }> => {
+    if (!topMoviesDb) throw new Error('database niet ingesteld');
+    const { data, error } = await topMoviesDb.rpc('filmmatch_imdb_catalog', { p_providers: providers, p_page: page });
+    if (error) throw new Error(error.message);
+    if (!Array.isArray(data?.movies)) throw new Error('onverwacht antwoord');
+    return data;
+  },
+  ['top-movies'],
+  { revalidate: 6 * 60 * 60 }
+);
 
 interface Provider {
   provider_id: number;
@@ -658,18 +683,15 @@ async function handleGet(request: Request) {
       const supported = new Set(Object.values(TARGET_PROVIDERS));
       const providers = [...(selectedProviderNames ?? [])].filter((name) => supported.has(name));
       if (!providers.length) return NextResponse.json({ movies: [], totalPages: 0 });
-      if (!supabase) return NextResponse.json({ error: 'IMDb-catalogus niet beschikbaar' }, { status: 503 });
-      const requestedPage = Number(searchParams.get('page')) || 1;
-      const { data, error } = await supabase.rpc('filmmatch_imdb_catalog', {
-        p_providers: providers,
-        p_page: Math.max(1, Math.min(500, Math.trunc(requestedPage))),
-      });
-      if (error) {
-        console.warn('IMDb-catalogus ophalen mislukt:', error.message);
+      const requestedPage = Math.max(1, Math.min(500, Math.trunc(Number(searchParams.get('page')) || 1)));
+      try {
+        // Vaste volgorde, zodat dezelfde diensten altijd dezelfde bewaarde lijst gebruiken.
+        const data = await readTopMovies(providers.sort(), requestedPage);
+        return NextResponse.json({ ...data, movies: await withImdbVotes(await withRuntimeAndLanguage(await withReadableTitles(data.movies, apiKey), apiKey)) });
+      } catch (error) {
+        console.warn('IMDb-catalogus ophalen mislukt:', error instanceof Error ? error.message : error);
         return NextResponse.json({ error: 'IMDb-catalogus kon niet worden geladen' }, { status: 503 });
       }
-      if (data && Array.isArray(data.movies)) return NextResponse.json({ ...data, movies: await withImdbVotes(await withRuntimeAndLanguage(await withReadableTitles(data.movies as Array<{ id: number; title?: string; imdb_id?: string | null }>, apiKey), apiKey)) });
-      return NextResponse.json(data);
     }
 
     if (peopleQuery) {

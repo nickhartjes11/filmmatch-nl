@@ -148,10 +148,11 @@ function cinemaReleaseLabel(movie: Movie): { text: string; tone: 'new' | 'upcomi
   return null;
 }
 
-// Jouw cijfer als schoolcijfer: onvoldoende rood, 8+ groen, daartussen geel.
+// Jouw cijfer als schoolcijfer: onvoldoende rood, 8+ groen, 9,5 en 10 donkergroen, daartussen geel.
 function userRatingColors(rating?: number): string {
   if (rating === undefined) return 'bg-amber-300 text-slate-950 hover:bg-amber-200';
   if (rating < 5.5) return 'bg-rose-500 text-white hover:bg-rose-400';
+  if (rating >= 9.5) return 'bg-emerald-700 text-white hover:bg-emerald-600';
   if (rating >= 8) return 'bg-emerald-400 text-slate-950 hover:bg-emerald-300';
   return 'bg-amber-300 text-slate-950 hover:bg-amber-200';
 }

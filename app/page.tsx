@@ -10,6 +10,7 @@ import ProfileView from '../components/ProfileView';
 import DashboardHeader from '../components/DashboardHeader';
 import FriendActivityPage from '../components/FriendActivityPage';
 import WatchTogetherPage from '../components/WatchTogetherPage';
+import FriendsTabs from '../components/FriendsTabs';
 import HeroSpotlight from '../components/HeroSpotlight';
 import AuthPage from '../components/AuthPage';
 import MovieGrid from '../components/MovieGrid';
@@ -1170,6 +1171,9 @@ function FilmMatchApp() {
     );
   }
 
+  // Vrienden en Samen kijken delen één plek in het menu, met tabjes bovenaan.
+  const showFriendsTabs = currentView === 'friends' || currentView === 'activity' || currentView === 'watch-together';
+
   if (currentView === 'landing') {
     return <LandingView platforms={FIVE_PLATFORMS} onOpenRegister={() => { setRegisterStep(1); setSignupEmailSent(false); setCurrentView('register'); }} onOpenLogin={() => setCurrentView('login')} />;
   }
@@ -1265,8 +1269,7 @@ function FilmMatchApp() {
       <TopNavigation
         libraryView={libraryView}
         discoveryMode={discoveryMode}
-        friendsActive={currentView === 'friends' || currentView === 'activity'}
-        watchTogetherActive={currentView === 'watch-together'}
+        friendsActive={showFriendsTabs}
         profileActive={currentView === 'profile'}
         helpActive={currentView === 'help'}
         onOpenHelp={() => openHelp()}
@@ -1301,11 +1304,6 @@ function FilmMatchApp() {
         }}
         onOpenFriends={() => {
           navigateToView('friends');
-          if (authUserId) void loadFriendsActivity(authUserId);
-        }}
-        onOpenWatchTogether={() => {
-          setWatchTogetherFriendId('');
-          navigateToView('watch-together');
           if (authUserId) void loadFriendsActivity(authUserId);
         }}
         onOpenProfile={() => {
@@ -1365,6 +1363,16 @@ function FilmMatchApp() {
             />
           )}
           {currentView !== 'profile' && currentView !== 'help' && libraryView === 'discover' && <InstallAppBanner />}
+          {showFriendsTabs && (
+            <FriendsTabs
+              active={currentView === 'watch-together' ? 'watch-together' : 'friends'}
+              onSelect={(tab) => {
+                setWatchTogetherFriendId('');
+                navigateToView(tab);
+                if (authUserId) void loadFriendsActivity(authUserId);
+              }}
+            />
+          )}
           {currentView === 'help' ? (
             <HowItWorksContent openId={helpQuestion} />
           ) : currentView === 'profile' ? (

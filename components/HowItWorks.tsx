@@ -59,7 +59,7 @@ export const QUESTIONS: Question[] = [
     emoji: '🍿',
     question: 'Hoe werkt Samen kijken?',
     answer: (
-      <p>Kies bij Samen kijken met wie je kijkt, met maximaal drie vrienden tegelijk. FilmMatch zoekt films die jullie allemaal nog niet gezien hebben en die bij jullie allebei passen, op de streamingdiensten die jullie hebben. Films die jullie allebei op je watchlist hebben, krijgen een plek bovenaan.</p>
+      <p>Ga naar <strong>Vrienden</strong> en tik op het tabje <strong>Samen kijken</strong>. Kies daar met wie je kijkt, met maximaal drie vrienden tegelijk. FilmMatch zoekt films die jullie allemaal nog niet gezien hebben en die bij jullie allebei passen, op de streamingdiensten die jullie hebben. Films die jullie allebei op je watchlist hebben, krijgen een plek bovenaan.</p>
     ),
   },
   {

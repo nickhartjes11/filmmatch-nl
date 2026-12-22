@@ -100,6 +100,8 @@ const firstName = (name: string) => name.split(/\s+/)[0];
 
 function ratingColors(rating: number) {
   if (rating < 5.5) return 'bg-rose-500 text-white';
+  // Een 9,5 of 10 is een echte topper en valt daarom extra op.
+  if (rating >= 9.5) return 'bg-emerald-700 text-white';
   if (rating >= 8) return 'bg-emerald-400 text-emerald-950';
   return 'bg-amber-300 text-amber-950';
 }
@@ -548,7 +550,7 @@ export default function FriendActivityPage({
             <FilmAvatar avatarId={friendAvatars[activeFriend.id]} name={activeFriend.name} seed={activeFriend.id} className="h-20 w-20 text-3xl sm:h-24 sm:w-24" />
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Jouw vriend</p>
-              <h2 className="truncate text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">{activeFriend.name}</h2>
+              <h2 className="break-words text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">{activeFriend.name}</h2>
               {!friendsLoading && <p className="mt-1 text-sm font-semibold text-white">{stats}</p>}
               <p className="mt-0.5 text-sm text-sky-100/80">
                 {friendsLoading ? 'Cijfers laden…' : insight?.sharedCount
@@ -672,11 +674,11 @@ export default function FriendActivityPage({
                   type="button"
                   onClick={() => selectFriend(friend.id)}
                   aria-label={`Profiel van ${friend.name} openen`}
-                  className="flex w-full items-center gap-2.5 rounded-2xl bg-[#1b4163]/80 p-2.5 text-left transition hover:bg-[#21496d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 sm:gap-3 sm:p-3"
+                  className="flex h-full w-full items-center gap-2.5 rounded-2xl bg-[#1b4163]/80 p-2.5 text-left transition hover:bg-[#21496d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 sm:gap-3 sm:p-3"
                 >
                   <FilmAvatar avatarId={friendAvatars[friend.id]} name={friend.name} seed={friend.id} className="h-11 w-11 shrink-0 text-base" />
                   <span className="min-w-0 flex-1">
-                    <strong className="block truncate text-[0.9375rem] font-bold text-white">{friend.name}</strong>
+                    <strong className="block break-words text-[0.9375rem] font-bold leading-tight text-white">{friend.name}</strong>
                     <span className="block truncate text-xs text-sky-100/80">
                       {friendsLoading ? 'Laden…' : match !== null
                         ? <><strong className={match >= 70 ? 'text-emerald-300' : match >= 50 ? 'text-amber-200' : 'text-rose-300'}>{match}%</strong> smaakmatch</>
@@ -782,23 +784,22 @@ export default function FriendActivityPage({
               return (
                 <li key={movieId} className="flex min-w-0 flex-col gap-2 rounded-[1.5rem] bg-[#1b4163]/80 p-2 sm:gap-2.5 sm:p-2.5">
                   {/* Eerst wie er keek en welk cijfer die gaf, dan pas de film. */}
-                  <div className="flex items-center gap-2">
+                  {/* De naam staat er altijd helemaal; op een telefoon daarom onder de avatar en het cijfer. */}
+                  <div className="flex flex-1 flex-wrap content-start items-center gap-x-2 gap-y-1.5 sm:flex-nowrap sm:items-center sm:gap-x-2.5">
+                    <FilmAvatar avatarId={friendAvatars[rater.user_id]} name={name} seed={rater.user_id} className="h-10 w-10 shrink-0 text-sm sm:h-12 sm:w-12 sm:text-lg" />
                     <button
                       type="button"
                       onClick={() => selectFriend(rater.user_id)}
                       aria-label={`Profiel van ${name} openen`}
-                      className="flex min-w-0 flex-1 items-center gap-2 rounded-xl text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 sm:gap-2.5"
+                      className="order-last min-w-0 basis-full rounded-lg px-0.5 text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 sm:order-none sm:flex-1 sm:basis-0"
                     >
-                      <FilmAvatar avatarId={friendAvatars[rater.user_id]} name={name} seed={rater.user_id} className="h-9 w-9 shrink-0 text-sm sm:h-12 sm:w-12 sm:text-lg" />
-                      <span className="min-w-0">
-                        <span className="flex items-baseline gap-1 text-[0.9375rem] font-extrabold leading-tight text-white sm:text-lg" title={raters.map((item) => `${nameOf(item.user_id)}: ${formatRating(item.rating)}`).join(', ')}>
-                          <span className="truncate">{firstName(name)}</span>
-                          {raters.length > 1 && <span className="shrink-0 text-xs font-semibold text-sky-100/80 sm:text-sm">+{raters.length - 1}</span>}
-                        </span>
-                        {minutes !== null && <span className="block truncate text-xs text-sky-100/80">{formatElapsedTime(minutes).replace(' geleden', '')}{minutes >= 1 && minutes < 1440 || minutes >= 2880 ? <span className="max-sm:hidden"> geleden</span> : null}</span>}
+                      <span className="block break-words text-[0.9375rem] font-extrabold leading-tight text-white sm:text-base" title={raters.map((item) => `${nameOf(item.user_id)}: ${formatRating(item.rating)}`).join(', ')}>
+                        {name}
+                        {raters.length > 1 && <span className="whitespace-nowrap text-xs font-semibold text-sky-100/80"> +{raters.length - 1}</span>}
                       </span>
+                      {minutes !== null && <span className="mt-0.5 block text-xs text-sky-100/80">{formatElapsedTime(minutes)}</span>}
                     </button>
-                    <span className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-xl px-1.5 text-base font-black sm:h-12 sm:min-w-12 sm:rounded-2xl sm:px-2 sm:text-xl ${ratingColors(rater.rating)}`} aria-label={`${firstName(name)} gaf een ${formatRating(rater.rating)}`}>{formatRating(rater.rating)}</span>
+                    <span className={`ml-auto flex h-10 min-w-10 shrink-0 items-center justify-center rounded-xl px-1.5 text-lg font-black sm:h-12 sm:min-w-12 sm:rounded-2xl sm:px-2 sm:text-xl ${ratingColors(rater.rating)}`} aria-label={`${name} gaf een ${formatRating(rater.rating)}`}>{formatRating(rater.rating)}</span>
                   </div>
                   <MovieCard
                     movie={card}

@@ -21,7 +21,6 @@ export interface TopNavigationProps {
   libraryView: LibraryView;
   discoveryMode: DiscoveryMode;
   friendsActive: boolean;
-  watchTogetherActive: boolean;
   profileActive: boolean;
   // Vragenpagina binnen de app.
   helpActive?: boolean;
@@ -37,7 +36,6 @@ export interface TopNavigationProps {
   onNavigate: (view: LibraryView) => void;
   onSelectDiscoveryMode: (mode: DiscoveryMode) => void;
   onOpenFriends: () => void;
-  onOpenWatchTogether: () => void;
   onOpenProfile: () => void;
   // Opent het profiel direct op het tabblad Instellingen.
   onOpenSettings?: () => void;
@@ -124,7 +122,6 @@ export default function TopNavigation({
   libraryView,
   discoveryMode,
   friendsActive,
-  watchTogetherActive,
   profileActive,
   helpActive = false,
   displayName,
@@ -136,7 +133,6 @@ export default function TopNavigation({
   onNavigate,
   onSelectDiscoveryMode,
   onOpenFriends,
-  onOpenWatchTogether,
   onOpenProfile,
   onOpenSettings,
   onOpenHelp,
@@ -160,7 +156,7 @@ export default function TopNavigation({
   const root = useRef<HTMLElement>(null);
 
   const libraryActive =
-    !friendsActive && !watchTogetherActive && !profileActive && !helpActive;
+    !friendsActive && !profileActive && !helpActive;
 
   const navigate = (action: () => void) => {
     setMenuOpen(false);
@@ -223,7 +219,7 @@ export default function TopNavigation({
     },
     {
       label: 'Gezien',
-      icon: '👁️',
+      inTabBar: true,
       active: libraryActive && libraryView === 'watched',
       action: () => onNavigate('watched'),
     },
@@ -254,12 +250,6 @@ export default function TopNavigation({
       action: onOpenFriends,
       count: friendRequestCount > 0 ? friendRequestCount : undefined,
       countLabel: `${friendRequestCount} ${friendRequestCount === 1 ? 'vriendschapsverzoek' : 'vriendschapsverzoeken'}`,
-    },
-    {
-      label: 'Samen kijken',
-      inTabBar: true,
-      active: watchTogetherActive,
-      action: onOpenWatchTogether,
     },
   ];
 
@@ -448,7 +438,7 @@ export default function TopNavigation({
             { label: 'Watchlist', icon: '🔖', item: byLabel('Watchlist') },
             { label: 'Zoeken', icon: '🔎', item: null },
             { label: 'Vrienden', icon: '👯', item: byLabel('Vrienden') },
-            { label: 'Samen', icon: '🍿', item: byLabel('Samen kijken') },
+            { label: 'Gezien', icon: '👁️', item: byLabel('Gezien') },
           ].map(({ label, icon, item }) => {
             const active = item ? item.active && !searching : searching;
             return (

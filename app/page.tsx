@@ -450,7 +450,7 @@ function FilmMatchApp() {
     return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 4);
   }, [profileTasteMovies]);
   const genreOptions = useMemo(() => Array.from(new Set([
-    'Actie', 'Avontuur', 'Animatie', 'Komedie', 'Misdaad', 'Documentaire', 'Drama',
+    'Actie', 'Avontuur', 'Animatie', 'Komedie', 'Misdaad', 'Drama',
     'Familie', 'Fantasy', 'Historisch', 'Horror', 'Muziek', 'Mysterie', 'Romantiek',
     'Sciencefiction', 'Thriller', 'Oorlog', 'Western', ...dislikedGenres,
     ...ONBOARDING_FAVORITES.flatMap((movie) => movie.genres),

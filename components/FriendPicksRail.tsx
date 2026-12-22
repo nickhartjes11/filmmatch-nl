@@ -6,6 +6,7 @@ import type { Movie } from './types';
 import { buildFriendPicks } from '../lib/friends/friendInsights';
 import { useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
+import { isFeatureFilm } from '../lib/featureFilms';
 
 // "Favorieten van je vrienden" op Aanbevolen: films die vrienden een 8 of hoger gaven en die jij nog niet zag.
 interface FriendPicksRailProps {
@@ -44,7 +45,7 @@ export default function FriendPicksRail({
   const items = picks
     .map((pick) => {
       const known = getMovie(pick.movieId);
-      if (!known?.poster_path) return null;
+      if (!known?.poster_path || !isFeatureFilm(known)) return null;
       const movie: Movie = matchPreferences && known.genres?.length
         ? { ...known, match_percentage: calculateMatchScore({ ...known, genres: known.genres }, matchPreferences) }
         : known;

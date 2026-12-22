@@ -6,6 +6,7 @@ import MovieRatingControl from './MovieRatingControl';
 import StreamingLogo from './StreamingLogo';
 import FilmAvatar from './FilmAvatar';
 import DiscoverChips from './DiscoverChips';
+import { isFeatureFilm } from '../lib/featureFilms';
 import type { DiscoveryMode, LibraryView, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { diversifyRanking, pickDiverseSeeds } from '../lib/recommendations/diversity';
@@ -126,7 +127,7 @@ const SHORT_CHOICE = 'Korte films';
 const SHORT_RUNTIME_MINUTES = 100;
 const SHORT_MIN_IMDB = 6.5;
 // Genres die als knopjes boven de genrerij staan.
-const GENRE_CHIPS = ['Actie', 'Komedie', 'Drama', 'Thriller', 'Sciencefiction', 'Horror', 'Romantiek', 'Misdaad', 'Animatie', 'Avontuur', 'Fantasy', 'Documentaire', 'Familie', 'Oorlog'];
+const GENRE_CHIPS = ['Actie', 'Komedie', 'Drama', 'Thriller', 'Sciencefiction', 'Horror', 'Romantiek', 'Misdaad', 'Animatie', 'Avontuur', 'Fantasy', 'Familie', 'Oorlog'];
 type RailPool = { movies: Movie[]; nextPage: number; lastPage: number; failed?: boolean };
 
 function hasImdbRating(movie: Movie) {
@@ -556,7 +557,7 @@ export default function MovieGrid({
   const dismissRecommendation = (id: number) => {
     setHidden((current) => current.ids.includes(id) ? current : { ...current, ids: [...current.ids, id], last: id });
   };
-  const defaultGenre = preferredGenres[0] || 'Drama';
+  const defaultGenre = preferredGenres.find((genre) => isFeatureFilm({ genres: [genre, 'Drama'] })) || 'Drama';
   // Wat er in de rij "Ontdek meer" staat: topfilms, korte films of een genre.
   const [discoverChoice, setDiscoverChoice] = useState<string>(TOP_CHOICE);
 

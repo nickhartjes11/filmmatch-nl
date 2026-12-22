@@ -3,6 +3,7 @@ import { unstable_cache } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import { resolveImdbRatings, validImdbRating, type ResolvedImdbRating } from '../../../lib/imdbRatings';
 import { withReadableTitles } from '../../../lib/readableTitles';
+import { isFeatureFilm } from '../../../lib/featureFilms';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const supabaseKey =
@@ -47,7 +48,7 @@ const topMoviesDb = supabaseUrl && supabaseKey
       db: { retry: false },
     })
   : null;
-interface TopMovie { id: number; title?: string; imdb_id?: string | null }
+interface TopMovie { id: number; title?: string; imdb_id?: string | null; genres?: string[] }
 // De cijfers veranderen één keer per nacht: bewaar elke lijst 6 uur. Mislukt het verversen, dan blijft de
 // vorige lijst staan; een fout wordt nooit bewaard. ('use cache' vraagt Cache Components voor de hele site.)
 const readTopMovies = unstable_cache(
@@ -690,7 +691,7 @@ async function handleGet(request: Request) {
       try {
         // Vaste volgorde, zodat dezelfde diensten altijd dezelfde bewaarde lijst gebruiken.
         const data = await readTopMovies(providers.sort(), requestedPage);
-        return NextResponse.json({ ...data, movies: await withImdbVotes(await withRuntimeAndLanguage(await withReadableTitles(data.movies, apiKey), apiKey)) });
+        return NextResponse.json({ ...data, movies: await withImdbVotes(await withRuntimeAndLanguage(await withReadableTitles(data.movies.filter(isFeatureFilm), apiKey), apiKey)) });
       } catch (error) {
         console.warn('IMDb-catalogus ophalen mislukt:', error instanceof Error ? error.message : error);
         return NextResponse.json({ error: 'IMDb-catalogus kon niet worden geladen' }, { status: 503 });
@@ -1211,6 +1212,8 @@ async function handleGet(request: Request) {
         isAvailable(movie) || (voteCounts.get(movie.id) ?? 0) >= MIN_SEARCH_VOTES_ELSEWHERE);
       finalMovies = await withWatchNotes(relevant, selectedProviderNames, apiKey, fetchedWatchData);
     }
+    // Tips en filmrijen: alleen speelfilms. Zoek je zelf op titel of op een acteur, dan vind je alles.
+    if (!isSearch && !personId && !cinemaList) finalMovies = finalMovies.filter(isFeatureFilm);
     if (cinemaList) {
       // Nu te zien: al in de Nederlandse bioscoop. Binnenkort: komt in Nederland nog uit.
       const today = todayInAmsterdam();

@@ -5,6 +5,7 @@ import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, 
 import MovieRatingControl from './MovieRatingControl';
 import StreamingLogo from './StreamingLogo';
 import FilmAvatar from './FilmAvatar';
+import DiscoverChips from './DiscoverChips';
 import type { DiscoveryMode, LibraryView, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { diversifyRanking, pickDiverseSeeds } from '../lib/recommendations/diversity';
@@ -118,7 +119,10 @@ const MAX_RAIL_PAGES = 20;
 const MATCH_DISCOVERY_PAGES = 4;
 // Minimaal aantal IMDb-stemmen voor de rij "Beste IMDb".
 const MIN_IMDB_RAIL_VOTES = 5000;
-// "Kort & goed": films tot zoveel minuten.
+// Knopjes in "Ontdek meer" die geen genre zijn.
+const TOP_CHOICE = 'Topfilms';
+const SHORT_CHOICE = 'Korte films';
+// "Korte films": films tot zoveel minuten.
 const SHORT_RUNTIME_MINUTES = 100;
 const SHORT_MIN_IMDB = 6.5;
 // Genres die als knopjes boven de genrerij staan.
@@ -553,7 +557,8 @@ export default function MovieGrid({
     setHidden((current) => current.ids.includes(id) ? current : { ...current, ids: [...current.ids, id], last: id });
   };
   const defaultGenre = preferredGenres[0] || 'Drama';
-  const [selectedGenres, setSelectedGenres] = useState<string[]>([defaultGenre]);
+  // Wat er in de rij "Ontdek meer" staat: topfilms, korte films of een genre.
+  const [discoverChoice, setDiscoverChoice] = useState<string>(TOP_CHOICE);
 
   const positiveRecentMovies = useMemo(() => {
     return recentlyWatchedMovies
@@ -564,7 +569,7 @@ export default function MovieGrid({
       .slice(0, 3);
   }, [recentlyWatchedMovies, ratings]);
 
-  // Bron voor de rijen 'Omdat je … gaf/leuk vond': eerst bekeken films met een goed cijfer,
+  // Bron voor de rij 'Omdat je … gaf/leuk vond' (één rij, om de pagina kort te houden): eerst bekeken films met een goed cijfer,
   // daarna films die je een hartje gaf. Nooit een film die je nog niet kent.
   const similarSourceMovies = useMemo(() => {
     const seenIds = new Set<number>();
@@ -577,10 +582,9 @@ export default function MovieGrid({
         seenIds.add(movie.id);
         return true;
       })
-      .slice(0, 2);
+      .slice(0, 1);
   }, [positiveRecentMovies, matchPreferences.favoriteMovies]);
 
-  const selectedGenresKey = selectedGenres.join('|');
   const selectedPlatformKey = selectedPlatforms.join(',');
   const watchedMovieKey = watchedIds.join(',');
 
@@ -602,41 +606,22 @@ export default function MovieGrid({
     excludedMovieId: movie.id,
   }));
 
-  const selectedGenreRailRequest: DynamicMovieRailRequest | null = selectedGenres.length > 0
-    ? {
-        key: 'genre:' + selectedGenresKey + ':' + railFilterKey,
-        title: 'Ontdek per genre',
-        parameter: 'genre',
-        value: selectedGenres.join('|'),
-      }
-    : null;
-
-  // Eén klik op een genre wisselt de rij.
-  const genreFilterControl = (
-    <div role="group" aria-label="Kies een genre" className="-mx-1 flex w-full gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
-      {[...new Set([defaultGenre, ...GENRE_CHIPS])].map((genre) => {
-        const active = selectedGenres.includes(genre);
-        return (
-          <button
-            key={genre}
-            type="button"
-            aria-pressed={active}
-            onClick={() => setSelectedGenres([genre])}
-            className={'shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ' + (active ? 'border-rose-400 bg-rose-500 text-white' : 'border-sky-200/25 bg-[#15354f] text-sky-100 hover:bg-sky-200/15')}
-          >
-            {genre}
-          </button>
-        );
-      })}
-    </div>
-  );
-
-  const imdbRailRequest: DynamicMovieRailRequest = {
-    key: 'imdb:' + railFilterKey,
-    title: 'Topfilms die je nog niet zag',
-    parameter: 'imdb',
-    value: 'imdbCatalog',
+  // Eén rij waarin je zelf wisselt. Alleen de gekozen lijst wordt opgehaald.
+  const discoverRailRequest: DynamicMovieRailRequest = {
+    title: 'Ontdek meer',
+    ...(discoverChoice === TOP_CHOICE
+      ? { key: 'imdb:' + railFilterKey, parameter: 'imdb', value: 'imdbCatalog' }
+      : discoverChoice === SHORT_CHOICE
+        ? { key: 'short:' + railFilterKey, parameter: 'short', value: String(SHORT_RUNTIME_MINUTES) }
+        : { key: 'genre:' + discoverChoice + ':' + railFilterKey, parameter: 'genre', value: discoverChoice }),
   };
+  const discoverChips = (
+    <DiscoverChips
+      options={[...new Set([TOP_CHOICE, SHORT_CHOICE, defaultGenre, ...GENRE_CHIPS])]}
+      selected={discoverChoice}
+      onSelect={setDiscoverChoice}
+    />
+  );
 
   const baseMatchMap = useMemo(() => {
     const map = new Map<number, number>();
@@ -686,17 +671,11 @@ export default function MovieGrid({
     parameter: 'popular',
     value: '',
   };
-  const shortRailRequest: DynamicMovieRailRequest = {
-    key: 'short:' + railFilterKey,
-    title: 'Kort & goed: onder de ' + SHORT_RUNTIME_MINUTES + ' minuten',
-    parameter: 'short',
-    value: String(SHORT_RUNTIME_MINUTES),
-  };
   // Tijdelijke rij bovenaan, verdwijnt vanzelf na de kerstweek.
   const christmasRailRequest: DynamicMovieRailRequest | null = isChristmasWeek()
     ? { key: 'christmas:' + railFilterKey, title: 'Kerstfilms 🎄', parameter: 'christmas', value: '' }
     : null;
-  const requests = [...(christmasRailRequest ? [christmasRailRequest] : []), hitsRequest, ...similarRailRequests, shortRailRequest, imdbRailRequest, ...(selectedGenreRailRequest ? [selectedGenreRailRequest] : [])];
+  const requests = [...(christmasRailRequest ? [christmasRailRequest] : []), hitsRequest, ...similarRailRequests, discoverRailRequest];
   const railByKey = new Map<string, RecommendationRail>();
   const loadingPlan: Array<{ request: DynamicMovieRailRequest; page: number }> = [];
   if (showRecommendations && hidden.key === storageKey) {
@@ -725,7 +704,7 @@ export default function MovieGrid({
           if (releaseYearBefore !== null && year > releaseYearBefore) continue;
           if (maxRuntimeMinutes !== null && runtime > maxRuntimeMinutes) continue;
         }
-        // Kort & goed: niet te lang en een goed IMDb-cijfer (als we die kennen).
+        // Korte films: niet te lang en een goed IMDb-cijfer (als we die kennen).
         if (request.parameter === 'short') {
           if (Number.isFinite(runtime) && (runtime > SHORT_RUNTIME_MINUTES || runtime < 60)) continue;
           if (movie.rating_source === 'IMDb' && Number.isFinite(imdb) && imdb < SHORT_MIN_IMDB) continue;
@@ -761,7 +740,7 @@ export default function MovieGrid({
         movies: selected,
         loading,
         failed: pool?.failed && needsMore,
-        headerAction: request.key === selectedGenreRailRequest?.key ? genreFilterControl : undefined,
+        headerAction: request === discoverRailRequest ? discoverChips : undefined,
       });
     }
   }
@@ -834,7 +813,7 @@ export default function MovieGrid({
   if (showRecommendations) {
     const rails = requests
       .flatMap((request) => railByKey.get(request.key) ?? []);
-    const visibleRails = rails.filter((rail) => rail.id === selectedGenreRailRequest?.key || rail.movies.length > 0 || rail.loading || rail.failed);
+    const visibleRails = rails.filter((rail) => rail.id === discoverRailRequest.key || rail.movies.length > 0 || rail.loading || rail.failed);
     // Het vriendenblok blijft onder 'Beste matches voor jou', ook met de kerstrij erboven.
     const insertIndex = Math.max(0, visibleRails.findIndex((rail) => rail.id === hitsRequest.key));
     const canSearchMore = rails.some((rail) => {

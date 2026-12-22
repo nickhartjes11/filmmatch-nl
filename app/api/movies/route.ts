@@ -633,7 +633,7 @@ async function handleGet(request: Request) {
     if (stored) return NextResponse.json({ page: Number(page), totalPages: stored.totalPages, movies: stored.movies });
   }
   const sortBy = searchParams.get('sortBy');
-  // "Kort & goed": alleen films tot zoveel minuten (60-180), met genoeg stemmen.
+  // "Korte films": alleen films tot zoveel minuten (60-180), met genoeg stemmen.
   const shortParam = Number.parseInt(searchParams.get('short') || '', 10);
   const shortMax = Number.isFinite(shortParam) && shortParam >= 60 && shortParam <= 180 ? shortParam : null;
   const discoverySortQuery =

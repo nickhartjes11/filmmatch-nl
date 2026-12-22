@@ -11,15 +11,15 @@ export function isChristmasWeek(now: Date = new Date()): boolean {
 // De films-API geeft gegevens van maximaal 25 films per keer.
 export const CHRISTMAS_PAGE_SIZE = 25;
 
-// Kerstfilms (TMDB-nummers) voor de rij bovenaan Aanbevolen. Wat niet op de diensten
+// Kerstfilms (TMDB-nummers) voor de rij bovenaan Aanbevolen, in deze volgorde: bekendste eerst. Wat niet op de diensten
 // van de gebruiker staat, valt in de rij vanzelf weg.
 export const CHRISTMAS_MOVIE_IDS: number[] = [
   771, // Home Alone
-  772, // Home Alone 2
-  10719, // Elf
   508, // Love Actually
   1581, // The Holiday
+  10719, // Elf
   360920, // De Grinch
+  772, // Home Alone 2
   8871, // How the Grinch Stole Christmas
   5255, // The Polar Express
   508965, // Klaus

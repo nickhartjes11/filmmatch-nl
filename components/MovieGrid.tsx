@@ -403,6 +403,8 @@ function MovieRail({
   onSelectPerson,
   headerAction,
   onDismissRecommendation,
+  showMatchScore,
+  showWatchedBadge,
 }: MovieRailProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const userScrolled = useRef(false);
@@ -492,6 +494,8 @@ function MovieRail({
             onToggleWatched={onToggleWatched}
             onSelectPerson={onSelectPerson}
             onDismissRecommendation={onDismissRecommendation}
+            showMatchScore={showMatchScore}
+            showWatchedBadge={showWatchedBadge}
           />
         ))}
       </div>
@@ -690,7 +694,7 @@ export default function MovieGrid({
   };
   // Tijdelijke rij bovenaan, verdwijnt vanzelf na de kerstweek.
   const christmasRailRequest: DynamicMovieRailRequest | null = isChristmasWeek()
-    ? { key: 'christmas:' + railFilterKey, title: 'Kerstfilms voor jou 🎄', parameter: 'christmas', value: '' }
+    ? { key: 'christmas:' + railFilterKey, title: 'Kerstfilms 🎄', parameter: 'christmas', value: '' }
     : null;
   const requests = [...(christmasRailRequest ? [christmasRailRequest] : []), hitsRequest, ...similarRailRequests, shortRailRequest, imdbRailRequest, ...(selectedGenreRailRequest ? [selectedGenreRailRequest] : [])];
   const railByKey = new Map<string, RecommendationRail>();
@@ -698,6 +702,8 @@ export default function MovieGrid({
   if (showRecommendations && hidden.key === storageKey) {
     const excluded = new Set([...watchedIds, ...hidden.ids]);
     const used = new Set(excluded);
+    const hiddenIds = new Set(hidden.ids);
+    const christmasOrder = new Map(CHRISTMAS_MOVIE_IDS.map((id, index) => [id, index]));
     const platformNames = new Set(selectedPlatforms);
     for (const request of requests) {
       const pool = railPools[request.key];
@@ -705,7 +711,8 @@ export default function MovieGrid({
       const candidatesById = new Map(candidates.map((movie) => [movie.id, movie]));
       const row: Movie[] = [];
       for (const movie of candidatesById.values()) {
-        if ((request.parameter === 'imdb' ? excluded : used).has(movie.id) || movie.id === request.excludedMovieId) continue;
+        // Kerstfilms kijk je elk jaar opnieuw: die mogen er ook staan als je ze al zag.
+        if ((request.parameter === 'christmas' ? hiddenIds : request.parameter === 'imdb' ? excluded : used).has(movie.id) || movie.id === request.excludedMovieId) continue;
         if (request.parameter === 'imdb' && (!platformNames.size || movie.rating_source !== 'IMDb' || !Number.isFinite(Number.parseFloat(movie.rating ?? '')))) continue;
         // Beste IMDb: alleen films waar genoeg mensen op hebben gestemd (als we het aantal kennen).
         if (request.parameter === 'imdb' && typeof movie.imdb_votes === 'number' && movie.imdb_votes < MIN_IMDB_RAIL_VOTES) continue;
@@ -727,6 +734,7 @@ export default function MovieGrid({
         row.push({ ...movie, match_percentage: score });
       }
       row.sort((a, b) => {
+        if (request.parameter === 'christmas') return (christmasOrder.get(a.id) ?? 0) - (christmasOrder.get(b.id) ?? 0);
         if (request.parameter === 'imdb') return Number(b.rating) - Number(a.rating);
         if (request === hitsRequest) {
           const imdbPriority = Number(hasImdbRating(b)) - Number(hasImdbRating(a));
@@ -858,6 +866,8 @@ export default function MovieGrid({
                 onToggleWatched={onToggleWatched}
                 onSelectPerson={onSelectPerson}
                 onDismissRecommendation={dismissRecommendation}
+                showMatchScore={rail.id !== christmasRailRequest?.key}
+                showWatchedBadge={rail.id === christmasRailRequest?.key}
               />
             ) : rail.loading ? (
               <section key={rail.id} className="space-y-3" aria-label={rail.title}>

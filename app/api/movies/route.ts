@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import { resolveImdbRatings, validImdbRating, type ResolvedImdbRating } from '../../../lib/imdbRatings';
@@ -329,7 +329,7 @@ function todayInAmsterdam(): string {
 
 // IMDb-cijfers voor alle films van één pagina tegelijk: één databasevraag in plaats van een paar per film.
 async function applyImdbRatings<T extends { imdb_id?: string | null; rating?: unknown; rating_source?: string | null }>(
-  movies: T[], omdbKey?: string
+  movies: T[], omdbKey?: string, runLater?: (task: () => Promise<void>) => void
 ): Promise<{ movies: T[]; ratings: Map<string, ResolvedImdbRating> }> {
   const known = new Map<string, string>();
   movies.forEach((movie) => {
@@ -337,7 +337,7 @@ async function applyImdbRatings<T extends { imdb_id?: string | null; rating?: un
     if (movie.imdb_id && rating) known.set(movie.imdb_id, rating);
   });
   const imdbIds = movies.map((movie) => movie.imdb_id).filter((id): id is string => Boolean(id));
-  const ratings = await resolveImdbRatings(supabase, imdbIds, known, omdbKey);
+  const ratings = await resolveImdbRatings(supabase, imdbIds, known, omdbKey, runLater);
   return {
     ratings,
     movies: movies.map((movie) => {
@@ -1178,7 +1178,8 @@ async function handleGet(request: Request) {
       })
     );
 
-    const { movies: ratedEnrichedMovies, ratings: imdbRatings } = await applyImdbRatings(enrichedWithoutRatings, omdbKey);
+    // Zoeken levert vaak onbekende films op zonder cijfer. Daar laten we de bezoeker niet op wachten.
+    const { movies: ratedEnrichedMovies, ratings: imdbRatings } = await applyImdbRatings(enrichedWithoutRatings, omdbKey, isSearch ? after : undefined);
     // Geen Nederlandse titel en de oorspronkelijke in een ander schrift? Dan de Engelse titel.
     const enrichedMovies = await withReadableTitles(ratedEnrichedMovies, apiKey);
     saveCachedMovies(enrichedMovies.filter((movie: any) => newMovieIds.has(movie.id)));

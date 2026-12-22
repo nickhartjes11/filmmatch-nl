@@ -355,9 +355,9 @@ export default function HeroSpotlight({
   };
 
   const backdropSrc = displayedMovie.backdrop_path
-    ? `https://image.tmdb.org/t/p/original${displayedMovie.backdrop_path}`
+    ? `https://image.tmdb.org/t/p/w1280${displayedMovie.backdrop_path}`
     : displayedMovie.poster_path
-      ? `https://image.tmdb.org/t/p/original${displayedMovie.poster_path}`
+      ? `https://image.tmdb.org/t/p/w780${displayedMovie.poster_path}`
       : null;
 
   return (

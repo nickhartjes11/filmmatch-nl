@@ -150,6 +150,9 @@ export interface ResolvedImdbRating {
 // Zoveel films zonder bekend cijfer vragen we per pagina hoogstens bij OMDb op;
 // de rest vult de nachtelijke IMDb-import aan.
 const OMDB_LOOKUPS_PER_REQUEST = 5;
+// OMDb is soms traag. Wacht de bezoeker mee, dan kappen we het snel af; op de achtergrond mag het langer duren.
+const OMDB_TIMEOUT_MS = 2500;
+const OMDB_BACKGROUND_TIMEOUT_MS = 8000;
 const DATABASE_BATCH_SIZE = 200;
 
 async function readImdbCache(supabase: SupabaseClient, ids: string[]): Promise<Map<string, ResolvedImdbRating>> {
@@ -188,11 +191,11 @@ async function readRecentMisses(supabase: SupabaseClient, ids: string[]): Promis
   return missed;
 }
 
-async function fetchOmdb(imdbId: string, apiKey: string): Promise<ResolvedImdbRating | 'miss' | 'error'> {
+async function fetchOmdb(imdbId: string, apiKey: string, timeoutMs: number): Promise<ResolvedImdbRating | 'miss' | 'error'> {
   try {
     const response = await fetch(
       `https://www.omdbapi.com/?i=${encodeURIComponent(imdbId)}&apikey=${encodeURIComponent(apiKey)}`,
-      { cache: 'no-store', signal: AbortSignal.timeout(2500) }
+      { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) }
     );
     // Bijvoorbeeld als het dagquotum op is.
     if (!response.ok) return 'miss';
@@ -210,12 +213,16 @@ async function fetchOmdb(imdbId: string, apiKey: string): Promise<ResolvedImdbRa
  * 2. anders het cijfer dat de film al had (`knownRatings`);
  * 3. anders, voor maximaal een paar films, OMDb. Die resultaten worden in één keer opgeslagen.
  * Werkt ook zonder database (dan alleen stap 2 en 3).
+ *
+ * Met `runLater` wacht de pagina niet op stap 3: het resultaat bevat dan alleen de cijfers die we al kennen, en de
+ * ontbrekende worden na het antwoord opgezocht en opgeslagen voor de volgende keer.
  */
 export async function resolveImdbRatings(
   supabase: SupabaseClient | null,
   imdbIds: readonly string[],
   knownRatings: ReadonlyMap<string, string>,
-  omdbKey?: string
+  omdbKey?: string,
+  runLater?: (task: () => Promise<void>) => void
 ): Promise<Map<string, ResolvedImdbRating>> {
   const ids = [...new Set(imdbIds.filter(Boolean))];
   const result = new Map<string, ResolvedImdbRating>();
@@ -240,16 +247,33 @@ export async function resolveImdbRatings(
 
   if (!omdbKey || !unknown.length) return result;
 
+  if (runLater) {
+    // Zonder database kunnen we het antwoord nergens bewaren, dus dan heeft opzoeken geen zin.
+    if (supabase) runLater(async () => { await (await lookUpUnknown(supabase, unknown, omdbKey, OMDB_BACKGROUND_TIMEOUT_MS)).saved; });
+    return result;
+  }
+
+  // Opslaan mag mislukken; de pagina wacht er niet op.
+  const { ratings } = await lookUpUnknown(supabase, unknown, omdbKey, OMDB_TIMEOUT_MS);
+  ratings.forEach((rating, id) => result.set(id, rating));
+  return result;
+}
+
+// Vraag een paar onbekende cijfers bij OMDb op. `saved` is klaar als ze in de database staan.
+async function lookUpUnknown(
+  supabase: SupabaseClient | null, unknown: readonly string[], omdbKey: string, timeoutMs: number
+): Promise<{ ratings: Map<string, ResolvedImdbRating>; saved: Promise<void> }> {
+  const ratings = new Map<string, ResolvedImdbRating>();
   let recentlyMissed = new Set<string>();
   if (supabase) {
     try {
-      recentlyMissed = await readRecentMisses(supabase, unknown);
+      recentlyMissed = await readRecentMisses(supabase, [...unknown]);
     } catch {
       // Niet erg: dan vragen we OMDb gewoon.
     }
   }
   const toLookUp = unknown.filter((id) => !recentlyMissed.has(id)).slice(0, OMDB_LOOKUPS_PER_REQUEST);
-  const lookups = await Promise.all(toLookUp.map(async (id) => ({ id, outcome: await fetchOmdb(id, omdbKey) })));
+  const lookups = await Promise.all(toLookUp.map(async (id) => ({ id, outcome: await fetchOmdb(id, omdbKey, timeoutMs) })));
 
   const found: Array<{ imdb_id: string; imdb_rating: number; imdb_votes: number | null; imdb_fetched_at: string }> = [];
   const misses: Array<{ imdb_id: string; checked_at: string }> = [];
@@ -260,16 +284,21 @@ export async function resolveImdbRatings(
       misses.push({ imdb_id: id, checked_at: now });
       return;
     }
-    result.set(id, outcome);
+    ratings.set(id, outcome);
     found.push({ imdb_id: id, imdb_rating: Number(outcome.rating), imdb_votes: outcome.votes, imdb_fetched_at: now });
   });
 
-  if (supabase) {
-    // Opslaan mag mislukken; de pagina wacht er niet op.
-    if (found.length) void supabase.from('movie_imdb_cache').upsert(found, { onConflict: 'imdb_id' }).then(({ error }) => {
-      if (error) console.warn('IMDb-cache kon niet worden bijgewerkt:', error.message);
-    });
-    if (misses.length) void supabase.from('imdb_rating_misses').upsert(misses, { onConflict: 'imdb_id' }).then(() => undefined);
-  }
-  return result;
+  const save = async () => {
+    if (!supabase) return;
+    try {
+      const [cacheResult] = await Promise.all([
+        found.length ? supabase.from('movie_imdb_cache').upsert(found, { onConflict: 'imdb_id' }) : null,
+        misses.length ? supabase.from('imdb_rating_misses').upsert(misses, { onConflict: 'imdb_id' }) : null,
+      ]);
+      if (cacheResult?.error) console.warn('IMDb-cache kon niet worden bijgewerkt:', cacheResult.error.message);
+    } catch {
+      // Niet erg: dan proberen we het de volgende keer gewoon opnieuw.
+    }
+  };
+  return { ratings, saved: save() };
 }

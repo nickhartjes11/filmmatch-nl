@@ -134,7 +134,7 @@ function preferences(
   };
 }
 
-function imageUrl(path: string | undefined, size: 'original' | 'w500') {
+function imageUrl(path: string | undefined, size: 'w1280' | 'w500') {
   return path?.startsWith('/') ? 'https://image.tmdb.org/t/p/' + size + path : path;
 }
 
@@ -479,7 +479,7 @@ export default function WatchTogetherPage({
   const visibleMovies = collection === 'top' ? shortlist : collection === 'shared' ? sharedMovies : [...sharedMovies, ...suggestions.slice(0, 18)];
   const canPick = sharedMovies.length + suggestions.length > 0;
   const availableFriends = friends.filter((friend) => !memberIds.includes(friend.id));
-  const backdrop = imageUrl(details?.backdrop_path || activeMovie?.backdrop_path, 'original');
+  const backdrop = imageUrl(details?.backdrop_path || activeMovie?.backdrop_path, 'w1280');
   const poster = imageUrl(details?.poster_path || activeMovie?.poster_path, 'w500');
   const runtime = activeMovie && formatFilmRuntime(details?.runtime_minutes ?? details?.runtime ?? activeMovie.runtime_minutes ?? activeMovie.runtime, activeMovie.id);
   const credits = details?.cast?.length ? details.cast : activeMovie?.cast;

@@ -2,6 +2,7 @@ import { after, NextResponse } from 'next/server';
 import { unstable_cache } from 'next/cache';
 import { createClient } from '@supabase/supabase-js';
 import { resolveImdbRatings, validImdbRating, type ResolvedImdbRating } from '../../../lib/imdbRatings';
+import { createGuardedFetch, INCOMPLETE_CACHE_CONTROL, trackDatabase } from '../../../lib/databaseGuard';
 import { withReadableTitles } from '../../../lib/readableTitles';
 import { isFeatureFilm } from '../../../lib/featureFilms';
 
@@ -10,29 +11,10 @@ const supabaseKey =
   process.env.SUPABASE_SERVICE_ROLE_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
   '';
-// Elke databasevraag krijgt een tijdslimiet. Is Supabase druk of traag, dan gaat de API verder
-// zonder cache (zoals bij een storing) in plaats van de hele site te laten wachten.
-const SUPABASE_TIMEOUT_MS = 2500;
-// Noodrem: na een trage of mislukte databasevraag slaan we de database even helemaal over,
-// zodat bezoekers niet bij elke film opnieuw moeten wachten en de database kan herstellen.
-const SUPABASE_PAUSE_MS = 30_000;
-let supabasePausedUntil = 0;
-const fetchWithDatabaseTimeout: typeof fetch = async (input, init) => {
-  if (Date.now() < supabasePausedUntil) throw new Error('Database tijdelijk overgeslagen (te druk)');
-  const timeout = AbortSignal.timeout(SUPABASE_TIMEOUT_MS);
-  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
-  try {
-    const response = await fetch(input, { ...init, signal });
-    if (response.status >= 500 || response.status === 429) supabasePausedUntil = Date.now() + SUPABASE_PAUSE_MS;
-    return response;
-  } catch (error) {
-    supabasePausedUntil = Date.now() + SUPABASE_PAUSE_MS;
-    throw error;
-  }
-};
 const supabase = supabaseUrl && supabaseKey
   ? createClient(supabaseUrl, supabaseKey, {
-      global: { fetch: fetchWithDatabaseTimeout },
+      // Tijdslimiet en noodrem: zie lib/databaseGuard.ts.
+      global: { fetch: createGuardedFetch() },
       // Niet zelf opnieuw proberen: het pakket wacht anders 1, 2 en 4 seconden per vraag,
       // waardoor een trage database de site ruim 20 seconden ophoudt.
       db: { retry: false },
@@ -62,6 +44,19 @@ const readTopMovies = unstable_cache(
   ['top-movies'],
   { revalidate: 6 * 60 * 60 }
 );
+
+// Opslaan gebeurt na het antwoord, maar wel via after(): anders kan Vercel de server stilzetten terwijl het
+// opslaan nog loopt. Vermoedelijk mislukte dat daardoor, waarna de noodrem 30 seconden lang ook het lezen oversloeg.
+function saveAfterResponse(label: string, save: () => PromiseLike<{ error: { message: string } | null }>) {
+  after(async () => {
+    try {
+      const { error } = await save();
+      if (error) console.warn(label, error.message);
+    } catch (error) {
+      console.warn(label, error);
+    }
+  });
+}
 
 interface Provider {
   provider_id: number;
@@ -341,7 +336,7 @@ async function applyImdbRatings<T extends { imdb_id?: string | null; rating?: un
     if (movie.imdb_id && rating) known.set(movie.imdb_id, rating);
   });
   const imdbIds = movies.map((movie) => movie.imdb_id).filter((id): id is string => Boolean(id));
-  const ratings = await resolveImdbRatings(supabase, imdbIds, known, omdbKey, runLater);
+  const ratings = await resolveImdbRatings(supabase, imdbIds, known, omdbKey, runLater, (saving) => after(saving));
   return {
     ratings,
     movies: movies.map((movie) => {
@@ -380,11 +375,10 @@ async function withRuntimeAndLanguage<T extends { id: number; runtime_minutes?: 
     }
     return { ...movie, runtime_minutes: runtime, original_language: language };
   }));
-  if (supabase && runtimeFixes.length) {
-    runtimeFixes.forEach(({ id, runtime_minutes }) => {
-      void supabase.from('cached_movies').update({ runtime_minutes }).eq('id', id).is('runtime_minutes', null)
-        .then(({ error }) => { if (error) console.warn('Speelduur kon niet in de filmcache:', error.message); });
-    });
+  if (supabase) {
+    const db = supabase;
+    runtimeFixes.forEach(({ id, runtime_minutes }) => saveAfterResponse('Speelduur kon niet in de filmcache:', () =>
+      db.from('cached_movies').update({ runtime_minutes }).eq('id', id).is('runtime_minutes', null)));
   }
   return result;
 }
@@ -392,8 +386,9 @@ async function withRuntimeAndLanguage<T extends { id: number; runtime_minutes?: 
 // Nieuwe films in één keer in de filmcache zetten (de pagina wacht daar niet op).
 function saveCachedMovies(movies: any[]) {
   if (!supabase || !movies.length) return;
+  const db = supabase;
   const updatedAt = new Date().toISOString();
-  void supabase
+  saveAfterResponse('Filmcache kon niet worden bijgewerkt:', () => db
     .from('cached_movies')
     .upsert(movies.map((movie) => ({
       id: movie.id,
@@ -411,10 +406,7 @@ function saveCachedMovies(movies: any[]) {
       rating_source: movie.rating_source,
       providers: movie.providers,
       updated_at: updatedAt,
-    })))
-    .then(({ error }) => {
-      if (error) console.warn('Filmcache kon niet worden bijgewerkt:', error.message);
-    });
+    }))));
 }
 
 // --- Nachtelijke filmcatalogus -------------------------------------------------
@@ -481,11 +473,10 @@ async function withMissingCredits<T extends CreditsFields>(movies: T[], apiKey: 
   if (supabase && found.size) {
     // Alleen deze twee kolommen bijwerken; de rest van de catalogusrij blijft zoals hij is.
     const db = supabase;
-    void Promise.all([...found].map(([id, credits]) => db
+    found.forEach((credits, id) => saveAfterResponse('Regisseur en cast opslaan mislukt:', () => db
       .from('cached_movies')
       .update({ director: credits.director, cast_members: credits.cast })
-      .eq('id', id)
-      .then(({ error }) => { if (error) console.warn('Regisseur en cast opslaan mislukt:', error.message); })));
+      .eq('id', id)));
   }
   return movies.map((movie) => {
     const credits = found.get(movie.id);
@@ -556,10 +547,12 @@ const PERSON_CDN_CACHE_CONTROL = 'public, max-age=0, s-maxage=86400, stale-while
 const PERSON_MOVIE_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 
 export async function GET(request: Request) {
-  const response = await handleGet(request);
+  const { result: response, incomplete } = await trackDatabase(() => handleGet(request));
   if (response.status === 200) {
     const isPerson = new URL(request.url).searchParams.has('personId');
-    response.headers.set('Cache-Control', isPerson ? PERSON_CDN_CACHE_CONTROL : CDN_CACHE_CONTROL);
+    const complete = isPerson ? PERSON_CDN_CACHE_CONTROL : CDN_CACHE_CONTROL;
+    // Deed de database even niet mee, dan missen er waarschijnlijk IMDb-cijfers: niet lang bewaren.
+    response.headers.set('Cache-Control', incomplete ? INCOMPLETE_CACHE_CONTROL : complete);
   }
   return response;
 }

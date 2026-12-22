@@ -216,13 +216,16 @@ async function fetchOmdb(imdbId: string, apiKey: string, timeoutMs: number): Pro
  *
  * Met `runLater` wacht de pagina niet op stap 3: het resultaat bevat dan alleen de cijfers die we al kennen, en de
  * ontbrekende worden na het antwoord opgezocht en opgeslagen voor de volgende keer.
+ *
+ * `keepAlive` krijgt het lopende opslaan van stap 3, zodat de server niet stopt voordat dat klaar is.
  */
 export async function resolveImdbRatings(
   supabase: SupabaseClient | null,
   imdbIds: readonly string[],
   knownRatings: ReadonlyMap<string, string>,
   omdbKey?: string,
-  runLater?: (task: () => Promise<void>) => void
+  runLater?: (task: () => Promise<void>) => void,
+  keepAlive?: (saving: Promise<void>) => void
 ): Promise<Map<string, ResolvedImdbRating>> {
   const ids = [...new Set(imdbIds.filter(Boolean))];
   const result = new Map<string, ResolvedImdbRating>();
@@ -254,7 +257,8 @@ export async function resolveImdbRatings(
   }
 
   // Opslaan mag mislukken; de pagina wacht er niet op.
-  const { ratings } = await lookUpUnknown(supabase, unknown, omdbKey, OMDB_TIMEOUT_MS);
+  const { ratings, saved } = await lookUpUnknown(supabase, unknown, omdbKey, OMDB_TIMEOUT_MS);
+  keepAlive?.(saved);
   ratings.forEach((rating, id) => result.set(id, rating));
   return result;
 }

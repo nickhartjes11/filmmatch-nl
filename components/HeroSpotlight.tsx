@@ -371,7 +371,7 @@ export default function HeroSpotlight({
               fill
               priority
               unoptimized
-              className="object-cover object-[65%_center]"
+              className="object-cover object-[65%_20%]"
             />
             <div className="fm-hero-shade absolute inset-0 bg-gradient-to-t from-[#244967]/70 via-[#244967]/10 to-[#244967]/5" />
             <div className="fm-hero-shade absolute inset-0 bg-gradient-to-r from-[#274c6b] via-[#274c6b]/85 to-[#274c6b]/10" />
@@ -632,7 +632,13 @@ export default function HeroSpotlight({
         @media (min-width: 1024px) {
           .fm-hero-layout { min-height: 330px; gap: 32px; align-items: center; }
           .fm-hero-layout[data-poster="true"] { grid-template-columns: 220px minmax(0, 1fr); gap: 32px; }
+          /* Rechts ruimte vrijlaten, zodat de tekst niet over een lichte foto loopt. */
+          .fm-hero-layout[data-still="true"][data-poster="true"] { grid-template-columns: 220px minmax(0, 1.7fr) minmax(0, 1fr); }
           .fm-hero-info { display: block; }
+          /* Het blok is hier veel breder dan de foto. Alleen het rechterdeel vullen, zodat je meer van de hoogte (en de
+             gezichten) ziet; links loopt de foto over in het blauw achter de tekst. */
+          .fm-hero-backdrop { left: 40%; opacity: 1; --fade: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, .25) 42%, #000 78%); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+          .fm-hero-backdrop .fm-hero-shade { display: none; }
           .fm-hero-info > :global(* + *) { margin-top: 12px; }
         }
         @media (min-width: 1280px) {
@@ -641,8 +647,7 @@ export default function HeroSpotlight({
         @media (min-width: 1440px) {
           .fm-hero-layout[data-still="true"] { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
           .fm-hero-layout[data-still="true"][data-poster="true"] { grid-template-columns: 220px minmax(0, 1.2fr) minmax(0, 1fr); }
-          .fm-hero-backdrop { left: 28%; opacity: 1; -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 55%); mask-image: linear-gradient(to right, transparent 0%, #000 55%); }
-          .fm-hero-backdrop .fm-hero-shade { display: none; }
+          .fm-hero-backdrop { left: 42%; --fade: linear-gradient(to right, transparent 0%, rgba(0, 0, 0, .35) 28%, #000 58%); }
         }
         @media (min-width: 1024px) {
           .fm-hero-poster-frame { transform: rotate(-2deg); }

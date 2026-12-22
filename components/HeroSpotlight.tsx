@@ -8,6 +8,7 @@ import FilmAvatar from './FilmAvatar';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, explainMatch, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { formatFilmLanguage } from './filmRuntime';
+import { isChristmasWeek } from '../lib/christmas';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -60,27 +61,41 @@ export interface EditorialTip {
   reason: string;
 }
 
-// Vaste tips: die ziet iedereen.
+// Films die nu in de bioscoop draaien: die ziet iedereen, als laatste twee tips.
+export const CINEMA_TIPS: EditorialTip[] = [
+  {
+    tmdbId: 1170608, // Dune: Part Three
+    headline: 'Nu in de bioscoop 🍿',
+    reason: 'Paul Atreides is keizer, maar zijn macht heeft een hoge prijs. Het vervolg op Dune: Part Two, gemaakt voor het grote doek.',
+  },
+  {
+    tmdbId: 1003596, // Avengers: Doomsday
+    headline: 'Nu in de bioscoop 🍿',
+    reason: 'Helden uit drie universums staan tegenover één enorme dreiging, met Robert Downey Jr. terug bij Marvel.',
+  },
+];
+
+// Vaste tips: die ziet iedereen buiten de kerstweek, vóór de bioscooptips.
 export const MONTHLY_TIPS: EditorialTip[] = [
   {
     tmdbId: 671, // Harry Potter and the Philosopher's Stone
-    headline: 'Op eerste kerstdag start de nieuwe Harry Potter-serie op HBO Max.',
-    reason: 'Kijk eerst waar de magie begon, en beleef Hogwarts opnieuw voordat de serie begint.',
+    headline: 'De nieuwe Harry Potter-serie staat op HBO Max.',
+    reason: 'Kijk nog eens waar de magie begon, en beleef Hogwarts opnieuw.',
   },
   {
     tmdbId: 299534, // Avengers: Endgame
-    headline: 'Avengers: Doomsday draait vanaf 16 december in de bioscoop.',
+    headline: 'Avengers: Doomsday draait nu in de bioscoop.',
     reason: 'Zie eerst hoe het vorige hoofdstuk eindigde, dan ben je helemaal klaar voor het nieuwe avontuur.',
   },
   {
     tmdbId: 693134, // Dune: Part Two
-    headline: 'Dune: Part Three draait vanaf 16 december in de bioscoop, ook in IMAX.',
+    headline: 'Dune: Part Three draait nu in de bioscoop.',
     reason: 'Fris het verhaal op met deel twee, zodat je precies weet waar Paul Atreides staat.',
   },
 ];
 
-// Kersttips: per gebruiker de 2 beste die op zijn eigen streamingdiensten staan.
-export const CHRISTMAS_TIP_COUNT = 2;
+// Kersttips (alleen in de kerstweek): per gebruiker de 3 beste, liefst op zijn eigen streamingdiensten.
+export const CHRISTMAS_TIP_COUNT = 3;
 export const CHRISTMAS_TIPS: EditorialTip[] = [
   { tmdbId: 771, headline: 'Al zin in kerst? 🎄', reason: 'Een huis vol kerstversiering, twee onhandige inbrekers en Kevin die ze te slim af is. Dé kerstklassieker.' },
   { tmdbId: 772, headline: 'Kevin is terug, nu in New York 🎄', reason: 'Alleen in de grote stad met een creditcard van papa. Minstens zo grappig als deel één.' },
@@ -93,7 +108,8 @@ export const CHRISTMAS_TIPS: EditorialTip[] = [
   { tmdbId: 845781, headline: 'Actie op de Noordpool 🎄', reason: 'De Kerstman is ontvoerd, en Dwayne Johnson moet hem redden. Kerst met knallen.' },
 ];
 
-const ALL_TIP_IDS = [...MONTHLY_TIPS, ...CHRISTMAS_TIPS].map((tip) => tip.tmdbId);
+// Apart ophalen: bioscoopfilms laden soms traag en mogen de andere tips niet ophouden.
+const TIP_ID_GROUPS = [[...MONTHLY_TIPS, ...CHRISTMAS_TIPS], CINEMA_TIPS].map((tips) => tips.map((tip) => tip.tmdbId));
 
 interface HeroSpotlightProps {
   movie?: Movie | null;
@@ -139,24 +155,20 @@ export default function HeroSpotlight({
   const [showFullOverview, setShowFullOverview] = useState(false);
 
   useEffect(() => {
-    const tipIds = ALL_TIP_IDS;
     let isMounted = true;
+    const addMovies = (movies: Movie[]) => {
+      if (isMounted) setEditorialMovies((current) => ({ ...current, ...Object.fromEntries(movies.map((movie) => [movie.id, movie])) }));
+    };
 
-    fetch(`/api/movies?metadataIds=${tipIds.join(',')}`)
+    // Eerst de gewone tips tonen; de bioscooptips sluiten achteraan aan zodra ze er zijn.
+    const [regular, cinema] = TIP_ID_GROUPS.map((ids) => fetch(`/api/movies?metadataIds=${ids.join(',')}`)
       .then((res) => (res.ok ? res.json() : { movies: [] }))
-      .then((data) => {
-        if (!isMounted) return;
-        const map: Record<number, Movie> = {};
-        (data.movies || []).forEach((m: Movie) => {
-          map[m.id] = m;
-        });
-        setEditorialMovies(map);
-      })
-      .catch((err) => {
-        if (!isMounted) return;
-        console.warn('Kon tips niet laden:', err);
-        setEditorialMovies({});
-      });
+      .then((data): Movie[] => data.movies || [])
+      .catch((err): Movie[] => {
+        if (isMounted) console.warn('Kon tips niet laden:', err);
+        return [];
+      }));
+    void regular.then(addMovies).then(() => cinema).then(addMovies);
 
     return () => {
       isMounted = false;
@@ -164,17 +176,18 @@ export default function HeroSpotlight({
   }, []);
 
   const availableTips = (() => {
-    const fixed = MONTHLY_TIPS.filter(({ tmdbId }) => editorialMovies?.[tmdbId]);
-    // Kersttips: alleen op jouw diensten, niet al gezien, beste matchscore eerst.
+    const loaded = ({ tmdbId }: EditorialTip) => Boolean(editorialMovies?.[tmdbId]);
+    const cinema = CINEMA_TIPS.filter(loaded);
+    if (!isChristmasWeek()) return [...MONTHLY_TIPS.filter(loaded), ...cinema];
+    // Kersttips: liefst op jouw diensten en nog niet gezien, daarna de beste matchscore.
     const christmas = CHRISTMAS_TIPS
       .map((tip, order) => ({ tip, order, movie: editorialMovies?.[tip.tmdbId] }))
-      .filter(({ movie }) => movie
-        && !watchedIds.includes(movie.id)
-        && selectedPlatforms.length > 0
-        && movie.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name)))
+      .filter(({ movie }) => movie)
       .map(({ tip, order, movie }) => ({
         tip,
         order,
+        priority: !movie?.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name)) ? 2
+          : watchedIds.includes(movie.id) ? 1 : 0,
         score: matchPreferences && movie
           ? calculateMatchScore({
               id: movie.id,
@@ -188,16 +201,10 @@ export default function HeroSpotlight({
             }, matchPreferences)
           : 0,
       }))
-      .sort((a, b) => b.score - a.score || a.order - b.order)
+      .sort((a, b) => a.priority - b.priority || b.score - a.score || a.order - b.order)
       .slice(0, CHRISTMAS_TIP_COUNT)
       .map(({ tip }) => tip);
-    // Wissel af: vaste tip, kersttip, vaste tip, kersttip, vaste tip.
-    const mixed: EditorialTip[] = [];
-    fixed.forEach((tip, index) => {
-      mixed.push(tip);
-      if (christmas[index]) mixed.push(christmas[index]);
-    });
-    return mixed.concat(christmas.slice(fixed.length));
+    return [...christmas, ...cinema];
   })();
   const tipCount = availableTips.length;
   const currentTipConfig = tipCount ? availableTips[tipIndex % tipCount] : undefined;

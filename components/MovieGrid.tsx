@@ -9,6 +9,7 @@ import type { DiscoveryMode, LibraryView, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { diversifyRanking, pickDiverseSeeds } from '../lib/recommendations/diversity';
 import { filmRuntimeLabel, formatFilmLanguage } from './filmRuntime';
+import { CHRISTMAS_MOVIE_IDS, CHRISTMAS_PAGE_SIZE, isChristmasWeek } from '../lib/christmas';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -98,7 +99,7 @@ interface MovieRailProps extends Omit<MovieCardProps, 'movie' | 'railCard'> {
 interface DynamicMovieRailRequest {
   key: string;
   title: string;
-  parameter: 'genre' | 'similarTo' | 'imdb' | 'popular' | 'short';
+  parameter: 'genre' | 'similarTo' | 'imdb' | 'popular' | 'short' | 'christmas';
   value: string;
   excludedMovieId?: number;
 }
@@ -687,7 +688,11 @@ export default function MovieGrid({
     parameter: 'short',
     value: String(SHORT_RUNTIME_MINUTES),
   };
-  const requests = [hitsRequest, ...similarRailRequests, shortRailRequest, imdbRailRequest, ...(selectedGenreRailRequest ? [selectedGenreRailRequest] : [])];
+  // Tijdelijke rij bovenaan, verdwijnt vanzelf na de kerstweek.
+  const christmasRailRequest: DynamicMovieRailRequest | null = isChristmasWeek()
+    ? { key: 'christmas:' + railFilterKey, title: 'Kerstfilms voor jou 🎄', parameter: 'christmas', value: '' }
+    : null;
+  const requests = [...(christmasRailRequest ? [christmasRailRequest] : []), hitsRequest, ...similarRailRequests, shortRailRequest, imdbRailRequest, ...(selectedGenreRailRequest ? [selectedGenreRailRequest] : [])];
   const railByKey = new Map<string, RecommendationRail>();
   const loadingPlan: Array<{ request: DynamicMovieRailRequest; page: number }> = [];
   if (showRecommendations && hidden.key === storageKey) {
@@ -736,7 +741,7 @@ export default function MovieGrid({
       const selected = ordered.slice(0, TARGET_RAIL_COUNT);
       selected.forEach((movie) => used.add(movie.id));
       const page = pool?.nextPage ?? 1;
-      const needsMore = selected.length < TARGET_RAIL_COUNT || (request.parameter === 'popular' && page <= MATCH_DISCOVERY_PAGES);
+      const needsMore = selected.length < TARGET_RAIL_COUNT || request.parameter === 'christmas' || (request.parameter === 'popular' && page <= MATCH_DISCOVERY_PAGES);
       const canLoad = needsMore && page <= (pool?.lastPage ?? 1) && (request.parameter !== 'imdb' || platformNames.size > 0);
       const loading = canLoad && !pool?.failed && page <= pageBudget;
       if (loading) loadingPlan.push({ request, page });
@@ -761,6 +766,7 @@ export default function MovieGrid({
     void Promise.all(plan.map(async ({ request, page }) => {
       const params = new URLSearchParams({ page: String(page), providers: selectedPlatformKey, rail: '1' });
       if (request.parameter === 'imdb') params.set('sortBy', request.value);
+      else if (request.parameter === 'christmas') params.set('metadataIds', CHRISTMAS_MOVIE_IDS.slice((page - 1) * CHRISTMAS_PAGE_SIZE, page * CHRISTMAS_PAGE_SIZE).join(','));
       else if (request.parameter !== 'popular') params.set(request.parameter, request.value);
 
       try {
@@ -775,7 +781,7 @@ export default function MovieGrid({
           ? fetchPage(new URLSearchParams({ ...Object.fromEntries(params), genre: matchGenresKey })).catch(() => null)
           : Promise.resolve(null);
         const [primary, genrePage] = await Promise.all([fetchPage(params), extra]);
-        return { key: request.key, page, movies: [...primary.movies, ...(genrePage?.movies ?? [])], lastPage: primary.lastPage, failed: false };
+        return { key: request.key, page, movies: [...primary.movies, ...(genrePage?.movies ?? [])], lastPage: request.parameter === 'christmas' ? Math.ceil(CHRISTMAS_MOVIE_IDS.length / CHRISTMAS_PAGE_SIZE) : primary.lastPage, failed: false };
       } catch {
         return { key: request.key, page, movies: [], lastPage: page, failed: true };
       }
@@ -819,6 +825,8 @@ export default function MovieGrid({
     const rails = requests
       .flatMap((request) => railByKey.get(request.key) ?? []);
     const visibleRails = rails.filter((rail) => rail.id === selectedGenreRailRequest?.key || rail.movies.length > 0 || rail.loading || rail.failed);
+    // Het vriendenblok blijft onder 'Beste matches voor jou', ook met de kerstrij erboven.
+    const insertIndex = Math.max(0, visibleRails.findIndex((rail) => rail.id === hitsRequest.key));
     const canSearchMore = rails.some((rail) => {
       const pool = railPools[rail.id];
       return rail.movies.length < TARGET_RAIL_COUNT && pool && !pool.failed && pool.nextPage > pageBudget && pool.nextPage <= pool.lastPage;
@@ -882,7 +890,7 @@ export default function MovieGrid({
                 )}
               </div>
             )}
-            {railIndex === 0 && insertAfterFirstRail}
+            {railIndex === insertIndex && insertAfterFirstRail}
           </Fragment>
         ))}
         {canSearchMore && (

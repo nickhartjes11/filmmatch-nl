@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import HeroSpotlight from './HeroSpotlight';
 import FilmAvatar from './FilmAvatar';
 import {
+  buildFriendFeed,
   buildFriendInsights,
   buildFriendPicks,
   countCloseRatings,
@@ -52,10 +53,13 @@ const EMPTY_FRIENDS: FriendProfile[] = [];
 const EMPTY_MOVIE_IDS: number[] = [];
 const EMPTY_RATINGS: Record<number, number> = {};
 const AVATAR_COLORS = 'from-sky-500 to-indigo-600';
-const POSTER_SMALL = 'https://image.tmdb.org/t/p/w185';
 const SITE_URL = 'https://www.filmmatch.nl';
 // Zoveel films per keer in het overzicht van één vriend.
 const GRID_PAGE = 24;
+// Zoveel vrienden zie je meteen; de rest staat achter "Toon alle" of vind je met zoeken.
+const FRIENDS_SHOWN = 6;
+// Zoveel films per keer bij "Wat je vrienden keken".
+const FEED_PAGE = 10;
 
 const pillButton = 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold transition disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300';
 const softButton = `${pillButton} bg-white/10 text-white hover:bg-white/20`;
@@ -85,6 +89,11 @@ function formatElapsedTime(minutesAgo: number) {
   if (minutesAgo < 24 * 60) return `${Math.floor(minutesAgo / 60)} uur geleden`;
   const days = Math.floor(minutesAgo / (24 * 60));
   return days === 1 ? 'Gisteren' : `${days} dagen geleden`;
+}
+
+function minutesSince(date: string | null) {
+  const time = Date.parse(date || '');
+  return Number.isFinite(time) ? Math.max(0, Math.round((Date.now() - time) / 60_000)) : null;
 }
 
 const firstName = (name: string) => name.split(/\s+/)[0];
@@ -121,15 +130,6 @@ function SectionTitle({ title, subtitle, children }: { title: string; subtitle?:
       </div>
       {children}
     </div>
-  );
-}
-
-function Poster({ path, className = 'h-20 w-14' }: { path?: string | null; className?: string }) {
-  return path ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={`${POSTER_SMALL}/${path.replace(/^\/+/, '')}`} alt="" loading="lazy" className={`${className} shrink-0 rounded-xl object-cover shadow-md`} />
-  ) : (
-    <span aria-hidden="true" className={`${className} flex shrink-0 items-center justify-center rounded-xl bg-sky-900/60 text-xl`}>🎬</span>
   );
 }
 
@@ -383,13 +383,13 @@ export default function FriendActivityPage({
   const [onlyUnseen, setOnlyUnseen] = useState(false);
   const [spotlightActivity, setSpotlightActivity] = useState<FriendActivityItem | null>(null);
   // Film die vanuit een rij is geopend (met volledige gegevens).
-  const [spotlightMovieOverride, setSpotlightMovieOverride] = useState<Movie | null>(null);
+  const [spotlightMovie, setSpotlightMovie] = useState<Movie | null>(null);
   const requestsState = useFriendRequests(onFriendshipChanged, onRequestCountChange);
   const closeAdd = useCallback(() => setAddOpen(false), []);
 
   const closeSpotlight = () => {
     setSpotlightActivity(null);
-    setSpotlightMovieOverride(null);
+    setSpotlightMovie(null);
   };
   // Naar boven pas nádat de film bovenaan getekend is. Scroll je meteen bij de klik, dan verschuift de
   // nieuwe film de pagina terwijl je scrolt en houdt de browser de aangeklikte rij in beeld (je bleef onderaan).
@@ -403,10 +403,6 @@ export default function FriendActivityPage({
     });
     return () => cancelAnimationFrame(frame);
   }, [scrollRequest]);
-
-  const [activityMovieMetadata, setActivityMovieMetadata] = useState<Record<number, Movie>>({});
-  const requestedMetadataIds = useRef(new Set<number>());
-  const moviesById = useMemo(() => new Map(allMovies.map((movie) => [movie.id, movie])), [allMovies]);
 
   const friendList = useMemo(() => {
     const avatars = new Map<string, FriendActivityItem>();
@@ -427,7 +423,6 @@ export default function FriendActivityPage({
   const activeFriend = useMemo(() => friendList.find((friend) => friend.id === selectedFriendFilter), [friendList, selectedFriendFilter]);
   const activeFriendId = selectedFriendFilter !== 'all' && activeFriend ? selectedFriendFilter : undefined;
   const nameOf = (id: string) => friendList.find((friend) => friend.id === id)?.name || 'Vriend';
-  const showNames = friendList.length > 1 && !activeFriend;
 
   // Cijfers van vrienden: voor smaakmatch en tips.
   const friendIds = useMemo(() => friends.map((friend) => friend.id), [friends]);
@@ -438,8 +433,8 @@ export default function FriendActivityPage({
     (insights.get(b.id)?.tasteMatch ?? -1) - (insights.get(a.id)?.tasteMatch ?? -1) || a.name.localeCompare(b.name, 'nl'));
 
   const watchedSet = useMemo(() => new Set(myWatchedIds), [myWatchedIds]);
-  const picks = useMemo(() => buildFriendPicks(friendRows, myRatings, watchedSet, 12), [friendRows, myRatings, watchedSet]);
-  const latestIds = useMemo(() => [...insights.values()].flatMap((insight) => insight.latest ? [insight.latest.movieId] : []), [insights]);
+  // Tips alleen op de pagina van één vriend; tips van al je vrienden samen staan al op Aanbevolen.
+  const picks = useMemo(() => activeFriendId ? buildFriendPicks(friendRows, myRatings, watchedSet, 12) : [], [activeFriendId, friendRows, myRatings, watchedSet]);
 
   // Persoonlijke pagina van één vriend: alles wat hij of zij keek, behalve de films die al bij de tips staan.
   const [gridLimit, setGridLimit] = useState(GRID_PAGE);
@@ -453,9 +448,21 @@ export default function FriendActivityPage({
   }, [friendRows, activeFriendId, picks, onlyUnseen, watchedSet, myRatings, sortOrder]);
   const visibleGridRows = friendGridRows.slice(0, gridLimit);
 
+  // Wat al je vrienden keken: 10 films tegelijk.
+  const [feedLimit, setFeedLimit] = useState(FEED_PAGE);
+  const feed = useMemo(() => buildFriendFeed(allFriendRows, sortOrder)
+    .filter((item) => !onlyUnseen || (!watchedSet.has(item.movieId) && myRatings[item.movieId] === undefined)),
+  [allFriendRows, sortOrder, onlyUnseen, watchedSet, myRatings]);
+  const visibleFeed = activeFriendId ? [] : feed.slice(0, feedLimit);
+
+  // Vriendenlijst: ingeklapt, helemaal open of gefilterd op naam.
+  const [showAllFriends, setShowAllFriends] = useState(false);
+  const [friendQuery, setFriendQuery] = useState('');
+
   const getMovie = useMovieMetadata(
     [
-      ...picks.map((pick) => pick.movieId), ...latestIds,
+      ...picks.map((pick) => pick.movieId),
+      ...visibleFeed.map((item) => item.movieId),
       ...visibleGridRows.map((row) => row.movie_id),
     ],
     allMovies,
@@ -464,70 +471,13 @@ export default function FriendActivityPage({
   const selectFriend = (id: string) => {
     setSelectedFriendFilter(id);
     setSpotlightActivity(null);
-    setSpotlightMovieOverride(null);
+    setSpotlightMovie(null);
     setGridLimit(GRID_PAGE);
+    setFeedLimit(FEED_PAGE);
+    setFriendQuery('');
     setOnlyUnseen(false);
     scrollToTop();
   };
-
-  const displayedActivities = useMemo(() => {
-    const list = (activeFriendId ? activities.filter((item) => getFriendKey(item) === activeFriendId) : [...activities])
-      .filter((item) => !onlyUnseen || (!watchedSet.has(item.movieId) && myRatings[item.movieId] === undefined));
-    if (sortOrder === 'rating') {
-      list.sort((a, b) => (b.rating || 0) - (a.rating || 0) || a.minutesAgo - b.minutesAgo);
-    } else {
-      list.sort((a, b) => a.minutesAgo - b.minutesAgo);
-    }
-    return list;
-  }, [activities, activeFriendId, sortOrder, onlyUnseen, watchedSet, myRatings]);
-
-  // Bij "Recent": groeperen in Deze week / Deze maand / Eerder.
-  const activityGroups = useMemo(() => {
-    if (sortOrder !== 'recent') return [{ title: '', items: displayedActivities }];
-    const week = 7 * 24 * 60;
-    return [
-      { title: 'Deze week', items: displayedActivities.filter((item) => item.minutesAgo < week) },
-      { title: 'Deze maand', items: displayedActivities.filter((item) => item.minutesAgo >= week && item.minutesAgo < 30 * 24 * 60) },
-      { title: 'Eerder', items: displayedActivities.filter((item) => item.minutesAgo >= 30 * 24 * 60) },
-    ].filter((group) => group.items.length > 0);
-  }, [displayedActivities, sortOrder]);
-
-  useEffect(() => {
-    const idsToLoad = Array.from(new Set(activities.map((item) => item.movieId))).filter(
-      (movieId) => {
-        const existingMovie = moviesById.get(movieId);
-        return !requestedMetadataIds.current.has(movieId) &&
-          (!existingMovie?.providers?.length || !existingMovie.rating_source || !existingMovie.backdrop_path ||
-            !existingMovie.director || !existingMovie.cast?.length);
-      }
-    );
-
-    if (idsToLoad.length === 0) return;
-    idsToLoad.forEach((movieId) => requestedMetadataIds.current.add(movieId));
-
-    const loadActivityMovieMetadata = async () => {
-      for (let index = 0; index < idsToLoad.length; index += 25) {
-        const batch = idsToLoad.slice(index, index + 25);
-        try {
-          const response = await fetch(`/api/movies?metadataIds=${batch.join(',')}`);
-          if (!response.ok) throw new Error('Fout bij laden metadata');
-          const data = await response.json();
-          const fetchedMovies: Movie[] = Array.isArray(data.movies) ? data.movies : [];
-          setActivityMovieMetadata((current) => {
-            const next = { ...current };
-            fetchedMovies.forEach((movie) => {
-              next[movie.id] = movie;
-            });
-            return next;
-          });
-        } catch {
-          // Keep the activity visible with the film data already available.
-        }
-      }
-    };
-
-    void loadActivityMovieMetadata();
-  }, [activities, moviesById]);
 
   const withMatch = (movie: Movie): Movie => {
     if (matchPreferences && movie.genres?.length && typeof movie.match_percentage !== 'number') {
@@ -536,34 +486,8 @@ export default function FriendActivityPage({
     return movie;
   };
 
-  const resolveMovie = (item: FriendActivityItem): Movie => {
-    const fromLibrary = moviesById.get(item.movieId);
-    const metadata = activityMovieMetadata[item.movieId];
-    const runtimeMinutes = metadata?.runtime_minutes ?? fromLibrary?.runtime_minutes;
-    const scoreSource = metadata?.rating_source === 'IMDb' && metadata.rating ? metadata : fromLibrary;
-    const movie: Movie = {
-      ...fromLibrary,
-      ...metadata,
-      id: item.movieId,
-      title: metadata?.title || fromLibrary?.title || item.recentFilm,
-      overview: metadata?.overview || fromLibrary?.overview || '',
-      release_date: metadata?.release_date || fromLibrary?.release_date || '',
-      poster_path: metadata?.poster_path || fromLibrary?.poster_path || item.poster_path,
-      backdrop_path: metadata?.backdrop_path || fromLibrary?.backdrop_path,
-      runtime_minutes: runtimeMinutes,
-      runtime: runtimeMinutes ? String(runtimeMinutes) : metadata?.runtime || fromLibrary?.runtime,
-      genres: metadata?.genres?.length ? metadata.genres : fromLibrary?.genres,
-      director: metadata?.director || fromLibrary?.director,
-      cast: metadata?.cast?.length ? metadata.cast : fromLibrary?.cast,
-      rating: scoreSource?.rating,
-      rating_source: scoreSource?.rating_source,
-      providers: metadata?.providers ?? fromLibrary?.providers ?? [],
-    };
-    return metadata || fromLibrary ? withMatch(movie) : movie;
-  };
-
   // Een film uit een rij bovenaan tonen, met het cijfer van de vriend erbij.
-  const openFromRow = (friendId: string, movieId: number, rating: number, movie: Movie | null) => {
+  const openFromRow = (friendId: string, movieId: number, rating: number, movie: Movie, createdAt: string | null = null) => {
     const name = nameOf(friendId);
     setSpotlightActivity({
       id: -movieId,
@@ -571,23 +495,15 @@ export default function FriendActivityPage({
       name,
       initial: name.charAt(0).toUpperCase(),
       avatarGradient: avatarGradient(friendId),
-      recentFilm: movie?.title || 'Film',
+      recentFilm: movie.title,
       movieId,
-      poster_path: movie?.poster_path || '',
+      poster_path: movie.poster_path || '',
       rating,
-      minutesAgo: 0,
+      minutesAgo: minutesSince(createdAt) ?? 0,
     });
-    setSpotlightMovieOverride(movie ? withMatch(movie) : null);
+    setSpotlightMovie(withMatch(movie));
     scrollToTop();
   };
-
-  const openActivity = (activity: FriendActivityItem) => {
-    setSpotlightActivity(activity);
-    setSpotlightMovieOverride(null);
-    scrollToTop();
-  };
-
-  const spotlightMovie = spotlightActivity ? (spotlightMovieOverride ?? resolveMovie(spotlightActivity)) : null;
 
   // Staat de film op een van jouw diensten? Alleen als we dat zeker weten.
   const isUnavailable = (movie: Movie) => Boolean(
@@ -725,54 +641,61 @@ export default function FriendActivityPage({
     </section>
   );
 
+  const searchName = friendQuery.trim().toLocaleLowerCase('nl');
+  const foundFriends = searchName ? sortedFriends.filter((friend) => friend.name.toLocaleLowerCase('nl').includes(searchName)) : sortedFriends;
+  const visibleFriends = searchName || showAllFriends ? foundFriends : foundFriends.slice(0, FRIENDS_SHOWN);
+  const manyFriends = sortedFriends.length > FRIENDS_SHOWN;
+
   const friendCards = (
     <section aria-label="Jouw vrienden" className="space-y-3">
-      <SectionTitle title="Jouw vrienden" subtitle={sortedFriends.length === 1 ? '1 vriend' : `${sortedFriends.length} vrienden, beste smaakmatch eerst`} />
-      <div className="-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-3 pt-1 [scrollbar-width:thin]">
-        {sortedFriends.map((friend) => {
-          const insight = insights.get(friend.id);
-          const latest = insight?.latest;
-          const latestMovie = latest ? getMovie(latest.movieId) : undefined;
-          const active = friend.id === activeFriendId;
-          return (
-            <article key={friend.id} className={`flex w-[17rem] shrink-0 snap-start flex-col gap-4 rounded-[1.75rem] p-5 transition ${active ? 'bg-[#f1f5f9] text-[#173553]' : 'bg-[#1b4163]/80 text-white hover:bg-[#21496d]'}`}>
-              <div className="flex items-center gap-3">
-                <button type="button" onClick={() => selectFriend(friend.id)} aria-label={`Profiel van ${friend.name} openen`} className="shrink-0 rounded-full transition hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">
-                  <FilmAvatar avatarId={friendAvatars[friend.id]} name={friend.name} seed={friend.id} className="h-12 w-12 text-lg" />
+      <SectionTitle title="Jouw vrienden" subtitle={sortedFriends.length === 1 ? '1 vriend' : `${sortedFriends.length} vrienden, beste smaakmatch eerst`}>
+        {manyFriends && (
+          <input
+            type="search"
+            value={friendQuery}
+            onChange={(event) => setFriendQuery(event.target.value)}
+            placeholder="Zoek een vriend"
+            aria-label="Zoek in je vrienden"
+            className="w-full rounded-full bg-[#10283e] px-4 py-2 text-base text-white placeholder:text-sky-100/60 focus:outline-2 focus:outline-sky-300 sm:w-60 sm:text-sm"
+          />
+        )}
+      </SectionTitle>
+      {visibleFriends.length ? (
+        <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 2xl:grid-cols-6">
+          {visibleFriends.map((friend) => {
+            const insight = insights.get(friend.id);
+            const match = insight?.tasteMatch ?? null;
+            const count = insight?.ratedCount ?? 0;
+            return (
+              <li key={friend.id} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => selectFriend(friend.id)}
+                  aria-label={`Profiel van ${friend.name} openen`}
+                  className="flex w-full items-center gap-2.5 rounded-2xl bg-[#1b4163]/80 p-2.5 text-left transition hover:bg-[#21496d] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 sm:gap-3 sm:p-3"
+                >
+                  <FilmAvatar avatarId={friendAvatars[friend.id]} name={friend.name} seed={friend.id} className="h-11 w-11 shrink-0 text-base" />
+                  <span className="min-w-0 flex-1">
+                    <strong className="block truncate text-[0.9375rem] font-bold text-white">{friend.name}</strong>
+                    <span className="block truncate text-xs text-sky-100/80">
+                      {friendsLoading ? 'Laden…' : match !== null
+                        ? <><strong className={match >= 70 ? 'text-emerald-300' : match >= 50 ? 'text-amber-200' : 'text-rose-300'}>{match}%</strong> smaakmatch</>
+                        : `${count} ${count === 1 ? 'film' : 'films'}`}
+                    </span>
+                  </span>
                 </button>
-                <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-lg font-extrabold tracking-[-0.02em]">
-                    <button type="button" onClick={() => selectFriend(friend.id)} className="max-w-full truncate text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">{friend.name}</button>
-                  </h3>
-                  <p className={`text-xs ${active ? 'text-[#173553]/70' : 'text-sky-100/70'}`}>
-                    {friendsLoading ? 'Laden…' : `${insight?.ratedCount ?? 0} films · ${insight?.sharedCount ?? 0} samen`}
-                  </p>
-                </div>
-                <span className={active ? 'rounded-full bg-[#173553] p-0.5' : ''}><MatchRing value={insight?.tasteMatch ?? null} /></span>
-              </div>
-              <p className={`min-h-10 text-sm leading-snug ${active ? 'text-[#173553]/85' : 'text-sky-100/85'}`}>
-                {latest
-                  ? <>Laatst: <strong className="font-semibold">{latestMovie?.title || 'een film'}</strong> <span className={`ml-0.5 rounded-full px-1.5 py-0.5 text-xs font-extrabold ${ratingColors(latest.rating)}`}>{formatRating(latest.rating)}</span></>
-                  : 'Nog geen films beoordeeld.'}
-              </p>
-              <div className="mt-auto flex gap-2">
-                <button type="button" onClick={() => selectFriend(active ? 'all' : friend.id)} aria-pressed={active} className={`${pillButton} flex-1 ${active ? 'bg-[#173553] text-white hover:bg-[#1f4466]' : 'bg-white/10 text-white hover:bg-white/20'}`}>
-                  {active ? 'Geselecteerd' : 'Bekijk profiel'}
-                </button>
-                {onWatchTogether && (
-                  <button type="button" onClick={() => onWatchTogether(friend.id)} className={`${pillButton} flex-1 ${active ? 'bg-rose-500 text-white hover:bg-rose-400' : 'bg-rose-500/90 text-white hover:bg-rose-400'}`}>
-                    Samen kijken
-                  </button>
-                )}
-              </div>
-            </article>
-          );
-        })}
-        <button type="button" onClick={() => setAddOpen(true)} className="flex w-[13rem] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-[1.75rem] border-2 border-dashed border-sky-200/25 p-5 text-sky-100 transition hover:border-rose-300/60 hover:text-white">
-          <span aria-hidden="true" className="flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-2xl">+</span>
-          <span className="font-bold">Vriend toevoegen</span>
-        </button>
-      </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p role="status" className="text-sm text-sky-100/80">Geen vriend gevonden met die naam.</p>}
+      {manyFriends && !searchName && (
+        <div className="flex justify-center">
+          <button type="button" className={softButton} aria-expanded={showAllFriends} onClick={() => setShowAllFriends((current) => !current)}>
+            {showAllFriends ? 'Toon minder' : `Toon alle ${sortedFriends.length} vrienden`}
+          </button>
+        </div>
+      )}
     </section>
   );
 
@@ -780,7 +703,7 @@ export default function FriendActivityPage({
     <section aria-labelledby="tips-titel" className="space-y-3">
       <div id="tips-titel">
         <SectionTitle
-          title={activeFriend ? `Tips van ${firstName(activeFriend.name)}` : 'Tips van je vrienden'}
+          title={activeFriend ? `Tips van ${firstName(activeFriend.name)}` : ''}
           subtitle="Films met een 8 of hoger die jij nog niet zag"
         />
       </div>
@@ -815,22 +738,22 @@ export default function FriendActivityPage({
   const timeline = (
     <section aria-labelledby="tijdlijn-titel" className="space-y-4">
       <div id="tijdlijn-titel">
-        <SectionTitle title={activeFriend ? `Wat ${firstName(activeFriend.name)} keek` : 'Wat je vrienden keken'}>
+        <SectionTitle title="Wat je vrienden keken">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setOnlyUnseen((current) => !current)}
+              onClick={() => { setOnlyUnseen((current) => !current); setFeedLimit(FEED_PAGE); }}
               aria-pressed={onlyUnseen}
               className={`${pillButton} px-3.5 py-1.5 text-xs ${onlyUnseen ? 'bg-emerald-400/20 text-emerald-100' : 'bg-white/10 text-sky-50 hover:bg-white/20'}`}
             >
               {onlyUnseen ? '✓ ' : ''}Nog niet gezien
             </button>
-            <div role="group" aria-label="Sorteer activiteiten" className="flex gap-0.5 rounded-full bg-[#10283e]/60 p-1">
+            <div role="group" aria-label="Sorteer films van je vrienden" className="flex gap-0.5 rounded-full bg-[#10283e]/60 p-1">
               {([
-                ['recent', 'Recent'],
+                ['recent', 'Nieuwste'],
                 ['rating', 'Hoogste cijfer'],
               ] as const).map(([order, label]) => (
-                <button key={order} type="button" onClick={() => setSortOrder(order)} aria-pressed={sortOrder === order} className="rounded-full px-3 py-1 text-xs font-semibold text-sky-100 transition hover:bg-white/10 aria-pressed:bg-[#f1f5f9] aria-pressed:text-[#173553]">
+                <button key={order} type="button" onClick={() => { setSortOrder(order); setFeedLimit(FEED_PAGE); }} aria-pressed={sortOrder === order} className="rounded-full px-3 py-1 text-xs font-semibold text-sky-100 transition hover:bg-white/10 aria-pressed:bg-[#f1f5f9] aria-pressed:text-[#173553]">
                   {label}
                 </button>
               ))}
@@ -839,76 +762,68 @@ export default function FriendActivityPage({
         </SectionTitle>
       </div>
 
-      {displayedActivities.length === 0 ? (
+      {friendsLoading && !feed.length ? (
+        <p role="status" className="text-sm text-sky-100/80">Laden…</p>
+      ) : feed.length === 0 ? (
         <div role="status" className={`${panel} flex items-center gap-3 px-5 py-5 text-sm text-sky-100/90`}>
           <span aria-hidden="true" className="text-3xl">{onlyUnseen ? '🏆' : '🍿'}</span>
-          <p>
-            {onlyUnseen
-              ? 'Je hebt alles al gezien wat ' + (activeFriend ? activeFriend.name : 'je vrienden') + ' onlangs beoordeelden.'
-              : activeFriend
-                ? activeFriend.name + ' heeft nog geen films beoordeeld.'
-                : 'Zodra je vrienden films beoordelen, zie je die hier.'}
-          </p>
+          <p>{onlyUnseen ? 'Je hebt alles al gezien wat je vrienden beoordeelden.' : 'Zodra je vrienden films beoordelen, zie je die hier.'}</p>
         </div>
       ) : (
-        <div className="space-y-5">
-          {activityGroups.map((group) => (
-            <div key={group.title || 'alles'} className="space-y-2">
-              {group.title && (
-                <h3 className="flex items-baseline gap-2 px-1 text-xs font-bold uppercase tracking-[0.12em] text-rose-300">
-                  {group.title}
-                  <span className="font-medium normal-case tracking-normal text-sky-100/60">{group.items.length} {group.items.length === 1 ? 'film' : 'films'}</span>
-                </h3>
-              )}
-              <ul className={`${panel} divide-y divide-white/5 overflow-hidden`}>
-                {group.items.map((item) => {
-                  const movie = resolveMovie(item);
-                  const mine = myRatings[item.movieId];
-                  const inWatchlist = myWatchlistIds.includes(item.movieId);
-                  return (
-                    <li key={item.id} className="flex items-center gap-3 px-3 py-2.5 transition hover:bg-white/5 sm:gap-4 sm:px-4">
-                      <button type="button" onClick={() => openActivity(item)} className="flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 sm:gap-4">
-                        <Poster path={movie.poster_path} className="h-[4.5rem] w-12" />
-                        <span className="min-w-0 flex-1">
-                          {/* Volledige titel (loopt door op een volgende regel), het cijfer eronder.
-                              Jaar, genre en speelduur zie je als je de film opent. */}
-                          <strong className="block break-words text-[0.9375rem] font-bold leading-snug text-white">{movie.title}</strong>
-                          <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-sm text-sky-50">
-                            <span className="min-w-0 truncate">
-                              {showNames || !activeFriend
-                                ? <><strong className="font-semibold text-white">{firstName(item.name)}</strong>{item.rating > 0 ? ' gaf een' : ' heeft hem gezien'}</>
-                                : item.rating > 0 ? 'Gaf een' : 'Gezien'}
-                            </span>
-                            {item.rating > 0 && (
-                              <span className={`shrink-0 rounded-full px-1.5 py-0.5 text-xs font-extrabold ${ratingColors(item.rating)}`}>{formatRating(item.rating)}</span>
-                            )}
-                            <span className="shrink-0 text-xs text-sky-100/60">· {formatElapsedTime(item.minutesAgo).toLocaleLowerCase()}</span>
-                          </span>
+        <>
+          <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
+            {visibleFeed.map(({ movieId, raters }) => {
+              const movie = getMovie(movieId);
+              if (!movie) return <li key={movieId} aria-hidden="true" className="aspect-[2/3] w-full animate-pulse rounded-[1.25rem] bg-[#244967]/70" />;
+              const rater = raters[0];
+              const name = nameOf(rater.user_id);
+              const minutes = minutesSince(rater.created_at);
+              const card = withMatch(movie);
+              return (
+                <li key={movieId} className="flex min-w-0 flex-col gap-2 rounded-[1.5rem] bg-[#1b4163]/80 p-2 sm:gap-2.5 sm:p-2.5">
+                  {/* Eerst wie er keek en welk cijfer die gaf, dan pas de film. */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => selectFriend(rater.user_id)}
+                      aria-label={`Profiel van ${name} openen`}
+                      className="flex min-w-0 flex-1 items-center gap-2 rounded-xl text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 sm:gap-2.5"
+                    >
+                      <FilmAvatar avatarId={friendAvatars[rater.user_id]} name={name} seed={rater.user_id} className="h-9 w-9 shrink-0 text-sm sm:h-12 sm:w-12 sm:text-lg" />
+                      <span className="min-w-0">
+                        <span className="flex items-baseline gap-1 text-[0.9375rem] font-extrabold leading-tight text-white sm:text-lg" title={raters.map((item) => `${nameOf(item.user_id)}: ${formatRating(item.rating)}`).join(', ')}>
+                          <span className="truncate">{firstName(name)}</span>
+                          {raters.length > 1 && <span className="shrink-0 text-xs font-semibold text-sky-100/80 sm:text-sm">+{raters.length - 1}</span>}
                         </span>
-                      </button>
-                      {mine !== undefined ? (
-                        <span className="flex shrink-0 items-center gap-1.5 text-xs text-sky-100/70">
-                          Jij <strong className={`rounded-full px-2 py-0.5 text-sm font-extrabold ${ratingColors(mine)}`}>{formatRating(mine)}</strong>
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => onToggleWatchlist(movie)}
-                          aria-pressed={inWatchlist}
-                          aria-label={inWatchlist ? `Verwijder ${movie.title} uit je watchlist` : `Zet ${movie.title} op je watchlist`}
-                          className={`${pillButton} shrink-0 px-3 py-1.5 text-xs ${inWatchlist ? 'bg-amber-400 text-slate-950 hover:bg-amber-300' : 'bg-white/10 text-white hover:bg-white/20'}`}
-                        >
-                          <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 ${inWatchlist ? 'fill-current' : 'fill-none'}`} stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4z" /></svg>
-                          <span className="hidden sm:inline">{inWatchlist ? 'Op je lijst' : 'Watchlist'}</span>
-                        </button>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
+                        {minutes !== null && <span className="block truncate text-xs text-sky-100/80">{formatElapsedTime(minutes).replace(' geleden', '')}{minutes >= 1 && minutes < 1440 || minutes >= 2880 ? <span className="max-sm:hidden"> geleden</span> : null}</span>}
+                      </span>
+                    </button>
+                    <span className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-xl px-1.5 text-base font-black sm:h-12 sm:min-w-12 sm:rounded-2xl sm:px-2 sm:text-xl ${ratingColors(rater.rating)}`} aria-label={`${firstName(name)} gaf een ${formatRating(rater.rating)}`}>{formatRating(rater.rating)}</span>
+                  </div>
+                  <MovieCard
+                    movie={card}
+                    variant="friend"
+                    ratings={myRatings}
+                    watchlistIds={myWatchlistIds}
+                    watchedIds={myWatchedIds}
+                    unavailable={isUnavailable(card)}
+                    onSelectMovie={() => openFromRow(rater.user_id, movieId, rater.rating, movie, rater.created_at)}
+                    onToggleWatchlist={onToggleWatchlist}
+                    onToggleWatched={onToggleWatched}
+                    showMatchScore={typeof card.match_percentage === 'number'}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+          {feed.length > visibleFeed.length && (
+            <div className="flex justify-center">
+              <button type="button" className={softButton} onClick={() => setFeedLimit((limit) => limit + FEED_PAGE)}>
+                Toon {Math.min(FEED_PAGE, feed.length - visibleFeed.length)} meer
+              </button>
             </div>
-          ))}
-        </div>
+          )}
+        </>
       )}
     </section>
   );
@@ -973,7 +888,6 @@ export default function FriendActivityPage({
           ) : (
             <>
               {friendCards}
-              {picksSection}
               {timeline}
             </>
           )}

@@ -155,3 +155,28 @@ export function groupFriendRatingsByMovie(
   Object.values(byMovie).forEach((list) => list.sort((a, b) => b.rating - a.rating));
   return byMovie;
 }
+
+export interface FriendFeedItem {
+  movieId: number;
+  // Iedereen die de film beoordeelde; de eerste noemen we bij de film.
+  raters: FriendRatingRow[];
+}
+
+// "Wat je vrienden keken": elke film één keer, ook als meer vrienden hem zagen.
+// Bij 'recent' staat de nieuwste beoordeling voorop, bij 'rating' het hoogste cijfer.
+export function buildFriendFeed(rows: readonly FriendRatingRow[], order: 'recent' | 'rating'): FriendFeedItem[] {
+  const time = (row: FriendRatingRow) => Date.parse(row.created_at || '') || 0;
+  const compare = (a: FriendRatingRow, b: FriendRatingRow) =>
+    order === 'rating' ? b.rating - a.rating || time(b) - time(a) : time(b) - time(a);
+  const byMovie = new Map<number, FriendRatingRow[]>();
+  [...rows].sort(compare).forEach((row) => {
+    const raters = byMovie.get(row.movie_id);
+    if (!raters) byMovie.set(row.movie_id, [row]);
+    else if (!raters.some((item) => item.user_id === row.user_id)) raters.push(row);
+  });
+  const feed = [...byMovie].map(([movieId, raters]) => ({ movieId, raters }));
+  // Gelijk hoogste cijfer: de film die de meeste vrienden zagen eerst.
+  return order === 'rating'
+    ? feed.sort((a, b) => b.raters[0].rating - a.raters[0].rating || b.raters.length - a.raters.length || compare(a.raters[0], b.raters[0]))
+    : feed;
+}

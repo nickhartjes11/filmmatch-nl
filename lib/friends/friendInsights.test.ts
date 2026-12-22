@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFriendInsights, buildFriendPicks, countCloseRatings, tasteMatch, type FriendRatingRow } from './friendInsights.ts';
+import { buildFriendFeed, buildFriendInsights, buildFriendPicks, countCloseRatings, tasteMatch, type FriendRatingRow } from './friendInsights.ts';
 
 const row = (user_id: string, movie_id: number, rating: number, created_at: string | null = null): FriendRatingRow => ({ user_id, movie_id, rating, created_at });
 
@@ -52,5 +52,26 @@ describe('buildFriendPicks', () => {
     assert.deepEqual(picks.map((p) => p.movieId), [1, 2]);
     assert.deepEqual(picks[0].fans, [{ friendId: 'a', rating: 9 }, { friendId: 'b', rating: 8 }]);
     assert.equal(picks[0].bestRating, 9);
+  });
+});
+
+describe('buildFriendFeed', () => {
+  const rows = [
+    row('a', 1, 7, '2026-01-01'),
+    row('b', 1, 9, '2026-01-05'),
+    row('a', 2, 9, '2026-01-03'),
+    row('c', 3, 10, '2025-12-01'),
+    row('a', 4, 5, '2026-01-06'),
+  ];
+
+  test('nieuwste eerst, elke film één keer met de laatste kijker voorop', () => {
+    const feed = buildFriendFeed(rows, 'recent');
+    assert.deepEqual(feed.map((item) => item.movieId), [4, 1, 2, 3]);
+    assert.deepEqual(feed[1].raters.map((item) => item.user_id), ['b', 'a']);
+  });
+
+  test('hoogste cijfer eerst, bij gelijk cijfer de film die de meesten zagen', () => {
+    const feed = buildFriendFeed(rows, 'rating');
+    assert.deepEqual(feed.map((item) => item.movieId), [3, 1, 2, 4]);
   });
 });

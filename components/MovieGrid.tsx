@@ -742,11 +742,13 @@ export default function MovieGrid({
         }
         return (b.match_percentage ?? 0) - (a.match_percentage ?? 0);
       });
-      // Beste matches: niet vijf delen uit dezelfde reeks of tips van steeds dezelfde favoriet bovenaan.
+      // Beste matches: kies een gevarieerde groep, dus niet vijf delen uit dezelfde reeks of steeds tips van dezelfde favoriet.
       const ordered = request === hitsRequest
         ? [...diversifyRanking(row.filter(hasImdbRating), matchPreferences.recommendedBy), ...diversifyRanking(row.filter((movie) => !hasImdbRating(movie)), matchPreferences.recommendedBy)]
         : row;
       const selected = ordered.slice(0, TARGET_RAIL_COUNT);
+      // Daarna gewoon van hoge naar lage score tonen.
+      if (request === hitsRequest) selected.sort((a, b) => (b.match_percentage ?? 0) - (a.match_percentage ?? 0));
       selected.forEach((movie) => used.add(movie.id));
       const page = pool?.nextPage ?? 1;
       const needsMore = selected.length < TARGET_RAIL_COUNT || request.parameter === 'christmas' || (request.parameter === 'popular' && page <= MATCH_DISCOVERY_PAGES);

@@ -1,0 +1,31 @@
+/* Boven de pagina, onder het menu en vensters. Vangt nooit klikken op. */
+.snow {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.flake {
+  position: absolute;
+  top: -10px;
+  border-radius: 50%;
+  background: #fff;
+  animation: fall linear infinite;
+}
+
+@keyframes fall {
+  from { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(var(--drift), 52vh, 0); }
+  to { transform: translate3d(0, 105vh, 0); }
+}
+
+/* Op mobiel de helft van de vlokken. */
+@media (max-width: 640px) {
+  .flake:nth-child(even) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow { display: none; }
+}

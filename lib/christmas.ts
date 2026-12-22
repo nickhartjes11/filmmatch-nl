@@ -64,3 +64,10 @@ export const CHRISTMAS_MOVIE_IDS: number[] = [
   13368, // White Christmas
   850, // A Christmas Story
 ];
+
+// Sneeuw op alle pagina's: zet op false om hem direct weg te halen. Stopt sowieso na de kerstweek.
+const SNOW_ENABLED = true;
+
+export function showSnow(now: Date = new Date()): boolean {
+  return SNOW_ENABLED && isChristmasWeek(now);
+}

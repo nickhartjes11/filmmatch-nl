@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { PwaSetup } from "../components/InstallApp";
+import Snow from "../components/Snow";
 import { Analytics } from "@vercel/analytics/next";
 
 const geistSans = Geist({
@@ -59,6 +60,7 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-[#060913] text-neutral-100 selection:bg-sky-500 selection:text-black">
         <PwaSetup />
+        <Snow />
         {children}
         <Analytics />
       </body>

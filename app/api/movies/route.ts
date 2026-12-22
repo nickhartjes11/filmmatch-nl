@@ -29,7 +29,12 @@ const fetchWithDatabaseTimeout: typeof fetch = async (input, init) => {
   }
 };
 const supabase = supabaseUrl && supabaseKey
-  ? createClient(supabaseUrl, supabaseKey, { global: { fetch: fetchWithDatabaseTimeout } })
+  ? createClient(supabaseUrl, supabaseKey, {
+      global: { fetch: fetchWithDatabaseTimeout },
+      // Niet zelf opnieuw proberen: het pakket wacht anders 1, 2 en 4 seconden per vraag,
+      // waardoor een trage database de site ruim 20 seconden ophoudt.
+      db: { retry: false },
+    })
   : null;
 
 interface Provider {

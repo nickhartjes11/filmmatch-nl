@@ -43,7 +43,7 @@ export const QUESTIONS: Question[] = [
     emoji: '🗓️',
     question: 'Wat is Jouw 5 van vandaag?',
     answer: (
-      <p>Elke dag staan er na middernacht vijf nieuwe films voor je klaar, allemaal op jouw streamingdiensten. Gezien? Kies ❤️ of 💔 en geef een cijfer. Nog niet gezien? Zet hem op je watchlist of tik op Niet gezien. Een minuutje per dag, en je tips worden steeds beter. Je voortgang zie je ook bij Profiel → Filmprofiel.</p>
+      <p>Elke dag staan er na middernacht vijf nieuwe films voor je klaar, allemaal op jouw streamingdiensten. Eerst drie bekende films: ken je ze, kies dan ❤️ of 💔 en geef een cijfer. Daarna twee nieuwe tips: kies Wil ik zien (dan komt hij op je watchlist) of Niks voor mij. Van al die keuzes leren je tips. Weet je het niet? Sla de film gerust over, dan komt hij een maand niet terug. Aan het eind krijg je een tip voor vanavond. Je voortgang zie je ook bij Profiel → Filmprofiel.</p>
     ),
   },
   {

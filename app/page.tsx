@@ -33,7 +33,7 @@ import {
 import { clearOnboardingDraft, readOnboardingDraft, storeOnboardingDraft, type OnboardingDraft } from '../lib/filmmatch/onboardingDraft';
 import { useLibrarySort } from '../lib/filmmatch/useLibrarySort';
 import { useDailyFive } from '../lib/filmmatch/useDailyFive';
-import type { DailyFiveAction } from '../lib/filmmatch/dailyFive';
+import { countJudgedGenres, type DailyFiveAction } from '../lib/filmmatch/dailyFive';
 import { DailyFiveBanner, DailyFiveSheet } from '../components/DailyFive';
 import HowItWorksContent from '../components/HowItWorks';
 import { fetchCatalogMovies, fetchFriendsActivity, fetchSeedRecommendations } from '../lib/filmmatch/requests';
@@ -414,13 +414,23 @@ function FilmMatchApp() {
     ...selectedFavorites, ...dislikedMovieIds, ...movieRatings.map((item) => item.movie_id),
     ...library.watched.map((movie) => movie.id), ...library.watchlist.map((movie) => movie.id),
   ], [selectedFavorites, dislikedMovieIds, movieRatings, library]);
+  const dailyFiveGenreCounts = useMemo(() => countJudgedGenres([...favoriteMovies, ...ratedMovies, ...dislikedMovies], dislikedGenres), [favoriteMovies, ratedMovies, dislikedMovies, dislikedGenres]);
   const dailyFive = useDailyFive({
     userId: authUserId,
     candidates: movies,
     candidatesReady: includeSeedCandidates && discoveryMode === 'recommended' && !loading && loadedMovies.length > 0,
     judgedIds: dailyFiveJudgedIds,
     platforms: selectedPlatforms,
+    genreCounts: dailyFiveGenreCounts,
   });
+  // Na de vijfde film: de beste match van dit moment, met je nieuwste antwoorden meegerekend.
+  const dailyFiveTip = useMemo(() => {
+    if (!dailyFiveOpen || !dailyFive.state || dailyFive.remaining > 0) return null;
+    const known = new Set([...dailyFiveJudgedIds, ...dailyFive.state.movies.map((movie) => movie.id)]);
+    return movies
+      .filter((movie) => !known.has(movie.id) && movie.poster_path && movie.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name)))
+      .reduce<Movie | null>((best, movie) => (!best || (movie.match_percentage ?? 0) > (best.match_percentage ?? 0) ? movie : best), null);
+  }, [dailyFiveOpen, dailyFive.state, dailyFive.remaining, dailyFiveJudgedIds, movies, selectedPlatforms]);
 
   const preferredGenres = useMemo(() => computePreferredGenres(favoriteMovies, ratedMovies), [favoriteMovies, ratedMovies]);
 
@@ -1065,9 +1075,25 @@ function FilmMatchApp() {
     }
   };
 
+  // "Niks voor mij": telt mee in je smaak, net als een 💔 bij het registreren.
+  const saveDislikedMovies = async (ids: number[], added?: Movie) => {
+    setDislikedMovieIds(ids);
+    if (added) setTasteMovieMetadata((current) => ({ ...current, [added.id]: { ...added, genres: added.genres ?? [], runtime_minutes: added.runtime_minutes ?? null } }));
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase || !authUserId) return;
+    const { error } = await supabase.from('profiles').update({ disliked_movie_ids: ids }).eq('id', authUserId);
+    if (error) console.warn('Keuze kon niet worden opgeslagen:', error.message);
+  };
+
+  const undoDailyFiveReject = (movie: Movie) => {
+    dailyFive.undo(movie);
+    void saveDislikedMovies(dislikedMovieIds.filter((id) => id !== movie.id));
+  };
+
   const handleDailyFiveAction = (movie: Movie, action: DailyFiveAction, rating?: number) => {
     // Eerst door naar de volgende film; opslaan gebeurt op de achtergrond.
-    dailyFive.markDone(movie, action);
+    dailyFive.markDone(movie, action, rating);
+    if (action === 'reject') void saveDislikedMovies([...dislikedMovieIds.filter((id) => id !== movie.id), movie.id], movie);
     if ((action === 'love' || action === 'dislike') && rating !== undefined) void saveWatchedRating(movie, rating);
     if (action === 'watchlist' && !library.watchlist.some((m) => m.id === movie.id)) void toggleWatchlist(movie);
   };
@@ -1545,7 +1571,16 @@ function FilmMatchApp() {
       </div>
 
       {dailyFiveOpen && dailyFive.state && (
-        <DailyFiveSheet state={dailyFive.state} platforms={selectedPlatforms} onAction={handleDailyFiveAction} onClose={() => setDailyFiveOpen(false)} />
+        <DailyFiveSheet
+          state={dailyFive.state}
+          platforms={selectedPlatforms}
+          matchPreferences={matchPreferences}
+          tonightTip={dailyFiveTip}
+          onAction={handleDailyFiveAction}
+          onUndoReject={undoDailyFiveReject}
+          onOpenMovie={(movie) => { setDailyFiveOpen(false); selectSpotlightMovie(movie); }}
+          onClose={() => setDailyFiveOpen(false)}
+        />
       )}
       {ratingMovie && (
         <MovieRatingDialog

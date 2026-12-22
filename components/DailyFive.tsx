@@ -2,7 +2,8 @@
 
 import Image from 'next/image';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import type { DailyFiveAction, DailyFiveState } from '../lib/filmmatch/dailyFive';
+import { describeLearning, type DailyFiveAction, type DailyFiveState } from '../lib/filmmatch/dailyFive';
+import { calculateMatchScore, explainMatch, type MatchPreferences } from '../lib/recommendations/matchScore';
 import StreamingLogo from './StreamingLogo';
 import type { Movie } from './types';
 
@@ -45,7 +46,13 @@ export function DailyFiveBanner({ remaining, total, onStart, onDismiss }: DailyF
 interface DailyFiveSheetProps {
   state: DailyFiveState;
   onAction: (movie: Movie, action: DailyFiveAction, rating?: number) => void;
+  // "Niks voor mij" terugdraaien.
+  onUndoReject: (movie: Movie) => void;
   onClose: () => void;
+  matchPreferences: MatchPreferences;
+  // Na de laatste film: een tip op basis van je nieuwste antwoorden.
+  tonightTip?: Movie | null;
+  onOpenMovie: (movie: Movie) => void;
   // Je eigen diensten: die logo's tonen we bij de film.
   platforms?: readonly string[];
 }
@@ -58,19 +65,21 @@ const RANGES = {
 const formatScore = (score: number) => score.toFixed(1).replace('.', ',');
 
 // Venster dat van onderen omhoog komt, met één film tegelijk.
-export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: DailyFiveSheetProps) {
+export function DailyFiveSheet({ state, onAction, onUndoReject, onClose, matchPreferences, tonightTip, onOpenMovie, platforms = [] }: DailyFiveSheetProps) {
   const [mood, setMood] = useState<'love' | 'dislike' | null>(null);
+  const [alreadySeen, setAlreadySeen] = useState(false);
+  const [lastRejected, setLastRejected] = useState<Movie | null>(null);
   const [score, setScore] = useState<number>(RANGES.love.start);
   const [shownId, setShownId] = useState<number | null>(null);
   const [brokenPoster, setBrokenPoster] = useState<number | null>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const movie = state.movies.find((item) => !state.done[item.id]) ?? null;
-  const index = movie ? state.movies.indexOf(movie) : state.movies.length;
 
   // Nieuwe film: hartjeskeuze weer leeg.
   if ((movie?.id ?? null) !== shownId) {
     setShownId(movie?.id ?? null);
     setMood(null);
+    setAlreadySeen(false);
   }
 
   // Escape sluit het venster; de nieuwste onClose bewaren zonder telkens opnieuw te koppelen.
@@ -82,6 +91,25 @@ export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: Dai
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
+
+  // Stap 1: bekende films beoordelen. Stap 2: nieuwe films, wil je ze zien?
+  const newIds = state.newIds ?? [];
+  const isNew = Boolean(movie && newIds.includes(movie.id));
+  const stepMovies = state.movies.filter((item) => newIds.includes(item.id) === isNew);
+  const taste = movie && isNew ? { ...movie, genres: movie.genres ?? [] } : null;
+  const match = taste ? calculateMatchScore(taste, matchPreferences) : null;
+  const reason = taste ? explainMatch(taste, matchPreferences) : null;
+  const act = (action: DailyFiveAction, rating?: number) => {
+    if (!movie) return;
+    setLastRejected(action === 'reject' ? movie : null);
+    onAction(movie, action, rating);
+  };
+  const undoReject = lastRejected && state.done[lastRejected.id] === 'reject' && (
+    <p role="status" className="flex flex-wrap items-center justify-center gap-x-2 rounded-xl bg-[#173553] px-3 py-2 text-center text-xs text-sky-100/85">
+      <span>{lastRejected.title}: niks voor jou.</span>
+      <button type="button" onClick={() => { onUndoReject(lastRejected); setLastRejected(null); }} className="py-1 font-bold text-white underline underline-offset-2">Ongedaan maken</button>
+    </p>
+  );
 
   const year = movie?.release_date?.slice(0, 4);
   const ownProviders = movie?.providers?.filter((item) => platforms.includes(item.provider_name)) ?? [];
@@ -110,7 +138,11 @@ export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: Dai
 
         {movie ? (
           <div key={movie.id} className="space-y-4">
-            <div className="relative mx-auto aspect-[2/3] w-44 overflow-hidden rounded-2xl border border-sky-200/20 bg-[#15354f] shadow-xl sm:w-52">
+            <div className="text-center">
+              <p className="text-xl font-black text-white">{isNew ? 'Iets voor jou?' : 'Ken je deze?'}</p>
+              <p className="mt-0.5 text-xs text-sky-100/75">{isNew ? 'Nieuwe tip' : 'Bekende film'} {stepMovies.indexOf(movie) + 1} van {stepMovies.length}</p>
+            </div>
+            <div className={`relative mx-auto aspect-[2/3] ${isNew ? 'w-32 sm:w-40' : 'w-40 sm:w-48'} overflow-hidden rounded-2xl border border-sky-200/20 bg-[#15354f] shadow-xl`}>
               {brokenPoster !== movie.id ? (
                 <Image src={posterUrl(movie.poster_path)} alt="" fill unoptimized sizes="208px" className="object-cover" onError={() => setBrokenPoster(movie.id)} />
               ) : (
@@ -133,10 +165,26 @@ export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: Dai
                   <StreamingLogo key={item.provider_id} name={item.provider_name} logoPath={item.logo_path} className="h-7 w-7 rounded-lg" />
                 ))}
               </div>
-              <p className="mt-1 text-[11px] text-sky-100/55">Film {index + 1} van {state.movies.length}</p>
+              {isNew && (
+                <div className="mt-2 space-y-2 text-sm">
+                  <p className="text-sky-100/85">
+                    <strong className="text-emerald-200">{match}% match</strong>
+                    {movie.genres?.length ? ` · ${movie.genres.slice(0, 2).join(', ')}` : ''}
+                  </p>
+                  {reason && <p className="font-semibold text-white">{reason}</p>}
+                  {movie.overview && <p className="line-clamp-3 text-left leading-relaxed text-sky-100/80">{movie.overview}</p>}
+                </div>
+              )}
             </div>
 
-            <div className="flex justify-center gap-4">
+            {isNew && !alreadySeen && (
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" onClick={() => act('reject')} className="rounded-full border border-sky-200/25 bg-[#173553] px-3 py-3 text-sm font-bold text-sky-50 transition hover:bg-sky-200/15">👎 Niks voor mij</button>
+                <button type="button" onClick={() => act('watchlist')} className="rounded-full bg-rose-500 px-3 py-3 text-sm font-bold text-white transition hover:bg-rose-400">🔖 Wil ik zien</button>
+              </div>
+            )}
+
+            {(!isNew || alreadySeen) && <div className="flex justify-center gap-4">
               {(['love', 'dislike'] as const).map((choice) => (
                 <button
                   key={choice}
@@ -149,7 +197,7 @@ export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: Dai
                   <span aria-hidden="true">{choice === 'love' ? '❤️' : '💔'}</span>
                 </button>
               ))}
-            </div>
+            </div>}
 
             {mood && (
               <div className="space-y-3 rounded-2xl bg-[#173553] p-4">
@@ -173,26 +221,47 @@ export function DailyFiveSheet({ state, onAction, onClose, platforms = [] }: Dai
                   <span>{formatScore(range.min)}</span>
                   <span>{formatScore(range.max)}</span>
                 </div>
-                <button type="button" onClick={() => onAction(movie, mood, score)} className="w-full rounded-full bg-rose-500 py-2.5 text-sm font-bold text-white transition hover:bg-rose-400">
+                <button type="button" onClick={() => act(mood, score)} className="w-full rounded-full bg-rose-500 py-2.5 text-sm font-bold text-white transition hover:bg-rose-400">
                   Opslaan ›
                 </button>
               </div>
             )}
 
             <div className="flex items-center justify-center gap-3 border-t border-sky-200/15 pt-4">
-              <button type="button" onClick={() => onAction(movie, 'watchlist')} className="rounded-full border border-sky-200/25 px-4 py-2.5 text-sm font-bold text-sky-50 transition hover:bg-sky-200/15">
-                🔖 Watchlist
-              </button>
-              <button type="button" onClick={() => onAction(movie, 'skip')} className="rounded-full px-4 py-2.5 text-sm font-semibold text-sky-100/75 transition hover:bg-white/10 hover:text-white">
-                Niet gezien ›
+              {isNew ? (
+                <button type="button" onClick={() => { setAlreadySeen(!alreadySeen); setMood(null); }} className="rounded-full px-4 py-2.5 text-sm font-semibold text-sky-100/85 transition hover:bg-white/10 hover:text-white">
+                  {alreadySeen ? '‹ Toch niet gezien' : 'Al gezien'}
+                </button>
+              ) : (
+                <button type="button" onClick={() => act('watchlist')} className="rounded-full border border-sky-200/25 px-4 py-2.5 text-sm font-bold text-sky-50 transition hover:bg-sky-200/15">
+                  🔖 Wil ik zien
+                </button>
+              )}
+              <button type="button" onClick={() => act('skip')} className="rounded-full px-4 py-2.5 text-sm font-semibold text-sky-100/85 transition hover:bg-white/10 hover:text-white">
+                {isNew ? 'Weet ik niet ›' : 'Niet gezien ›'}
               </button>
             </div>
+            {undoReject}
           </div>
         ) : (
-          <div className="space-y-4 py-6 text-center">
+          <div className="space-y-4 py-4 text-center">
             <p className="text-5xl" aria-hidden="true">🎉</p>
             <p className="text-lg font-black text-white">Klaar voor vandaag!</p>
-            <p className="text-sm text-sky-100/80">Je tips zijn weer een stukje beter. Morgen staan er 5 nieuwe films klaar.</p>
+            <p className="text-sm leading-relaxed text-sky-100/90">{describeLearning(state)}</p>
+            {undoReject}
+            {tonightTip && (
+              <button type="button" onClick={() => onOpenMovie(tonightTip)} className="flex w-full items-center gap-4 rounded-2xl bg-[#173553] p-3 text-left transition hover:bg-[#1b3f61]">
+                <span className="relative block aspect-[2/3] w-16 shrink-0 overflow-hidden rounded-lg bg-[#15354f]">
+                  <Image src={posterUrl(tonightTip.poster_path)} alt="" fill unoptimized sizes="64px" className="object-cover" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-xs font-bold text-rose-200">Tip voor vanavond</span>
+                  <strong className="block text-white">{tonightTip.title}</strong>
+                  <span className="block text-sm text-sky-100/80">{tonightTip.match_percentage}% match · Bekijk ›</span>
+                </span>
+              </button>
+            )}
+            <p className="text-xs text-sky-100/75">Morgen staan er 5 nieuwe films klaar.</p>
             <button type="button" onClick={onClose} className="rounded-full bg-rose-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-400">
               Terug naar je films
             </button>

@@ -5,15 +5,22 @@ import type { Movie } from '../../components/types';
 
 export const DAILY_FIVE_SIZE = 5;
 const KNOWN_COUNT = 3;
+// Vanaf zoveel IMDb-stemmen is de kans groot dat je een film kent.
+const KNOWN_MIN_VOTES = 50_000;
 // Overgeslagen films komen een maand niet terug.
 export const SKIP_DAYS = 30;
 
-export type DailyFiveAction = 'love' | 'dislike' | 'watchlist' | 'skip';
+// love/dislike: gezien, met cijfer. reject: niet gezien en ook geen zin in.
+export type DailyFiveAction = 'love' | 'dislike' | 'watchlist' | 'reject' | 'skip';
 
 export interface DailyFiveState {
   date: string;
   movies: Movie[];
   done: Record<number, DailyFiveAction>;
+  // De films uit stap 2 ("Iets voor jou?"). Ontbreekt bij een keuze van vóór deze versie.
+  newIds?: number[];
+  // Cijfers die je vandaag gaf.
+  scores?: Record<number, number>;
   // Melding bovenaan Aanbevolen weggeklikt (alleen voor vandaag).
   bannerDismissed: boolean;
 }
@@ -36,10 +43,40 @@ function seededRandom(seedText: string): () => number {
   };
 }
 
-function pickSome<T>(items: T[], count: number, random: () => number): T[] {
-  const pool = [...items];
-  const picked: T[] = [];
-  while (picked.length < count && pool.length) picked.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
+// Zelfde genre, andere spelling (TMDB en de catalogus verschillen soms).
+const GENRE_ALIASES: Record<string, string> = { fantasie: 'fantasy', 'science fiction': 'sciencefiction' };
+function genreKeys(genres: readonly string[] | undefined): string[] {
+  return [...new Set((genres ?? []).map((genre) => {
+    const key = genre.trim().toLowerCase();
+    return GENRE_ALIASES[key] ?? key;
+  }))];
+}
+
+// Hoeveel beoordeelde films we per genre kennen. Genres die je liever niet ziet, krijgen nooit voorrang.
+export function countJudgedGenres(judged: readonly { genres?: readonly string[] }[], dislikedGenres: readonly string[] = []): Map<string, number> {
+  const counts = new Map<string, number>();
+  judged.forEach((movie) => genreKeys(movie.genres).forEach((genre) => counts.set(genre, (counts.get(genre) ?? 0) + 1)));
+  genreKeys(dislikedGenres).forEach((genre) => counts.set(genre, Infinity));
+  return counts;
+}
+
+// Kies films die van elkaar verschillen; `bonus` (0 tot 1) geeft sommige films extra kans.
+function pickVaried(pool: readonly Movie[], count: number, random: () => number, chosen: readonly Movie[], bonus: (movie: Movie) => number = () => 0): Movie[] {
+  const left = pool.map((movie) => ({ movie, luck: random() }));
+  const picked: Movie[] = [];
+  while (picked.length < count && left.length) {
+    const others = [...chosen, ...picked];
+    const usedGenres = new Set(others.flatMap((movie) => genreKeys(movie.genres)));
+    const value = ({ movie, luck }: { movie: Movie; luck: number }) => {
+      const genres = genreKeys(movie.genres);
+      const overlap = genres.length ? genres.filter((genre) => usedGenres.has(genre)).length / genres.length : 0;
+      const sameSeries = others.some((other) => other.collection_movie_ids?.includes(movie.id) || movie.collection_movie_ids?.includes(other.id));
+      return luck + bonus(movie) - 2 * overlap - (sameSeries ? 5 : 0);
+    };
+    const best = left.reduce((top, item) => (value(item) > value(top) ? item : top));
+    left.splice(left.indexOf(best), 1);
+    picked.push(best.movie);
+  }
   return picked;
 }
 
@@ -48,9 +85,15 @@ export interface PickDailyFiveOptions {
   excludeIds: ReadonlySet<number>;
   platforms: readonly string[];
   seed: string;
+  genreCounts?: ReadonlyMap<string, number>;
 }
 
-export function pickDailyFive({ candidates, excludeIds, platforms, seed }: PickDailyFiveOptions): Movie[] {
+export interface DailyFivePick {
+  movies: Movie[];
+  newIds: number[];
+}
+
+export function pickDailyFive({ candidates, excludeIds, platforms, seed, genreCounts = new Map() }: PickDailyFiveOptions): DailyFivePick {
   const seen = new Set<number>();
   const eligible = candidates.filter((movie) => {
     if (seen.has(movie.id) || excludeIds.has(movie.id) || !movie.poster_path) return false;
@@ -59,24 +102,46 @@ export function pickDailyFive({ candidates, excludeIds, platforms, seed }: PickD
   });
   const random = seededRandom(seed);
 
-  // Bekend: de films met de meeste stemmen op IMDb.
+  // Stap 1, "Ken je deze?": bekende films (meeste stemmen op IMDb), met voorrang voor genres waar we weinig van je weten.
+  const unknownGenres = (movie: Movie) => {
+    const genres = genreKeys(movie.genres);
+    return genres.length ? genres.reduce((sum, genre) => sum + 1 / (1 + (genreCounts.get(genre) ?? 0)), 0) / genres.length : 0;
+  };
   const byVotes = [...eligible].sort((a, b) => (b.imdb_votes ?? 0) - (a.imdb_votes ?? 0));
-  const known = pickSome(byVotes.slice(0, 30), KNOWN_COUNT, random);
+  const popular = byVotes.filter((movie) => (movie.imdb_votes ?? 0) >= KNOWN_MIN_VOTES).slice(0, 40);
+  // Te weinig bekende films geladen? Dan de films met de meeste stemmen, zonder variatie af te dwingen.
+  const known = pickVaried(popular.length >= KNOWN_COUNT ? popular : byVotes.slice(0, KNOWN_COUNT), KNOWN_COUNT, random, [], unknownGenres);
 
-  // Nieuw voor jou: de beste matches die nog niet gekozen zijn.
+  // Stap 2, "Iets voor jou?": je beste matches.
   const knownIds = new Set(known.map((movie) => movie.id));
   const byMatch = eligible.filter((movie) => !knownIds.has(movie.id)).sort((a, b) => (b.match_percentage ?? 0) - (a.match_percentage ?? 0));
-  const fresh = pickSome(byMatch.slice(0, 15), DAILY_FIVE_SIZE - known.length, random);
+  const fresh = pickVaried(byMatch.slice(0, 15), DAILY_FIVE_SIZE - known.length, random, known);
 
-  // Afwisselen, zodat je niet eerst drie bekende en dan twee onbekende krijgt.
-  const order = [known[0], fresh[0], known[1], fresh[1], known[2]];
-  const result = order.filter((movie): movie is Movie => Boolean(movie));
-  // Te weinig van één soort? Aanvullen met wat er over is.
-  for (const movie of [...known, ...fresh, ...byMatch]) {
-    if (result.length >= DAILY_FIVE_SIZE) break;
-    if (!result.some((item) => item.id === movie.id)) result.push(movie);
-  }
-  return result.slice(0, DAILY_FIVE_SIZE);
+  return { movies: [...known, ...fresh], newIds: fresh.map((movie) => movie.id) };
+}
+
+// Afsluiter: één zin over wat we vandaag van je leerden. Alleen dingen die echt uit je antwoorden blijken.
+export function describeLearning(state: DailyFiveState): string {
+  const answered = (action: DailyFiveAction) => state.movies.filter((movie) => state.done[movie.id] === action);
+  const loved = answered('love');
+  const disliked = answered('dislike');
+  const rejected = answered('reject');
+  const wanted = answered('watchlist');
+  const score = (movie: Movie) => state.scores?.[movie.id] ?? 0;
+  const grade = (movie: Movie) => String(score(movie)).replace('.', ',');
+
+  const surprise = loved.filter((movie) => score(movie) >= 7.5 && (movie.match_percentage ?? 100) < 60).sort((a, b) => score(b) - score(a))[0];
+  if (surprise) return `Verrassing! We dachten dat ${surprise.title} minder bij je paste (${surprise.match_percentage}% match), maar je gaf een ${grade(surprise)}.`;
+  const letdown = disliked.find((movie) => (movie.match_percentage ?? 0) >= 70);
+  if (letdown) return `${letdown.title} viel tegen, terwijl we ${letdown.match_percentage}% match dachten. Daar houden we nu rekening mee.`;
+
+  const top = [...loved].sort((a, b) => score(b) - score(a))[0];
+  if (top) return top.genres?.length
+    ? `Je gaf ${top.title} een ${grade(top)}. We letten nu extra op ${top.genres.slice(0, 2).map((genre) => genre.toLowerCase()).join(' en ')}.`
+    : `Je gaf ${top.title} een ${grade(top)}. Dat nemen we mee in je tips.`;
+  if (disliked.length || rejected.length) return 'We weten nu beter wat je níét wilt zien. Films die daarop lijken, zakken in je tips.';
+  if (wanted.length) return wanted.length === 1 ? `${wanted[0].title} staat op je watchlist.` : `Er staan ${wanted.length} nieuwe films op je watchlist.`;
+  return 'Je kende er vandaag nog geen. Morgen proberen we andere films.';
 }
 
 export function remainingCount(state: DailyFiveState | null): number {

@@ -94,7 +94,7 @@ interface MovieCardProps extends Pick<MovieGridProps, 'watchlistIds' | 'watchedI
   // Bioscoop: "Nieuw deze week" of "Vanaf 4 december".
   releaseLabel?: { text: string; tone: 'new' | 'upcoming' } | null;
   // Aanraders van vrienden: rustige regel boven de titel, met avatar.
-  friendNote?: { name: string; avatarId?: string | null; seed?: string; rating: string; others: number } | null;
+  friendNote?: { name: string; avatarId?: string | null; seed?: string; rating: string } | null;
 }
 
 interface MovieRailProps extends Omit<MovieCardProps, 'movie' | 'railCard'> {
@@ -346,7 +346,7 @@ export function MovieCard({
         {friendNote && (
           <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-white/10 bg-[#0f2a41]/75 py-0.5 pl-0.5 pr-2.5 text-[11px] font-semibold text-sky-50 shadow-md backdrop-blur-md">
             <FilmAvatar avatarId={friendNote.avatarId} name={friendNote.name} seed={friendNote.seed} className="h-5 w-5 shrink-0 text-[9px]" />
-            <span className="truncate">{friendNote.name}{friendNote.others > 0 ? <span className="text-sky-100/70"> +{friendNote.others}</span> : null}</span>
+            <span className="truncate">{friendNote.name}</span>
           </span>
         )}
       </div>

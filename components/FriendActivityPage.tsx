@@ -718,7 +718,7 @@ export default function FriendActivityPage({
               railCard
               movie={card}
               variant="friend"
-              friendRating={{ name: firstName(nameOf(fan.friendId)) + (pick.fans.length > 1 ? ` +${pick.fans.length - 1}` : ''), rating: fan.rating }}
+              friendRating={{ name: firstName(nameOf(fan.friendId)), rating: fan.rating }}
               ratings={myRatings}
               watchlistIds={myWatchlistIds}
               watchedIds={myWatchedIds}
@@ -783,7 +783,6 @@ export default function FriendActivityPage({
                     >
                       <span className="block break-words text-[0.8125rem] font-bold leading-tight text-white sm:text-sm" title={raters.map((item) => `${nameOf(item.user_id)}: ${formatRating(item.rating)}`).join(', ')}>
                         {name}
-                        {raters.length > 1 && <span className="whitespace-nowrap text-xs font-semibold text-sky-100/80"> +{raters.length - 1}</span>}
                       </span>
                       {minutes !== null && <span className="mt-0.5 block text-xs text-sky-100/80">{formatElapsedTime(minutes)}</span>}
                     </button>

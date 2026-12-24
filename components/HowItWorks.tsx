@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
+import { DAILY_FIVE_ENABLED } from '../lib/filmmatch/dailyFive';
 
 // Vragen en antwoorden over FilmMatch: op de losse pagina /hoe-werkt-het en als pagina binnen de app.
 
@@ -31,21 +32,21 @@ export const QUESTIONS: Question[] = [
       <>
         <ul>
           <li><strong>Geef cijfers</strong> aan films die je gezien hebt. Dit helpt het meest, ook bij films die je niks vond.</li>
-          <li><strong>Doe je 5 van vandaag.</strong> Elke dag vijf films op Aanbevolen: ken je ze, geef dan een ❤️ of 💔 met een cijfer.</li>
+          {DAILY_FIVE_ENABLED && <li><strong>Doe je 5 van vandaag.</strong> Elke dag vijf films op Aanbevolen: ken je ze, geef dan een ❤️ of 💔 met een cijfer.</li>}
           <li><strong>Sluit genres uit</strong> die je nooit wilt zien, bij Profiel → Instellingen.</li>
           <li><strong>Kies je streamingdiensten</strong>, zodat je alleen films ziet die je echt kunt kijken.</li>
         </ul>
       </>
     ),
   },
-  {
+  ...(DAILY_FIVE_ENABLED ? [{
     id: 'vijf-van-vandaag',
     emoji: '🗓️',
     question: 'Wat is Jouw 5 van vandaag?',
     answer: (
       <p>Elke dag staan er na middernacht vijf nieuwe films voor je klaar, allemaal op jouw streamingdiensten. Eerst drie bekende films: ken je ze, kies dan ❤️ of 💔 en geef een cijfer. Daarna twee nieuwe tips: kies Wil ik zien (dan komt hij op je watchlist) of Niks voor mij. Van al die keuzes leren je tips. Weet je het niet? Sla de film gerust over, dan komt hij een maand niet terug. Aan het eind krijg je een tip voor vanavond. Je voortgang zie je ook bij Profiel → Filmprofiel.</p>
     ),
-  },
+  }] : []),
   {
     id: 'watchlist-gezien',
     emoji: '🔖',

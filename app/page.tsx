@@ -35,7 +35,7 @@ import {
 import { clearOnboardingDraft, readOnboardingDraft, storeOnboardingDraft, type OnboardingDraft } from '../lib/filmmatch/onboardingDraft';
 import { useLibrarySort } from '../lib/filmmatch/useLibrarySort';
 import { useDailyFive } from '../lib/filmmatch/useDailyFive';
-import { countJudgedGenres, type DailyFiveAction } from '../lib/filmmatch/dailyFive';
+import { countJudgedGenres, DAILY_FIVE_ENABLED, type DailyFiveAction } from '../lib/filmmatch/dailyFive';
 import { DailyFiveBanner, DailyFiveSheet } from '../components/DailyFive';
 import HowItWorksContent from '../components/HowItWorks';
 import { fetchCatalogMovies, fetchFriendsActivity, fetchSeedRecommendations } from '../lib/filmmatch/requests';
@@ -420,7 +420,7 @@ function FilmMatchApp() {
   const dailyFive = useDailyFive({
     userId: authUserId,
     candidates: movies,
-    candidatesReady: includeSeedCandidates && discoveryMode === 'recommended' && !loading && loadedMovies.length > 0,
+    candidatesReady: DAILY_FIVE_ENABLED && includeSeedCandidates && discoveryMode === 'recommended' && !loading && loadedMovies.length > 0,
     judgedIds: dailyFiveJudgedIds,
     platforms: selectedPlatforms,
     genreCounts: dailyFiveGenreCounts,
@@ -1103,7 +1103,7 @@ function FilmMatchApp() {
     if ((action === 'love' || action === 'dislike') && rating !== undefined) void saveWatchedRating(movie, rating);
     if (action === 'watchlist' && !library.watchlist.some((m) => m.id === movie.id)) void toggleWatchlist(movie);
   };
-  const showDailyFiveBanner = currentView === 'dashboard' && libraryView === 'discover' && discoveryMode === 'recommended'
+  const showDailyFiveBanner = DAILY_FIVE_ENABLED && currentView === 'dashboard' && libraryView === 'discover' && discoveryMode === 'recommended'
     && !searchQuery.trim() && !selectedPerson && !spotlightMovieId
     && Boolean(dailyFive.state) && dailyFive.remaining > 0 && !dailyFive.state?.bannerDismissed;
 
@@ -1579,7 +1579,7 @@ function FilmMatchApp() {
       </div>
 
       {authUserId && <NotificationPrompt request={watchlistSaves} userId={authUserId} />}
-      {dailyFiveOpen && dailyFive.state && (
+      {DAILY_FIVE_ENABLED && dailyFiveOpen && dailyFive.state && (
         <DailyFiveSheet
           state={dailyFive.state}
           platforms={selectedPlatforms}

@@ -1,7 +1,7 @@
 'use client';
 
 import { buildFilmProfile, decadeLabel, type GenreCredits } from '../lib/filmmatch/filmProfile';
-import type { DailyFiveState } from '../lib/filmmatch/dailyFive';
+import { DAILY_FIVE_ENABLED, type DailyFiveState } from '../lib/filmmatch/dailyFive';
 import { DailyFiveDots } from './DailyFive';
 import Icon from './Icon';
 import type { Movie, MovieRating } from './types';
@@ -28,7 +28,7 @@ export default function TasteProfile({ watched, movieRatings, ratingsByMovieId, 
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <section aria-labelledby="taste-today" className={card.replace('space-y-5', 'space-y-3') + ' lg:col-span-2'}>
+      {DAILY_FIVE_ENABLED && <section aria-labelledby="taste-today" className={card.replace('space-y-5', 'space-y-3') + ' lg:col-span-2'}>
         <div className="flex items-center gap-3">
           <Icon name="target" className="h-7 w-7 text-rose-300" />
           <h2 id="taste-today" className="min-w-0 flex-1 text-lg font-black tracking-tight">Jouw 5 van vandaag</h2>
@@ -48,7 +48,7 @@ export default function TasteProfile({ watched, movieRatings, ratingsByMovieId, 
             </button>
           )}
         </div>
-      </section>
+      </section>}
 
       <section aria-labelledby="taste-type" className={card}>
         <h2 id="taste-type" className="text-lg font-black tracking-tight">Jouw filmtype</h2>
@@ -61,7 +61,7 @@ export default function TasteProfile({ watched, movieRatings, ratingsByMovieId, 
             </div>
           </div>
         ) : (
-          <p className="text-sm text-sky-100/80">Geef minstens 3 films een cijfer, dan vertellen we wat voor kijker jij bent. Je 5 van vandaag zijn een snelle manier om te beginnen.</p>
+          <p className="text-sm text-sky-100/80">Geef minstens 3 films een cijfer, dan vertellen we wat voor kijker jij bent.{DAILY_FIVE_ENABLED && ' Je 5 van vandaag zijn een snelle manier om te beginnen.'}</p>
         )}
         <div className="grid grid-cols-3 gap-2 text-center">
           <button type="button" onClick={onOpenWatched} className="rounded-xl bg-[#102d46] px-2 py-3 transition hover:bg-[#15395a]">

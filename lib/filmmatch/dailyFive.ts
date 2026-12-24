@@ -3,6 +3,9 @@ import type { Movie } from '../../components/types';
 // "Jouw 5 van vandaag": elke dag vijf films van je eigen streamingdiensten om snel te beoordelen.
 // Drie bekende films (die je waarschijnlijk al gezien hebt) en twee goede matches die je misschien nog niet kent.
 
+// Jouw 5 van vandaag staat voorlopig uit (december 2026: werd amper gebruikt). Zet op true om hem overal terug te krijgen.
+export const DAILY_FIVE_ENABLED: boolean = false;
+
 export const DAILY_FIVE_SIZE = 5;
 const KNOWN_COUNT = 3;
 // Vanaf zoveel IMDb-stemmen is de kans groot dat je een film kent.

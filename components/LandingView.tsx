@@ -145,9 +145,6 @@ export default function LandingView({ platforms, onOpenRegister, onOpenLogin }: 
                   </p>
                 </div>
               </div>
-              <figcaption className="mt-4 rounded-xl bg-[#133650]/80 p-3 text-sm leading-relaxed text-sky-50">
-                <span className="font-semibold text-white">Waarom deze film?</span> Je gaf Inception en Arrival een hoog cijfer, en je houdt van grote verhalen met een emotionele kern.
-              </figcaption>
             </figure>
           </div>
         </section>

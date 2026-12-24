@@ -6,7 +6,7 @@ import StreamingLogo from './StreamingLogo';
 import MatchInfo from './MatchInfo';
 import FilmAvatar from './FilmAvatar';
 import type { FriendActivityItem, Movie } from './types';
-import { calculateMatchScore, explainMatch, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
+import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { formatFilmLanguage } from './filmRuntime';
 import { isChristmasWeek } from '../lib/christmas';
 
@@ -325,22 +325,6 @@ export default function HeroSpotlight({
     : displayedMovie.match_percentage ?? (friendActivity ? null : 88);
 
   const matchBand = matchScore === null ? null : getMatchColorBand(matchScore);
-  const matchReason = matchPreferences && !friendActivity
-    ? explainMatch(
-        {
-          id: displayedMovie.id,
-          title: displayedMovie.title,
-          genres: displayedMovie.genres || [],
-          director: displayedMovie.director,
-          cast: displayedMovie.cast,
-          rating: displayedMovie.rating,
-          rating_source: displayedMovie.rating_source,
-          imdb_votes: displayedMovie.imdb_votes,
-          collection_movie_ids: displayedMovie.collection_movie_ids,
-        },
-        matchPreferences
-      )
-    : null;
 
   const handlePrevTip = () => {
     setUserPausedTips(true);
@@ -540,12 +524,6 @@ export default function HeroSpotlight({
                 </div>
               )}
             </div>
-
-            {matchReason && matchScore !== null && !showingTip && (
-              <p className="max-w-xl rounded-2xl bg-[#133650]/70 px-4 py-2.5 text-sm leading-relaxed text-sky-50 backdrop-blur-md">
-                <span className="font-semibold text-white">Waarom deze film?</span> {matchReason}.
-              </p>
-            )}
 
             {!friendActivity && (friendRatingsByMovie?.[displayedMovie.id]?.length ?? 0) > 0 && (
               <div className="flex flex-wrap items-center gap-2 pt-1">

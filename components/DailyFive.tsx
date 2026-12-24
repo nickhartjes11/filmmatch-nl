@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { describeLearning, type DailyFiveAction, type DailyFiveState } from '../lib/filmmatch/dailyFive';
-import { calculateMatchScore, explainMatch, type MatchPreferences } from '../lib/recommendations/matchScore';
+import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
 import StreamingLogo from './StreamingLogo';
 import type { Movie } from './types';
 
@@ -98,7 +98,6 @@ export function DailyFiveSheet({ state, onAction, onUndoReject, onClose, matchPr
   const stepMovies = state.movies.filter((item) => newIds.includes(item.id) === isNew);
   const taste = movie && isNew ? { ...movie, genres: movie.genres ?? [] } : null;
   const match = taste ? calculateMatchScore(taste, matchPreferences) : null;
-  const reason = taste ? explainMatch(taste, matchPreferences) : null;
   const act = (action: DailyFiveAction, rating?: number) => {
     if (!movie) return;
     setLastRejected(action === 'reject' ? movie : null);
@@ -171,7 +170,6 @@ export function DailyFiveSheet({ state, onAction, onUndoReject, onClose, matchPr
                     <strong className="text-emerald-200">{match}% match</strong>
                     {movie.genres?.length ? ` · ${movie.genres.slice(0, 2).join(', ')}` : ''}
                   </p>
-                  {reason && <p className="font-semibold text-white">{reason}</p>}
                   {movie.overview && <p className="line-clamp-3 text-left leading-relaxed text-sky-100/80">{movie.overview}</p>}
                 </div>
               )}

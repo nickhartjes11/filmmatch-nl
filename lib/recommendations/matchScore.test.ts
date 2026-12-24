@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateMatchScore, explainMatch, getMatchColorBand, type MatchPreferences, type MovieTasteSignals } from './matchScore.ts';
+import { calculateMatchScore, getMatchColorBand, type MatchPreferences, type MovieTasteSignals } from './matchScore.ts';
 
 const movie = (id: number, extra: Partial<MovieTasteSignals> = {}): MovieTasteSignals => ({ id, title: `Film ${id}`, genres: [], ...extra });
 
@@ -94,57 +94,5 @@ describe('calculateMatchScore', () => {
   test('genrenamen met andere spelling tellen als hetzelfde genre', () => {
     const prefs: MatchPreferences = { favoriteMovies: [], ratedMovies: [], dislikedGenres: ['Science Fiction'] };
     assert.ok(calculateMatchScore(movie(10, { genres: ['Sciencefiction'] }), prefs) < 50);
-  });
-});
-
-describe('explainMatch', () => {
-  test('geen voorkeuren: geen uitleg', () => {
-    assert.equal(explainMatch(thriller, null), null);
-  });
-
-  test('afgewezen film krijgt de negatieve uitleg', () => {
-    assert.equal(explainMatch(romcom, likesThrillers), 'Je gaf eerder aan dat deze film niet bij je past');
-  });
-
-  test('overgeslagen genre wordt genoemd', () => {
-    assert.equal(
-      explainMatch(movie(10, { genres: ['Horror'] }), { favoriteMovies: [], ratedMovies: [], dislikedGenres: ['horror'] }),
-      'Bevat horror, een genre dat je liever niet ziet',
-    );
-  });
-
-  test('nieuw deel in een reeks met het eigen cijfer', () => {
-    const prefs: MatchPreferences = { favoriteMovies: [], ratedMovies: [{ ...movie(5, { title: 'Dune' }), rating: 8.5 }] };
-    assert.equal(explainMatch(movie(6, { collection_movie_ids: [5] }), prefs), 'Nieuw deel in de reeks van Dune, die je een 8,5 gaf');
-  });
-
-  test('aanbevolen door een hoog beoordeelde film', () => {
-    const prefs: MatchPreferences = { favoriteMovies: [], ratedMovies: [{ ...thriller, rating: 9 }], recommendedBy: new Map([[10, [1]]]) };
-    assert.equal(explainMatch(movie(10), prefs), 'Omdat je Prisoners een 9 gaf');
-  });
-
-  test('meerdere aanbevelers worden opgesomd', () => {
-    const prefs: MatchPreferences = {
-      favoriteMovies: [thriller, movie(3, { title: 'Zodiac' })],
-      ratedMovies: [],
-      recommendedBy: new Map([[10, [1, 3]]]),
-    };
-    assert.match(explainMatch(movie(10), prefs) ?? '', /^Omdat je (Prisoners en Zodiac|Zodiac en Prisoners) leuk vond$/);
-  });
-
-  test('regisseur van een film die je leuk vond', () => {
-    assert.equal(explainMatch(movie(10, { director: 'Denis Villeneuve' }), likesThrillers), 'Van Denis Villeneuve, de regisseur van Prisoners');
-  });
-
-  test('favoriete acteur', () => {
-    assert.equal(
-      explainMatch(movie(10, { cast: ['Iemand', 'Florence Pugh'] }), { favoriteMovies: [], ratedMovies: [], favoriteCast: ['florence pugh'] }),
-      'Met Florence Pugh, een van je favoriete acteurs',
-    );
-  });
-
-  test('watchlistfilms worden niet als reden genoemd', () => {
-    const prefs: MatchPreferences = { favoriteMovies: [], ratedMovies: [], watchlistMovies: [thriller] };
-    assert.equal(explainMatch(movie(10, { director: 'Denis Villeneuve' }), prefs), null);
   });
 });

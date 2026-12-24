@@ -89,6 +89,8 @@ interface MovieCardProps extends Pick<MovieGridProps, 'watchlistIds' | 'watchedI
   friendRating?: { name: string; rating: number } | null;
   // Staat niet op de streamingdiensten die de gebruiker heeft aangevinkt.
   unavailable?: boolean;
+  // Rijen met alleen films op jouw diensten: de logo's staan dan pas in de geopende film.
+  hideProviders?: boolean;
   // Bioscoop: "Nieuw deze week" of "Vanaf 4 december".
   releaseLabel?: { text: string; tone: 'new' | 'upcoming' } | null;
   // Aanraders van vrienden: rustige regel boven de titel, met avatar.
@@ -193,6 +195,7 @@ export function MovieCard({
   onDismissRecommendation,
   variant = 'default',
   unavailable = false,
+  hideProviders = false,
   releaseLabel = null,
   friendRating = null,
   friendNote = null,
@@ -350,7 +353,7 @@ export function MovieCard({
       <div className="pointer-events-none flex flex-1 flex-col gap-1 px-0.5 pt-2.5">
         <h3 className="truncate text-sm font-bold leading-snug tracking-[-0.01em] text-white sm:text-[0.9375rem]">{movie.title}</h3>
         <div className="flex min-h-5 items-center gap-1.5 text-xs text-sky-100/75">
-          {movie.providers?.slice(0, 2).map((provider) => (
+          {!hideProviders && movie.providers?.slice(0, 2).map((provider) => (
             <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className="h-5 w-5 rounded-md" />
           ))}
           <span className="tabular-nums">{movie.release_date?.split('-')[0]}</span>
@@ -421,6 +424,7 @@ function MovieRail({
   onDismissRecommendation,
   showMatchScore,
   showWatchedBadge,
+  hideProviders,
 }: MovieRailProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const userScrolled = useRef(false);
@@ -498,6 +502,7 @@ function MovieRail({
             key={movie.id}
             movie={movie}
             railCard
+            hideProviders={hideProviders}
             watchlistIds={watchlistIds}
             watchedIds={watchedIds}
             onSelectMovie={onSelectMovie}
@@ -881,6 +886,7 @@ export default function MovieGrid({
                 onDismissRecommendation={dismissRecommendation}
                 showMatchScore={rail.id !== christmasRailRequest?.key}
                 showWatchedBadge={rail.id === christmasRailRequest?.key}
+                hideProviders={selectedPlatforms.length > 0}
               />
             ) : rail.loading ? (
               <section key={rail.id} className="space-y-3" aria-label={rail.title}>

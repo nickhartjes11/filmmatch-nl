@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { MovieCard } from './MovieGrid';
 import type { Movie } from './types';
 import { buildFriendPicks } from '../lib/friends/friendInsights';
@@ -16,6 +16,7 @@ interface FriendPicksRailProps {
   watchlistIds: number[];
   allMovies: Movie[];
   matchPreferences?: MatchPreferences;
+  selectedPlatforms: string[];
   onSelectMovie: (movie: Movie) => void;
   onToggleWatchlist: (movie: Movie) => void;
   onToggleWatched: (movie: Movie) => void;
@@ -23,6 +24,7 @@ interface FriendPicksRailProps {
 }
 
 const MIN_PICKS = 3;
+const MAX_PICKS = 25;
 
 export default function FriendPicksRail({
   friends,
@@ -31,6 +33,7 @@ export default function FriendPicksRail({
   watchlistIds,
   allMovies,
   matchPreferences,
+  selectedPlatforms,
   onSelectMovie,
   onToggleWatchlist,
   onToggleWatched,
@@ -46,7 +49,7 @@ export default function FriendPicksRail({
       ...(matchPreferences?.favoriteMovies ?? []).map((movie) => movie.id),
       ...(matchPreferences?.dislikedMovies ?? []).map((movie) => movie.id),
     ]);
-    return buildFriendPicks(rows, myRatings, knownIds, 25);
+    return buildFriendPicks(rows, myRatings, knownIds, MAX_PICKS * 2);
   }, [rows, myRatings, watchedIds, matchPreferences]);
   const getMovie = useMovieMetadata(picks.map((pick) => pick.movieId), allMovies);
 
@@ -54,6 +57,8 @@ export default function FriendPicksRail({
     .map((pick) => {
       const known = getMovie(pick.movieId);
       if (!known?.poster_path || !isFeatureFilm(known)) return null;
+      // Net als de andere rijen op Aanbevolen: alleen wat je op jouw diensten kunt kijken. Op Vrienden zie je alles.
+      if (selectedPlatforms.length && !known.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name))) return null;
       const movie: Movie = matchPreferences && known.genres?.length
         ? { ...known, match_percentage: calculateMatchScore({ ...known, genres: known.genres }, matchPreferences) }
         : known;
@@ -62,11 +67,21 @@ export default function FriendPicksRail({
     })
     .filter((item): item is { movie: Movie; fans: number } => item !== null)
     // Meer fans eerst, daarna de beste matchscore.
-    .sort((a, b) => b.fans - a.fans || (b.movie.match_percentage ?? 0) - (a.movie.match_percentage ?? 0));
+    .sort((a, b) => b.fans - a.fans || (b.movie.match_percentage ?? 0) - (a.movie.match_percentage ?? 0))
+    .slice(0, MAX_PICKS);
+
+  // Films komen in stukjes binnen: houd de rij vooraan tot je zelf schuift.
+  const userScrolled = useRef(false);
+  const itemKey = items.map(({ movie }) => movie.id).join(',');
+  useLayoutEffect(() => {
+    if (railRef.current && !userScrolled.current) railRef.current.scrollLeft = 0;
+  }, [itemKey]);
 
   if (items.length < MIN_PICKS) return null;
 
+  const markScrolled = () => { userScrolled.current = true; };
   const scrollRail = (direction: -1 | 1) => {
+    markScrolled();
     railRef.current?.scrollBy({ left: direction * railRef.current.clientWidth * 0.8, behavior: 'smooth' });
   };
 
@@ -85,6 +100,9 @@ export default function FriendPicksRail({
       </div>
       <div
         ref={railRef}
+        onPointerDown={markScrolled}
+        onWheel={markScrolled}
+        onKeyDown={markScrolled}
         tabIndex={0}
         role="region"
         aria-label="Filmrij: Favorieten van je vrienden"
@@ -95,6 +113,7 @@ export default function FriendPicksRail({
             key={movie.id}
             movie={movie}
             railCard
+            hideProviders={selectedPlatforms.length > 0}
             watchlistIds={watchlistIds}
             watchedIds={watchedIds}
             ratings={myRatings}

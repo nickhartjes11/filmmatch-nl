@@ -1585,6 +1585,7 @@ function FilmMatchApp() {
                         watchlistIds={library.watchlist.map((m) => m.id)}
                         allMovies={movies}
                         matchPreferences={matchPreferences}
+                        selectedPlatforms={selectedPlatforms}
                         onSelectMovie={selectSpotlightMovie}
                         onEditRating={openMovieRating}
                         onToggleWatchlist={toggleWatchlist}

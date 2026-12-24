@@ -570,40 +570,40 @@ export default function HeroSpotlight({
             )}
 
             {/* Knoppen */}
-            <div className="grid grid-cols-2 gap-2.5 pt-1 sm:flex sm:gap-3 sm:pt-2 sm:flex-wrap sm:items-center">
+            <div className="flex items-center gap-2 pt-1 sm:gap-2.5 sm:pt-2">
               <button
                 onClick={() => trailerKey && setShowTrailerModal(true)}
                 disabled={!trailerKey || loadingTrailer}
-                ref={trailerButtonRef} type="button" className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-rose-500 px-6 py-3 text-[0.9375rem] font-bold text-white shadow-[0_14px_30px_-10px_rgba(244,63,94,.75)] transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-50"
+                ref={trailerButtonRef} type="button" aria-label="Trailer bekijken" className="fm-hero-action bg-[#e11d48] text-white hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" /></svg>
-                <span>{loadingTrailer ? 'Trailer laden…' : 'Bekijk trailer'}</span>
+                <span>Trailer</span>
               </button>
 
               <button
                 type="button" aria-pressed={isWatchlisted}
                 onClick={() => { keepTipOrder(); onToggleWatchlist(displayedMovie); }}
-                className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-3 text-[0.9375rem] font-bold backdrop-blur-md transition ${
+                className={`fm-hero-action backdrop-blur-md ${
                   isWatchlisted
                     ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
                     : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
                 <svg viewBox="0 0 24 24" className={`h-4 w-4 ${isWatchlisted ? 'fill-current' : 'fill-none'}`} stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4z" /></svg>
-                <span>{isWatchlisted ? 'In Watchlist' : 'Watchlist'}</span>
+                <span>Watchlist</span>
               </button>
 
               <button
                 type="button" aria-pressed={isWatched}
                 onClick={() => { keepTipOrder(); onToggleWatched(displayedMovie); }}
-                className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-3 text-[0.9375rem] font-bold backdrop-blur-md transition ${
+                className={`fm-hero-action backdrop-blur-md ${
                   isWatched
                     ? 'bg-emerald-400/20 text-emerald-200 hover:bg-emerald-400/30'
                     : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-                <span>{isWatched ? 'Gezien' : <><span className="hidden sm:inline">Markeer als gezien</span><span className="sm:hidden">Al gezien</span></>}</span>
+                <span>{isWatched ? 'Gezien' : 'Al gezien'}</span>
               </button>
             </div>
           </div>
@@ -612,6 +612,11 @@ export default function HeroSpotlight({
       </section>
 
       <style jsx>{`
+        /* Drie rustige knoppen op één rij; het tikvlak is hoger dan je ziet. */
+        .fm-hero-action { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: .875rem; font-weight: 700; white-space: nowrap; transition: background-color 150ms ease-out, color 150ms ease-out; }
+        .fm-hero-action::before { content: ''; position: absolute; inset: -4px 0; }
+        @media (max-width: 639px) { .fm-hero-action { flex: 1 1 auto; padding: 0 10px; font-size: .8125rem; } }
+        @media (max-width: 359px) { .fm-hero-action { padding: 0 6px; } .fm-hero-action :global(svg) { display: none; } }
         .fm-hero-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
         .fm-hero-layout[data-poster="true"] { grid-template-columns: 80px minmax(0, 1fr); }
         .fm-hero-poster { grid-column: 1; grid-row: 1; }

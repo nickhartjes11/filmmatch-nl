@@ -420,6 +420,7 @@ const CATALOG_COLUMNS = 'id, imdb_id, title, overview, poster_path, backdrop_pat
 // Oudere filmgegevens gebruiken soms de TMDB-spelling van een genre.
 const CATALOG_GENRE_ALIASES: Record<string, string[]> = {
   Fantasy: ['Fantasie'],
+  Historisch: ['Geschiedenis'],
   Sciencefiction: ['Science Fiction'],
   Televisiefilm: ['TV Film', 'Tv-film'],
 };
@@ -655,8 +656,9 @@ async function handleGet(request: Request) {
     .map((name) => name.trim())
     .filter(Boolean);
 
+  // Ook de TMDB-spelling herkennen ("Fantasie" naast "Fantasy"): die komt mee met sommige films.
   const genreNameToId = new Map(
-    Object.entries(TMDB_GENRES).map(([id, name]) => [name.toLocaleLowerCase(), id])
+    Object.entries(TMDB_GENRES).flatMap(([id, name]) => [name, ...(CATALOG_GENRE_ALIASES[name] ?? [])].map((spelling) => [spelling.toLocaleLowerCase(), id] as const))
   );
 
   const genreIds = Array.from(
@@ -667,7 +669,7 @@ async function handleGet(request: Request) {
     )
   );
 
-  if (genreIds.length !== new Set(genreNames.map((name) => name.toLocaleLowerCase())).size) {
+  if (genreNames.some((name) => !genreNameToId.has(name.toLocaleLowerCase()))) {
     return NextResponse.json({ error: 'Onbekend filmgenre' }, { status: 400 });
   }
 

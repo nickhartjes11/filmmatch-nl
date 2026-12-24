@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 // TODO: vul de velden tussen [vierkante haken] in en laat de tekst zo nodig nakijken.
 const CONTACT_NAME = 'Nick Hartjes';
 const CONTACT_EMAIL = 'nickhartjes11@hotmail.com';
-const LAST_UPDATED = '26 november 2026';
+const LAST_UPDATED = '24 december 2026';
 
 export default function PrivacyPage() {
   return (
@@ -39,6 +39,8 @@ export default function PrivacyPage() {
               <li>Je wachtwoord. Dit wordt versleuteld opgeslagen; wij kunnen het niet inzien.</li>
               <li>Je streamingdiensten, filmvoorkeuren, beoordelingen, watchlist en gekeken films, om je passende films aan te raden.</li>
               <li>Je vrienden op FilmMatch en wat je met hen deelt, zoals je beoordelingen.</li>
+              <li>De berichten die je met vrienden uitwisselt over films, en wie je hebt geblokkeerd.</li>
+              <li>Als je meldingen aanzet: het adres van je toestel waar we de melding naartoe sturen.</li>
               <li>Technische gegevens zoals je IP-adres, die nodig zijn om de website te laten werken en te beveiligen.</li>
             </ul>
           </section>
@@ -53,6 +55,21 @@ export default function PrivacyPage() {
           </section>
 
           <section>
+            <h2>Gesprekken met vrienden</h2>
+            <p>
+              Berichten zijn bedoeld voor jou en de vriend met wie je praat. Andere gebruikers kunnen ze niet lezen. De
+              berichten zijn niet end-to-end versleuteld: als beheerder kunnen wij er technisch bij. Dat doen we alleen als het nodig
+              is, bijvoorbeeld bij een storing, een melding van misbruik of een wettelijke verplichting.
+            </p>
+            <p className="mt-2">
+              Verwijder je een gesprek, dan verdwijnt het bij jou. Zodra je vriend het ook verwijdert, wissen we de
+              berichten. Verwijderen we je account, dan verdwijnen al jouw gesprekken, ook bij je vrienden. Staan meldingen
+              aan, dan kan een deel van het bericht op je vergrendelde scherm staan. Krijg je vervelende berichten? Je kunt
+              iemand blokkeren in het gesprek, en het bij ons melden via {CONTACT_EMAIL}.
+            </p>
+          </section>
+
+          <section>
             <h2>Wie helpen ons daarbij?</h2>
             <p>We werken met een paar externe partijen die gegevens namens ons verwerken of ontvangen:</p>
             <ul>
@@ -61,6 +78,10 @@ export default function PrivacyPage() {
               <li>
                 <strong>TMDB</strong>: filmgegevens en afbeeldingen. Afbeeldingen worden rechtstreeks van de servers van TMDB
                 geladen, waardoor TMDB je IP-adres ziet.
+              </li>
+              <li>
+                <strong>De maker van je browser of telefoon</strong> (zoals Google, Apple of Mozilla): bezorgt meldingen, als je
+                die aanzet. De inhoud is onderweg versleuteld.
               </li>
               <li><strong>OMDb</strong>: IMDb-cijfers van films. Hierbij worden geen persoonsgegevens van jou gedeeld.</li>
             </ul>
@@ -81,7 +102,8 @@ export default function PrivacyPage() {
           <section>
             <h2>Hoe lang bewaren we je gegevens?</h2>
             <p>
-              Zolang je een account hebt. Wil je je account laten verwijderen? Mail naar {CONTACT_EMAIL}, dan
+              Zolang je een account hebt. Berichten bewaren we tot jullie ze allebei verwijderen of een van jullie accounts
+              wordt verwijderd. Wil je je account laten verwijderen? Mail naar {CONTACT_EMAIL}, dan
               verwijderen we je gegevens binnen 30 dagen.
             </p>
           </section>

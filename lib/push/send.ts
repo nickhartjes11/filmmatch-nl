@@ -9,6 +9,8 @@ export interface PushPayload {
   body: string;
   url?: string;
   tag?: string;
+  // Ook een geluid of trilling als er al een melding met dezelfde tag staat.
+  renotify?: boolean;
 }
 
 let configured = false;

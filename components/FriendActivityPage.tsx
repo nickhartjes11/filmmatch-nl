@@ -16,9 +16,11 @@ import {
 import { avatarGradient, formatRating, useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
 import Icon, { type IconName } from './Icon';
 import { MovieCard } from './MovieGrid';
+import ReactButton from './ReactButton';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
+import { chatKey, type Chat } from '../lib/chat/chat';
 
 export interface FriendProfile {
   id: string;
@@ -48,6 +50,9 @@ interface FriendActivityPageProps {
   onToggleWatchlist: (movie: Movie) => void;
   onToggleWatched?: (movie: Movie) => void;
   onSelectPerson?: (name: string, department: 'Acting' | 'Directing') => void;
+  // Praten over een film; ontbreekt zolang gesprekken nog niet werken.
+  chats?: Map<string, Chat>;
+  onOpenChat?: (friendId: string, movieId: number) => void;
 }
 
 const EMPTY_FRIENDS: FriendProfile[] = [];
@@ -378,6 +383,8 @@ export default function FriendActivityPage({
   onToggleWatchlist,
   onToggleWatched,
   onSelectPerson,
+  chats,
+  onOpenChat,
 }: FriendActivityPageProps) {
   const [selectedFriendFilter, setSelectedFriendFilter] = useState<string>('all');
   const [addOpen, setAddOpen] = useState(false);
@@ -514,10 +521,15 @@ export default function FriendActivityPage({
     !movie.providers.some((provider) => myStreamingServices.some((service) => provider.provider_name?.toLowerCase().includes(service.toLowerCase())))
   );
 
+  const reactButton = (friendId: string, movie: Movie) => onOpenChat && (
+    <ReactButton chat={chats?.get(chatKey(friendId, movie.id))} friendName={nameOf(friendId)} movieTitle={movie.title} onClick={() => onOpenChat(friendId, movie.id)} />
+  );
+
   const spotlight = spotlightMovie && spotlightActivity && (
     <HeroSpotlight
       movie={spotlightMovie}
       friendActivity={spotlightActivity}
+      friendAction={spotlightActivity.friendId ? reactButton(String(spotlightActivity.friendId), spotlightMovie) : undefined}
       watchlistIds={myWatchlistIds}
       watchedIds={myWatchedIds}
       onToggleWatchlist={onToggleWatchlist}
@@ -615,8 +627,8 @@ export default function FriendActivityPage({
               }
               const card = withMatch(movie);
               return (
+                <div key={row.movie_id} className="flex min-w-0 flex-col justify-between gap-2">
                 <MovieCard
-                  key={row.movie_id}
                   movie={card}
                   variant="friend"
                   friendRating={{ name: firstName(activeFriend.name), rating: row.rating }}
@@ -629,6 +641,8 @@ export default function FriendActivityPage({
                   onToggleWatched={onToggleWatched}
                   showMatchScore={typeof card.match_percentage === 'number'}
                 />
+                {reactButton(activeFriend.id, movie)}
+                </div>
               );
             })}
           </div>
@@ -814,6 +828,7 @@ export default function FriendActivityPage({
                     onToggleWatched={onToggleWatched}
                     showMatchScore={typeof card.match_percentage === 'number'}
                   />
+                  {reactButton(rater.user_id, movie)}
                 </li>
               );
             })}

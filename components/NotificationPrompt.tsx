@@ -13,7 +13,8 @@ type Phase = 'hidden' | 'ask' | 'needs-install' | 'done' | 'blocked' | 'error';
 
 // Vraagt om meldingen zodra iemand een film bewaart: dan is meteen duidelijk waar ze voor zijn.
 // `request` gaat bij elke bewaarde film met één omhoog; 0 betekent nog niets bewaard.
-export default function NotificationPrompt({ request, userId }: { request: number; userId: string }) {
+// `topic` bepaalt waar het seintje over gaat: je watchlist, of een antwoord in een gesprek.
+export default function NotificationPrompt({ request, userId, topic = 'watchlist' }: { request: number; userId: string; topic?: 'watchlist' | 'chat' }) {
   const { ready, standalone, ios } = useInstallApp();
   const [phase, setPhase] = useState<Phase>('hidden');
   const [busy, setBusy] = useState(false);
@@ -53,8 +54,8 @@ export default function NotificationPrompt({ request, userId }: { request: numbe
       const result = await turnOnNotifications(publicKey);
       if (result === 'off') { dismiss(); return; }
       if (result === 'on') {
-        // Wie hier ja zegt, wil watchlist-meldingen, ook als die soort eerder was uitgezet.
-        await createSupabaseBrowserClient()?.from('profiles').update({ notify_watchlist: true }).eq('id', userId);
+        // Wie hier ja zegt, wil dit soort meldingen, ook als die soort eerder was uitgezet.
+        await createSupabaseBrowserClient()?.from('profiles').update(topic === 'chat' ? { notify_friends: true } : { notify_watchlist: true }).eq('id', userId);
       }
       setPhase(result === 'on' ? 'done' : 'blocked');
     } catch {
@@ -69,10 +70,11 @@ export default function NotificationPrompt({ request, userId }: { request: numbe
 
   const asking = phase === 'ask' || phase === 'needs-install' || phase === 'error';
   const title = phase === 'done' ? 'Gelukt!' : phase === 'blocked' ? 'Meldingen staan uit' : 'Zullen we je een seintje geven?';
+  const about = topic === 'chat' ? 'Je hoort het als een vriend je antwoordt.' : 'Je hoort het als een film van je watchlist op jouw streamingdienst komt.';
   const text: Record<Exclude<Phase, 'hidden'>, string> = {
-    'ask': 'Je hoort het als een film van je watchlist op jouw streamingdienst komt.',
-    'needs-install': 'Je hoort het als een film van je watchlist op jouw streamingdienst komt. Op iPhone zet je FilmMatch daarvoor eerst op je beginscherm.',
-    'done': 'Je hoort van ons als er nieuws is over je watchlist.',
+    'ask': about,
+    'needs-install': `${about} Op iPhone zet je FilmMatch daarvoor eerst op je beginscherm.`,
+    'done': topic === 'chat' ? 'Je krijgt een seintje bij een nieuw bericht.' : 'Je hoort van ons als er nieuws is over je watchlist.',
     'blocked': 'Wil je ze toch? Zet meldingen voor FilmMatch aan in de instellingen van je telefoon of browser.',
     'error': 'Aanzetten is niet gelukt. Probeer het opnieuw.',
   };

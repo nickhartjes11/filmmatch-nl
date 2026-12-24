@@ -82,13 +82,13 @@ export default function NotificationSettings({ className = '' }: { className?: s
   const deviceText: Record<DeviceState, string> = {
     'unsupported': 'Deze browser ondersteunt geen meldingen. Gebruik FilmMatch als app op je telefoon.',
     'needs-install': 'Op iPhone werken meldingen alleen als FilmMatch op je beginscherm staat.',
-    'off': 'Seintje bij vriendverzoeken en als een watchlist-film op jouw dienst komt.',
+    'off': 'Seintje bij vriendverzoeken, berichten en als een watchlist-film op jouw dienst komt.',
     'on': 'Meldingen staan aan op dit toestel.',
     'blocked': 'Je hebt meldingen voor FilmMatch geblokkeerd. Zet ze weer aan in de instellingen van je telefoon of browser.',
   };
 
   const options: Array<{ key: 'notify_friends' | 'notify_watchlist'; label: string; hint: string }> = [
-    { key: 'notify_friends', label: 'Vrienden', hint: 'Nieuwe vriendverzoeken en geaccepteerde verzoeken' },
+    { key: 'notify_friends', label: 'Vrienden', hint: 'Vriendverzoeken en berichten van vrienden' },
     { key: 'notify_watchlist', label: 'Watchlist', hint: 'Een film van je watchlist staat nu op jouw dienst' },
   ];
 

@@ -64,6 +64,17 @@ export const QUESTIONS: Question[] = [
     ),
   },
   {
+    id: 'gesprekken',
+    emoji: '💬',
+    question: 'Hoe praat ik met een vriend over een film?',
+    answer: (
+      <>
+        <p>Tik bij <strong>Vrienden</strong> op <strong>Reageer</strong> onder een film die een vriend een cijfer gaf. Jullie krijgen dan een gesprek over die film. Alle gesprekken vind je terug bij het tabje <strong>Gesprekken</strong>.</p>
+        <p>Andere gebruikers kunnen niet meelezen. Met de drie puntjes in een gesprek zet je de meldingen uit, verwijder je het gesprek of blokkeer je iemand.</p>
+      </>
+    ),
+  },
+  {
     id: 'vrienden',
     emoji: '👯',
     question: 'Wat zien mijn vrienden van mij?',
@@ -99,7 +110,7 @@ export const QUESTIONS: Question[] = [
     emoji: '🔔',
     question: 'Hoe zet ik meldingen aan?',
     answer: (
-      <p>Ga naar Profiel → Instellingen → Meldingen en tik op Meldingen aanzetten. Je kiest zelf welke meldingen je wilt: vriendverzoeken, en als een film van je watchlist op jouw dienst komt. Op een iPhone werken meldingen alleen als FilmMatch op je beginscherm staat.</p>
+      <p>Ga naar Profiel → Instellingen → Meldingen en tik op Meldingen aanzetten. Je kiest zelf welke meldingen je wilt: vriendverzoeken en berichten, en als een film van je watchlist op jouw dienst komt. Op een iPhone werken meldingen alleen als FilmMatch op je beginscherm staat.</p>
     ),
   },
   {

@@ -1,6 +1,6 @@
 'use client';
 
-import { startTransition, useState, useEffect, useMemo, useRef, type FormEvent } from 'react';
+import { startTransition, useCallback, useState, useEffect, useMemo, useRef, type FormEvent } from 'react';
 import { isAuthRetryableFetchError, type User } from '@supabase/supabase-js';
 import LandingView from '../components/LandingView';
 import SiteFooter from '../components/SiteFooter';
@@ -11,6 +11,10 @@ import DashboardHeader from '../components/DashboardHeader';
 import FriendActivityPage from '../components/FriendActivityPage';
 import WatchTogetherPage from '../components/WatchTogetherPage';
 import FriendsTabs from '../components/FriendsTabs';
+import ChatDialog from '../components/ChatDialog';
+import ChatList from '../components/ChatList';
+import { chatKey, readChatTarget, type ChatTarget } from '../lib/chat/chat';
+import { useChats } from '../lib/chat/useChats';
 import HeroSpotlight from '../components/HeroSpotlight';
 import AuthPage from '../components/AuthPage';
 import MovieGrid from '../components/MovieGrid';
@@ -51,7 +55,7 @@ function FilmMatchApp() {
     setCurrentView(view);
   };
   // Pagina die geopend moet worden na het tikken op een pushmelding.
-  const pendingOpenRef = useRef<'friends' | 'watchlist' | 'help' | null>(null);
+  const pendingOpenRef = useRef<'friends' | 'watchlist' | 'help' | 'chat' | null>(null);
   // Vragenpagina binnen de app: welke vraag openklappen.
   const [helpQuestion, setHelpQuestion] = useState<string | null>(null);
   const openHelp = (question: string | null = null) => {
@@ -191,6 +195,19 @@ function FilmMatchApp() {
     updateFavoritePersonQuery('');
   };
   const [authUserId, setAuthUserId] = useState<string | null>(null);
+  // Gesprekken met vrienden, en welk gesprek nu open is.
+  const chatState = useChats(authUserId);
+  const refreshChats = chatState.refresh;
+  const [chatTarget, setChatTarget] = useState<ChatTarget | null>(null);
+  const chatSentRef = useRef(false);
+  const [notificationTopic, setNotificationTopic] = useState<'watchlist' | 'chat'>('watchlist');
+  const [chatPrompts, setChatPrompts] = useState(0);
+  const openChat = useCallback((friendId: string, movieId: number) => { chatSentRef.current = false; setChatTarget({ friendId, movieId }); }, []);
+  const closeChat = useCallback(() => {
+    setChatTarget(null);
+    // Net iets gestuurd? Dan is dit het moment om een seintje bij een antwoord aan te bieden.
+    if (chatSentRef.current) { setNotificationTopic('chat'); setChatPrompts((count) => count + 1); }
+  }, []);
   const [authReady, setAuthReady] = useState(false);
   const authUserRef = useRef<string | null>(null);
   const authRevision = useRef(0);
@@ -526,8 +543,8 @@ function FilmMatchApp() {
     if (currentView !== 'dashboard' || !authUserId || !pendingOpenRef.current) return;
     const target = pendingOpenRef.current;
     pendingOpenRef.current = null;
-    if (target === 'friends') {
-      navigateToView('friends');
+    if (target === 'friends' || target === 'chat') {
+      navigateToView(target === 'chat' ? 'chats' : 'friends');
       void loadFriendsActivity(authUserId);
     } else if (target === 'help') {
       navigateToView('help');
@@ -833,6 +850,8 @@ function FilmMatchApp() {
       const open = url.searchParams.get('open');
       if (open === 'friends' || open === 'watchlist' || open === 'help') pendingOpenRef.current = open;
       if (open === 'help') setHelpQuestion(url.searchParams.get('vraag'));
+      const chat = open === 'chat' ? readChatTarget(url.searchParams) : null;
+      if (chat) { pendingOpenRef.current = 'chat'; setChatTarget(chat); }
       // Geopend via /aanmelden of /inloggen: meteen het juiste scherm tonen.
       // Wie al ingelogd is, wordt hieronder in verifySession alsnog doorgestuurd.
       if (open === 'register' || open === 'login') {
@@ -844,6 +863,8 @@ function FilmMatchApp() {
         url.searchParams.delete('auth');
         url.searchParams.delete('open');
         url.searchParams.delete('vraag');
+        url.searchParams.delete('met');
+        url.searchParams.delete('film');
         window.history.replaceState(null, '', url.pathname + url.search + url.hash);
       }
     } catch { /* geen geldige url */ }
@@ -1035,6 +1056,7 @@ function FilmMatchApp() {
     } else {
       await supabase.from('user_watched').delete().match({ user_id: authUserId, movie_id: movie.id });
       await supabase.from('user_watchlist').upsert({ user_id: authUserId, movie_id: movie.id, movie_data: movie, created_at: new Date().toISOString() });
+      setNotificationTopic('watchlist');
       setWatchlistSaves((count) => count + 1);
     }
   };
@@ -1177,7 +1199,7 @@ function FilmMatchApp() {
   }
 
   // Vrienden en Samen kijken delen één plek in het menu, met tabjes bovenaan.
-  const showFriendsTabs = currentView === 'friends' || currentView === 'activity' || currentView === 'watch-together';
+  const showFriendsTabs = currentView === 'friends' || currentView === 'activity' || currentView === 'chats' || currentView === 'watch-together';
 
   if (currentView === 'landing') {
     return <LandingView platforms={FIVE_PLATFORMS} onOpenRegister={() => { setRegisterStep(1); setSignupEmailSent(false); setCurrentView('register'); }} onOpenLogin={() => setCurrentView('login')} />;
@@ -1282,6 +1304,7 @@ function FilmMatchApp() {
         avatarId={avatarId}
         watchlistCount={library.watchlist.length}
         friendRequestCount={friendRequestCount}
+        unreadChatCount={chatState.unreadCount}
         selectedPlatforms={selectedPlatforms}
         minimumImdbRating={minimumImdbRating}
         platforms={navigationPlatforms}
@@ -1370,10 +1393,13 @@ function FilmMatchApp() {
           {currentView !== 'profile' && currentView !== 'help' && libraryView === 'discover' && <InstallAppBanner />}
           {showFriendsTabs && (
             <FriendsTabs
-              active={currentView === 'watch-together' ? 'watch-together' : 'friends'}
+              active={currentView === 'watch-together' || currentView === 'chats' ? currentView : 'friends'}
+              showChats={chatState.available}
+              unreadChats={chatState.unreadCount}
               onSelect={(tab) => {
                 setWatchTogetherFriendId('');
                 navigateToView(tab);
+                if (tab === 'chats') void refreshChats();
                 if (authUserId) void loadFriendsActivity(authUserId);
               }}
             />
@@ -1433,6 +1459,14 @@ function FilmMatchApp() {
               profileFriendCount={friendsList.length}
               watchedCredits={tasteMovieMetadata}
             />
+          ) : currentView === 'chats' ? (
+            <ChatList
+              chats={chatState.chats}
+              allMovies={movies}
+              avatars={friendAvatarIds}
+              onOpen={openChat}
+              onShowFriends={() => navigateToView('friends')}
+            />
           ) : currentView === 'watch-together' ? (
             <WatchTogetherPage
               initialFriendId={watchTogetherFriendId}
@@ -1472,6 +1506,8 @@ function FilmMatchApp() {
               onToggleWatchlist={toggleWatchlist}
               onToggleWatched={openMovieRating}
               onSelectPerson={handleSelectPerson}
+              chats={chatState.byKey}
+              onOpenChat={chatState.available ? openChat : undefined}
             />
           ) : (
             <>
@@ -1578,7 +1614,31 @@ function FilmMatchApp() {
         </main>
       </div>
 
-      {authUserId && <NotificationPrompt request={watchlistSaves} userId={authUserId} />}
+      {authUserId && <NotificationPrompt request={watchlistSaves + chatPrompts} userId={authUserId} topic={notificationTopic} />}
+      {chatTarget && chatState.available && (() => {
+        const chat = chatState.byKey.get(chatKey(chatTarget.friendId, chatTarget.movieId));
+        const friendName = friendsList.find((friend) => friend.id === chatTarget.friendId)?.display_name.trim() || chat?.friendName || 'Vriend';
+        return (
+          <ChatDialog
+            key={chatKey(chatTarget.friendId, chatTarget.movieId)}
+            friend={{ id: chatTarget.friendId, name: friendName, avatarId: friendAvatarIds[chatTarget.friendId] }}
+            movieId={chatTarget.movieId}
+            allMovies={movies}
+            friendRating={friendRatingRows.find((row) => row.user_id === chatTarget.friendId && row.movie_id === chatTarget.movieId)?.rating ?? null}
+            myRating={ratingsByMovieId[chatTarget.movieId] ?? null}
+            watched={library.watched.some((movie) => movie.id === chatTarget.movieId)}
+            onWatchlist={library.watchlist.some((movie) => movie.id === chatTarget.movieId)}
+            muted={chat?.muted ?? false}
+            blocked={chatState.blocked.includes(chatTarget.friendId)}
+            covered={Boolean(ratingMovie)}
+            onToggleWatchlist={toggleWatchlist}
+            onRate={openMovieRating}
+            onChanged={refreshChats}
+            onSent={() => { chatSentRef.current = true; }}
+            onClose={closeChat}
+          />
+        );
+      })()}
       {DAILY_FIVE_ENABLED && dailyFiveOpen && dailyFive.state && (
         <DailyFiveSheet
           state={dailyFive.state}

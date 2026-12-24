@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import StreamingLogo from './StreamingLogo';
 import MatchInfo from './MatchInfo';
@@ -122,6 +122,8 @@ interface HeroSpotlightProps {
   // Streamingdiensten van de gebruiker: bepaalt welke kersttips hij ziet.
   selectedPlatforms?: string[];
   friendActivity?: Pick<FriendActivityItem, 'name' | 'initial' | 'avatarGradient' | 'rating'>;
+  // Knop bij het cijfer van een vriend, om er samen over te praten.
+  friendAction?: ReactNode;
   onToggleWatchlist: (movie: Movie) => void;
   onToggleWatched: (movie: Movie) => void;
   onSelectMovie?: (movie: Movie | undefined) => void;
@@ -137,6 +139,7 @@ export default function HeroSpotlight({
   selectedPlatforms = [],
   friendRatingsByMovie,
   friendActivity,
+  friendAction,
   onToggleWatchlist,
   onToggleWatched,
 
@@ -558,6 +561,7 @@ export default function HeroSpotlight({
                     <strong className="rounded-lg bg-sky-200 px-2 py-0.5 text-base font-black text-[#15354f]">{friendActivity.rating.toFixed(1).replace('.', ',')}</strong>
                   </>
                 ) : <span>{friendActivity.name} heeft deze film gezien</span>}
+                {friendAction && <span className="min-w-32">{friendAction}</span>}
               </div>
             )}
 

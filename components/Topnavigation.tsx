@@ -30,6 +30,8 @@ export interface TopNavigationProps {
   watchlistCount: number;
   // Open vriendschapsverzoeken aan jou: rood bolletje bij Vrienden.
   friendRequestCount?: number;
+  // Gesprekken met een nieuw bericht.
+  unreadChatCount?: number;
   selectedPlatforms: string[];
   minimumImdbRating: number;
   platforms: StreamingPlatform[];
@@ -129,6 +131,7 @@ export default function TopNavigation({
   avatarId,
   watchlistCount,
   friendRequestCount = 0,
+  unreadChatCount = 0,
   selectedPlatforms,
   platforms,
   onNavigate,
@@ -249,8 +252,11 @@ export default function TopNavigation({
       inTabBar: true,
       active: friendsActive,
       action: onOpenFriends,
-      count: friendRequestCount > 0 ? friendRequestCount : undefined,
-      countLabel: `${friendRequestCount} ${friendRequestCount === 1 ? 'vriendschapsverzoek' : 'vriendschapsverzoeken'}`,
+      count: friendRequestCount + unreadChatCount > 0 ? friendRequestCount + unreadChatCount : undefined,
+      countLabel: [
+        friendRequestCount > 0 && `${friendRequestCount} ${friendRequestCount === 1 ? 'vriendschapsverzoek' : 'vriendschapsverzoeken'}`,
+        unreadChatCount > 0 && `${unreadChatCount} ${unreadChatCount === 1 ? 'gesprek' : 'gesprekken'} met nieuwe berichten`,
+      ].filter(Boolean).join(', '),
     },
   ];
 

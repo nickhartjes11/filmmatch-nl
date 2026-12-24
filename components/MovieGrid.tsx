@@ -8,7 +8,8 @@ import FilmAvatar from './FilmAvatar';
 import DiscoverChips from './DiscoverChips';
 import { isFeatureFilm } from '../lib/featureFilms';
 import type { DiscoveryMode, LibraryView, Movie } from './types';
-import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
+import { calculateMatchScore, getMatchColorBand, type MatchPreferences, type MovieTasteSignals } from '../lib/recommendations/matchScore';
+import { rankBySimilarity } from '../lib/recommendations/similarity';
 import { diversifyRanking, pickDiverseSeeds } from '../lib/recommendations/diversity';
 import { CHRISTMAS_MOVIE_IDS, CHRISTMAS_PAGE_SIZE, isChristmasWeek } from '../lib/christmas';
 
@@ -103,6 +104,8 @@ interface DynamicMovieRailRequest {
   parameter: 'genre' | 'similarTo' | 'imdb' | 'popular' | 'short' | 'christmas';
   value: string;
   excludedMovieId?: number;
+  // Rij "Meer zoals …": de film waar de rij op moet lijken.
+  similarSource?: MovieTasteSignals;
 }
 
 interface RecommendationRail {
@@ -117,6 +120,8 @@ interface RecommendationRail {
 const TARGET_RAIL_COUNT = 25;
 const MAX_RAIL_PAGES = 20;
 const MATCH_DISCOVERY_PAGES = 4;
+// Genoeg pagina's om de films die echt op de bronfilm lijken eruit te kunnen kiezen.
+const SIMILAR_PAGES = 5;
 // Minimaal aantal IMDb-stemmen voor de rij "Beste IMDb".
 const MIN_IMDB_RAIL_VOTES = 5000;
 // Knopjes in "Ontdek meer" die geen genre zijn.
@@ -561,12 +566,12 @@ export default function MovieGrid({
 
   // Bron voor de rij 'Meer zoals …' (één rij, om de pagina kort te houden): eerst bekeken films met een goed cijfer,
   // daarna films die je een hartje gaf. Nooit een film die je nog niet kent.
-  const similarSourceMovies = useMemo(() => {
+  const similarSourceMovies = useMemo((): Array<MovieTasteSignals & { title: string }> => {
     const seenIds = new Set<number>();
     const favoritesById = new Map(matchPreferences.favoriteMovies.map((movie) => [movie.id, movie]));
     const favoriteSources = pickDiverseSeeds(matchPreferences.favoriteMovies.filter((movie) => Boolean(movie.title)), 2)
-      .map((id) => ({ id, title: favoritesById.get(id)?.title ?? '' }));
-    return [...positiveRecentMovies.map((movie) => ({ id: movie.id, title: movie.title })), ...favoriteSources]
+      .map((id) => ({ genres: [], ...favoritesById.get(id), id, title: favoritesById.get(id)?.title ?? '' }));
+    return [...positiveRecentMovies.map((movie) => ({ ...movie, genres: movie.genres || [] })), ...favoriteSources]
       .filter((movie) => {
         if (!movie.title || seenIds.has(movie.id)) return false;
         seenIds.add(movie.id);
@@ -592,6 +597,7 @@ export default function MovieGrid({
     parameter: 'similarTo',
     value: String(movie.id),
     excludedMovieId: movie.id,
+    similarSource: movie,
   }));
 
   // Eén rij waarin je zelf wisselt. Alleen de gekozen lijst wordt opgehaald.
@@ -700,7 +706,8 @@ export default function MovieGrid({
         const score = baseMatchMap.get(movie.id) ?? calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences);
         row.push({ ...movie, match_percentage: score });
       }
-      row.sort((a, b) => {
+      // De rij "Meer zoals …" houdt hier de volgorde van TMDB en wordt hieronder op gelijkenis gesorteerd.
+      if (!request.similarSource) row.sort((a, b) => {
         if (request.parameter === 'christmas') return (christmasOrder.get(a.id) ?? 0) - (christmasOrder.get(b.id) ?? 0);
         if (request.parameter === 'imdb') return Number(b.rating) - Number(a.rating);
         if (request === hitsRequest) {
@@ -712,13 +719,13 @@ export default function MovieGrid({
       // Beste matches: kies een gevarieerde groep, dus niet vijf delen uit dezelfde reeks of steeds tips van dezelfde favoriet.
       const ordered = request === hitsRequest
         ? [...diversifyRanking(row.filter(hasImdbRating), matchPreferences.recommendedBy), ...diversifyRanking(row.filter((movie) => !hasImdbRating(movie)), matchPreferences.recommendedBy)]
-        : row;
+        : request.similarSource ? rankBySimilarity(request.similarSource, row) : row;
       const selected = ordered.slice(0, TARGET_RAIL_COUNT);
       // Daarna gewoon van hoge naar lage score tonen.
       if (request === hitsRequest) selected.sort((a, b) => (b.match_percentage ?? 0) - (a.match_percentage ?? 0));
       selected.forEach((movie) => used.add(movie.id));
       const page = pool?.nextPage ?? 1;
-      const needsMore = selected.length < TARGET_RAIL_COUNT || request.parameter === 'christmas' || (request.parameter === 'popular' && page <= MATCH_DISCOVERY_PAGES);
+      const needsMore = selected.length < TARGET_RAIL_COUNT || request.parameter === 'christmas' || (request.parameter === 'popular' && page <= MATCH_DISCOVERY_PAGES) || (request.similarSource !== undefined && page <= SIMILAR_PAGES);
       const canLoad = needsMore && page <= (pool?.lastPage ?? 1) && (request.parameter !== 'imdb' || platformNames.size > 0);
       const loading = canLoad && !pool?.failed && page <= pageBudget;
       if (loading) loadingPlan.push({ request, page });

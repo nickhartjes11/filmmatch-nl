@@ -39,7 +39,15 @@ export default function FriendPicksRail({
   const railRef = useRef<HTMLDivElement>(null);
   const friendIds = useMemo(() => friends.map((friend) => friend.id), [friends]);
   const { rows } = useFriendRatings(friendIds);
-  const picks = useMemo(() => buildFriendPicks(rows, myRatings, new Set(watchedIds), 25), [rows, myRatings, watchedIds]);
+  // Ook films die je een ❤️ of ✕ gaf ken je al.
+  const picks = useMemo(() => {
+    const knownIds = new Set([
+      ...watchedIds,
+      ...(matchPreferences?.favoriteMovies ?? []).map((movie) => movie.id),
+      ...(matchPreferences?.dislikedMovies ?? []).map((movie) => movie.id),
+    ]);
+    return buildFriendPicks(rows, myRatings, knownIds, 25);
+  }, [rows, myRatings, watchedIds, matchPreferences]);
   const getMovie = useMovieMetadata(picks.map((pick) => pick.movieId), allMovies);
 
   const items = picks

@@ -673,7 +673,13 @@ export default function MovieGrid({
   const railByKey = new Map<string, RecommendationRail>();
   const loadingPlan: Array<{ request: DynamicMovieRailRequest; page: number }> = [];
   if (showRecommendations && hidden.key === storageKey) {
-    const excluded = new Set([...watchedIds, ...hidden.ids]);
+    // Films met een ❤️ of ✕ ken je al: die tellen mee voor je smaak, maar zijn geen tip meer.
+    const excluded = new Set([
+      ...watchedIds,
+      ...hidden.ids,
+      ...matchPreferences.favoriteMovies.map((movie) => movie.id),
+      ...(matchPreferences.dislikedMovies ?? []).map((movie) => movie.id),
+    ]);
     const used = new Set(excluded);
     const hiddenIds = new Set(hidden.ids);
     const christmasOrder = new Map(CHRISTMAS_MOVIE_IDS.map((id, index) => [id, index]));

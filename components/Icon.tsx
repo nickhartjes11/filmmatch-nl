@@ -1,0 +1,37 @@
+// Eén set lijnicoontjes voor de hele app, in plaats van emoji's (die er op elk toestel anders uitzien).
+// De popcorn van het logo blijft een emoji.
+const PATHS = {
+  home: <><path d="M4 11.2 12 4l8 7.2" /><path d="M6 9.6V20h12V9.6" /><path d="M10 20v-5.5h4V20" /></>,
+  bookmark: <path d="M6.5 4h11v16.5L12 16.6l-5.5 3.9z" />,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>,
+  friends: <><circle cx="9" cy="8.5" r="3.5" /><path d="M2.8 19.5c.5-3.6 2.9-5.5 6.2-5.5s5.7 1.9 6.2 5.5" /><path d="M15.5 5.3a3.5 3.5 0 0 1 0 6.4" /><path d="M17.6 14.4c2 .8 3.2 2.5 3.6 5.1" /></>,
+  eye: <><path d="M2.5 12C4.6 8 8 6 12 6s7.4 2 9.5 6c-2.1 4-5.5 6-9.5 6s-7.4-2-9.5-6z" /><circle cx="12" cy="12" r="2.8" /></>,
+  film: <><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="M8 5v14M16 5v14M3.5 9.7H8M3.5 14.3H8M16 9.7h4.5M16 14.3h4.5" /></>,
+  settings: <><path d="M4 7.5h9M17.5 7.5H20M4 16.5h2.5M11 16.5h9" /><circle cx="15.2" cy="7.5" r="2.3" /><circle cx="8.8" cy="16.5" r="2.3" /></>,
+  help: <><circle cx="12" cy="12" r="8.5" /><path d="M9.7 9.6a2.4 2.4 0 1 1 3.5 2.1c-.8.4-1.2.9-1.2 1.8" /><path d="M12 16.5v.01" /></>,
+  screen: <><rect x="3" y="5" width="18" height="11.5" rx="2" /><path d="M8.5 20h7" /><path d="m10.5 8.5 3.8 2.25-3.8 2.25z" /></>,
+  target: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><path d="M12 12v.01" /></>,
+  bell: <><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 15 6 10z" /><path d="M10 19.5a2.2 2.2 0 0 0 4 0" /></>,
+  mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4.5 7.5 7.5 5.5 7.5-5.5" /></>,
+} as const;
+
+export type IconName = keyof typeof PATHS;
+
+// `filled` vult het icoontje licht, om de gekozen pagina te laten opvallen.
+export default function Icon({ name, className = 'h-5 w-5', filled = false }: { name: IconName; className?: string; filled?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className={`shrink-0 ${className}`}
+      fill={filled ? 'currentColor' : 'none'}
+      fillOpacity={filled ? 0.22 : undefined}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {PATHS[name]}
+    </svg>
+  );
+}

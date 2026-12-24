@@ -17,6 +17,7 @@ import type {
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import FilmAvatar, { findFilmAvatar } from './FilmAvatar';
+import Icon, { type IconName } from './Icon';
 export interface TopNavigationProps {
   libraryView: LibraryView;
   discoveryMode: DiscoveryMode;
@@ -59,7 +60,7 @@ interface NavigationItem {
   // Staat ook in de balk onderin; op een telefoon dan niet nog eens in het menu.
   inTabBar?: boolean;
   // Klein icoontje voor het label (alleen in het uitklapmenu).
-  icon?: string;
+  icon?: IconName;
   // Alleen in het uitklapmenu; op een groot scherm staat dit al bij je profiel.
   menuOnly?: boolean;
 }
@@ -225,20 +226,20 @@ export default function TopNavigation({
     },
     {
       label: 'In de bioscoop',
-      icon: '🎬',
+      icon: 'film',
       active: libraryActive && libraryView === 'cinema',
       action: () => onNavigate('cinema'),
     },
     {
       label: 'Instellingen',
-      icon: '⚙️',
+      icon: 'settings',
       menuOnly: true,
       active: false,
       action: onOpenSettings || onOpenProfile,
     },
     {
       label: 'Hoe werkt FilmMatch?',
-      icon: 'ℹ️',
+      icon: 'help',
       menuOnly: true,
       active: helpActive,
       action: onOpenHelp || (() => router.push('/hoe-werkt-het')),
@@ -330,7 +331,7 @@ export default function TopNavigation({
                 aria-current={item.active ? 'page' : undefined}
                 onClick={() => navigate(item.action)}
               >
-                {item.icon && <span className="fm-nav-icon" aria-hidden="true">{item.icon}</span>}
+                {item.icon && <span className="fm-nav-icon" aria-hidden="true"><Icon name={item.icon} className="h-[18px] w-[18px]" /></span>}
                 {item.label}
 
                 {item.count !== undefined && (
@@ -433,13 +434,13 @@ export default function TopNavigation({
       {portalReady && createPortal(
       <nav aria-label="Snelmenu" className="fixed inset-x-0 bottom-0 z-40 border-t border-sky-200/15 bg-[#132c43]/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
         <ul className="grid grid-cols-5">
-          {[
-            { label: 'Aanbevolen', icon: '🏠', item: byLabel('Aanbevolen') },
-            { label: 'Watchlist', icon: '🔖', item: byLabel('Watchlist') },
-            { label: 'Zoeken', icon: '🔎', item: null },
-            { label: 'Vrienden', icon: '👯', item: byLabel('Vrienden') },
-            { label: 'Gezien', icon: '👁️', item: byLabel('Gezien') },
-          ].map(({ label, icon, item }) => {
+          {([
+            { label: 'Aanbevolen', icon: 'home', item: byLabel('Aanbevolen') },
+            { label: 'Watchlist', icon: 'bookmark', item: byLabel('Watchlist') },
+            { label: 'Zoeken', icon: 'search', item: null },
+            { label: 'Vrienden', icon: 'friends', item: byLabel('Vrienden') },
+            { label: 'Gezien', icon: 'eye', item: byLabel('Gezien') },
+          ] satisfies Array<{ label: string; icon: IconName; item: NavigationItem | null }>).map(({ label, icon, item }) => {
             const active = item ? item.active && !searching : searching;
             return (
               <li key={label}>
@@ -462,7 +463,7 @@ export default function TopNavigation({
                   className={`relative flex w-full flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition ${active ? 'text-white' : 'text-sky-100/70'}`}
                 >
                   {active && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-rose-400" />}
-                  <span aria-hidden="true" className="text-lg leading-none">{icon}</span>
+                  <Icon name={icon} filled={active} className="h-[22px] w-[22px]" />
                   {label}
                   {item?.count ? <span className={`absolute right-[18%] top-1 rounded-full px-1.5 text-[9px] font-bold leading-4 ${item.quietCount ? 'bg-sky-100/15 text-sky-50/85' : 'bg-rose-500 text-white'}`}>{item.count}</span> : null}
                 </button>

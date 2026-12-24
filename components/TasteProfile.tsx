@@ -3,6 +3,7 @@
 import { buildFilmProfile, decadeLabel, type GenreCredits } from '../lib/filmmatch/filmProfile';
 import type { DailyFiveState } from '../lib/filmmatch/dailyFive';
 import { DailyFiveDots } from './DailyFive';
+import Icon from './Icon';
 import type { Movie, MovieRating } from './types';
 
 interface TasteProfileProps {
@@ -29,7 +30,7 @@ export default function TasteProfile({ watched, movieRatings, ratingsByMovieId, 
     <div className="grid items-start gap-4 lg:grid-cols-2">
       <section aria-labelledby="taste-today" className={card.replace('space-y-5', 'space-y-3') + ' lg:col-span-2'}>
         <div className="flex items-center gap-3">
-          <span aria-hidden="true" className="text-3xl leading-none">🎯</span>
+          <Icon name="target" className="h-7 w-7 text-rose-300" />
           <h2 id="taste-today" className="min-w-0 flex-1 text-lg font-black tracking-tight">Jouw 5 van vandaag</h2>
           {dailyFive && <DailyFiveDots state={dailyFive} />}
         </div>
@@ -96,7 +97,7 @@ export default function TasteProfile({ watched, movieRatings, ratingsByMovieId, 
         )}
         {profile.decade && (
           <p className="border-t border-sky-200/15 pt-3 text-sm text-sky-100/85">
-            <span aria-hidden="true">🗓️ </span>Jouw decennium: <strong className="text-white">{decadeLabel(profile.decade)}</strong>
+            Jouw decennium: <strong className="text-white">{decadeLabel(profile.decade)}</strong>
           </p>
         )}
       </section>

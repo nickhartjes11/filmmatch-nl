@@ -501,7 +501,7 @@ export default function HeroSpotlight({
                   <span className="rounded bg-[#f5c518] px-1 text-[10px] font-black text-black">
                     IMDb
                   </span>
-                  <span>{displayedMovie.rating}</span>
+                  <span>{String(displayedMovie.rating).replace('.', ',')}</span>
                   {typeof displayedMovie.imdb_votes === 'number' && displayedMovie.imdb_votes > 0 && (
                     <span className="font-medium text-sky-100/80">· {formatVotes(displayedMovie.imdb_votes)} stemmen</span>
                   )}

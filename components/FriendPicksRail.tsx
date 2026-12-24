@@ -67,7 +67,7 @@ export default function FriendPicksRail({
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h2 className="text-lg font-semibold tracking-tight text-slate-100 md:text-xl">
-            Favorieten van je vrienden <span aria-hidden="true">❤️</span>
+            Favorieten van je vrienden
           </h2>
         </div>
         <div className="hidden shrink-0 gap-2 md:flex">

@@ -10,6 +10,7 @@ import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import FilmAvatar from './FilmAvatar';
 import { formatFilmLanguage } from './filmRuntime';
+import Icon from './Icon';
 
 interface PersonProfile {
   id: string;
@@ -44,7 +45,7 @@ const MAX_FRIENDS = 3;
 const RATINGS_PER_FRIEND = 60;
 const control = 'rounded-full border border-sky-200/25 bg-[#15354f] px-3 py-2 text-xs font-bold text-white focus-visible:outline-2 focus-visible:outline-sky-300';
 const button = 'rounded-full border border-sky-200/25 px-4 py-2 text-sm font-bold text-white transition hover:bg-sky-200/15 disabled:opacity-45';
-const posterGrid = 'grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4';
+const posterGrid = 'grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-x-4';
 const NO_WATCHED_IDS: number[] = [];
 const matchColors = {
   strong: 'border-emerald-300/40 bg-emerald-950 text-emerald-100',
@@ -540,7 +541,7 @@ export default function WatchTogetherPage({
                 disabled={!canPick}
                 className="rounded-full bg-rose-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-rose-950/30 transition hover:bg-rose-400 disabled:opacity-45 sm:ml-auto"
               >
-                <span aria-hidden="true">🎲 </span>Kies er één voor ons
+                Kies er één voor ons
               </button>
             )}
           </div>
@@ -584,7 +585,7 @@ export default function WatchTogetherPage({
               {poster && <Image src={poster} alt="" fill unoptimized sizes="(min-width: 640px) 128px, 76px" className="object-cover" />}
             </div>
             <div className="min-w-0 space-y-2">
-              {pickedForUs && <p className="text-xs font-bold uppercase tracking-wider text-rose-200"><span aria-hidden="true">🎲 </span>Gekozen voor jullie</p>}
+              {pickedForUs && <p className="text-xs font-bold uppercase tracking-wider text-rose-200">Gekozen voor jullie</p>}
               <h2 id="samen-kijken-film-titel" className="text-2xl font-black leading-tight tracking-tight sm:text-3xl">{activeMovie.title}</h2>
               <p className="text-xs font-medium text-sky-100/90 sm:text-sm">
                 {[activeMovie.release_date?.slice(0, 4), (details?.genres?.length ? details.genres : activeMovie.genres)?.slice(0, 2).join(', '), runtime, formatFilmLanguage(details?.original_language ?? activeMovie.original_language)].filter(Boolean).join(' · ')}
@@ -607,7 +608,7 @@ export default function WatchTogetherPage({
               </p>}
               <div className="flex flex-wrap items-center gap-2">
                 <button ref={trailerTriggerRef} type="button" onClick={() => openCinemaTrailer(activeMovie.id)} disabled={trailerLoading} className="rounded-full bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-500 disabled:opacity-45">{trailerLoading ? 'Trailer laden…' : '▶ Bekijk trailer'}</button>
-                {pickedForUs && <button type="button" onClick={pickForUs} className={button}>🎲 Nog een keer</button>}
+                {pickedForUs && <button type="button" onClick={pickForUs} className={button}>Nog een keer</button>}
                 <button type="button" onClick={() => onToggleWatchlist(activeMovie)} className={button}>{myWatchlist.some((movie) => movie.id === activeMovie.id) ? '✓ In watchlist' : '+ Watchlist'}</button>
                 <button type="button" onClick={() => onSelectMovieSpotlight(activeMovie.id)} className="px-2 py-2 text-sm font-semibold text-sky-100 hover:underline">Open in FilmMatch</button>
                 <button type="button" onClick={closeFilm} className="px-2 py-2 text-sm font-semibold text-sky-100 hover:underline">Terug naar films</button>

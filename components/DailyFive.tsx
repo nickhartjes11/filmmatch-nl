@@ -4,6 +4,7 @@ import Image from 'next/image';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { describeLearning, type DailyFiveAction, type DailyFiveState } from '../lib/filmmatch/dailyFive';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
+import Icon from './Icon';
 import StreamingLogo from './StreamingLogo';
 import type { Movie } from './types';
 
@@ -32,7 +33,7 @@ export function DailyFiveBanner({ remaining, total, onStart, onDismiss }: DailyF
   const started = remaining < total;
   return (
     <div role="status" className="flex items-center gap-3 rounded-2xl border border-rose-300/25 bg-gradient-to-r from-rose-500/15 to-sky-500/10 py-2 pl-4 pr-2 text-sm text-sky-50">
-      <span aria-hidden="true" className="text-xl leading-none">🎯</span>
+      <Icon name="target" className="h-6 w-6 text-rose-300" />
       <button type="button" onClick={onStart} className="min-w-0 flex-1 py-1 text-left">
         <strong className="block text-white">Verbeter je FilmMatch</strong>
         <span className="text-sky-100/85">{started ? `Nog ${remaining} van je 5 films van vandaag` : `Je ${total} films van vandaag staan klaar`}</span>
@@ -130,7 +131,7 @@ export function DailyFiveSheet({ state, onAction, onUndoReject, onClose, matchPr
         className="max-h-[100dvh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-sky-200/25 bg-[#21445e] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-sky-50 shadow-2xl sm:rounded-3xl"
       >
         <div className="mb-4 flex items-center gap-3">
-          <h2 id="daily-five-title" className="flex-1 text-base font-black text-white">🎯 Jouw 5 van vandaag</h2>
+          <h2 id="daily-five-title" className="flex flex-1 items-center gap-2 text-base font-black text-white"><Icon name="target" className="h-5 w-5 text-rose-300" />Jouw 5 van vandaag</h2>
           <DailyFiveDots state={state} />
           <button ref={closeButton} type="button" onClick={onClose} aria-label="Sluiten" className="flex h-9 w-9 items-center justify-center rounded-full text-sky-100 transition hover:bg-white/10">✕</button>
         </div>
@@ -157,7 +158,7 @@ export function DailyFiveSheet({ state, onAction, onUndoReject, onClose, matchPr
                     {movie.rating_source === 'IMDb'
                       ? <span className="rounded bg-[#f5c518] px-1 text-[10px] font-black text-black">IMDb</span>
                       : <span aria-hidden="true">⭐</span>}
-                    {movie.rating}
+                    {String(movie.rating).replace('.', ',')}
                   </span>
                 )}
                 {providers.map((item) => (
@@ -177,8 +178,8 @@ export function DailyFiveSheet({ state, onAction, onUndoReject, onClose, matchPr
 
             {isNew && !alreadySeen && (
               <div className="grid grid-cols-2 gap-3">
-                <button type="button" onClick={() => act('reject')} className="rounded-full border border-sky-200/25 bg-[#173553] px-3 py-3 text-sm font-bold text-sky-50 transition hover:bg-sky-200/15">👎 Niks voor mij</button>
-                <button type="button" onClick={() => act('watchlist')} className="rounded-full bg-rose-500 px-3 py-3 text-sm font-bold text-white transition hover:bg-rose-400">🔖 Wil ik zien</button>
+                <button type="button" onClick={() => act('reject')} className="rounded-full border border-sky-200/25 bg-[#173553] px-3 py-3 text-sm font-bold text-sky-50 transition hover:bg-sky-200/15">Niks voor mij</button>
+                <button type="button" onClick={() => act('watchlist')} className="inline-flex items-center justify-center gap-2 rounded-full bg-rose-500 px-3 py-3 text-sm font-bold text-white transition hover:bg-rose-400"><Icon name="bookmark" className="h-4 w-4" />Wil ik zien</button>
               </div>
             )}
 
@@ -231,8 +232,8 @@ export function DailyFiveSheet({ state, onAction, onUndoReject, onClose, matchPr
                   {alreadySeen ? '‹ Toch niet gezien' : 'Al gezien'}
                 </button>
               ) : (
-                <button type="button" onClick={() => act('watchlist')} className="rounded-full border border-sky-200/25 px-4 py-2.5 text-sm font-bold text-sky-50 transition hover:bg-sky-200/15">
-                  🔖 Wil ik zien
+                <button type="button" onClick={() => act('watchlist')} className="inline-flex items-center gap-2 rounded-full border border-sky-200/25 px-4 py-2.5 text-sm font-bold text-sky-50 transition hover:bg-sky-200/15">
+                  <Icon name="bookmark" className="h-4 w-4" />Wil ik zien
                 </button>
               )}
               <button type="button" onClick={() => act('skip')} className="rounded-full px-4 py-2.5 text-sm font-semibold text-sky-100/85 transition hover:bg-white/10 hover:text-white">

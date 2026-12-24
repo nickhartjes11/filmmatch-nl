@@ -10,7 +10,6 @@ import { isFeatureFilm } from '../lib/featureFilms';
 import type { DiscoveryMode, LibraryView, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { diversifyRanking, pickDiverseSeeds } from '../lib/recommendations/diversity';
-import { filmRuntimeLabel, formatFilmLanguage } from './filmRuntime';
 import { CHRISTMAS_MOVIE_IDS, CHRISTMAS_PAGE_SIZE, isChristmasWeek } from '../lib/christmas';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
@@ -157,24 +156,14 @@ function userRatingColors(rating?: number): string {
   return 'bg-amber-300 text-slate-950 hover:bg-amber-200';
 }
 
-function RatingBadge({ rating, source, large = false }: { rating?: string | null; source?: Movie['rating_source']; large?: boolean }) {
+function RatingBadge({ rating, source }: { rating?: string | null; source?: Movie['rating_source'] }) {
   if (!rating || source !== 'IMDb') return null;
-
-  if (large) {
-    return (
-      <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/15 bg-[#10283e]/95 py-1 pl-1.5 pr-2.5 shadow-md backdrop-blur-md">
-        <span className="rounded-sm bg-[#f5c518] px-1 text-[10px] font-black leading-4 text-black">IMDb</span>
-        <span className="text-sm font-black text-white">{String(rating).replace('.', ',')}</span>
-      </span>
-    );
-  }
-
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
       <span className="rounded-[3px] bg-[#f5c518] px-1 text-[9px] font-black leading-[14px] text-black">
         IMDb
       </span>
-      <span className="text-xs font-bold text-amber-100">{rating}</span>
+      <span className="text-xs font-bold text-amber-100">{String(rating).replace('.', ',')}</span>
     </span>
   );
 }
@@ -217,14 +206,16 @@ export function MovieCard({
   );
 
   return (
-    <article className={`fm-movie-card group relative isolate aspect-[2/3] overflow-hidden rounded-[1.25rem] bg-[#244967] shadow-[0_18px_30px_-16px_rgba(0,0,0,.7)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_26px_40px_-16px_rgba(0,0,0,.8)] focus-within:ring-2 focus-within:ring-sky-300 motion-reduce:transform-none ${railCard ? 'w-[140px] shrink-0 snap-start sm:w-[196px] lg:w-[212px]' : 'w-full'}`}>
+    <article className={`fm-movie-card group relative flex flex-col ${railCard ? 'w-[140px] shrink-0 snap-start sm:w-[196px] lg:w-[212px]' : 'w-full'}`}>
+      {/* Knop over de hele kaart (poster en tekst); de losse knopjes liggen erboven. */}
       <button
         type="button"
         onClick={() => onSelectMovie(movie)}
-        title={`Toon ${movie.title} bovenaan`}
+        title={movie.title}
         aria-label={`Toon ${movie.title} als uitgelichte poster`}
-        className="absolute inset-0 block h-full w-full text-left focus-visible:outline-none"
-      >
+        className="absolute inset-0 z-[1] block h-full w-full rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300"
+      />
+      <div className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-[#244967] shadow-[0_16px_28px_-16px_rgba(0,0,0,.75)] ring-1 ring-inset ring-white/10 transition duration-300 group-hover:shadow-[0_24px_36px_-14px_rgba(0,0,0,.85)]">
         {hasValidPoster ? (
           <img
             src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`}
@@ -233,18 +224,15 @@ export function MovieCard({
             decoding="async"
             draggable={false}
             onError={() => setImageError(true)}
-            className={`h-full w-full object-cover transition duration-500 group-hover:scale-105 group-focus-within:scale-105 motion-reduce:transform-none ${unavailable ? 'opacity-40 grayscale' : ''}`}
+            className={`h-full w-full object-cover transition duration-500 group-hover:scale-[1.04] motion-reduce:transform-none ${unavailable ? 'opacity-40 grayscale' : ''}`}
           />
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#172f50] via-[#10213b] to-[#081222] p-3 pb-28 text-center">
+          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#172f50] via-[#10213b] to-[#081222] p-3 text-center">
             <span className="mb-1 text-2xl opacity-40" aria-hidden="true">🎬</span>
             <span className="line-clamp-2 text-xs font-bold leading-tight text-sky-100/80">{movie.title}</span>
           </div>
         )}
-      </button>
-
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,rgba(19,44,70,.98)_0%,rgba(19,44,70,.85)_20%,rgba(19,44,70,.3)_40%,transparent_58%)]" />
-      <div className="pointer-events-none absolute inset-x-2 top-2">
+      <div className="pointer-events-none absolute inset-x-2 top-2 z-[2]">
         {/* Matchscore en IMDb altijd naast elkaar, ook op een smal mobiel kaartje. */}
         <div className="flex flex-nowrap items-start justify-between gap-1">
           {variant === 'friend' ? (
@@ -277,11 +265,6 @@ export function MovieCard({
           ) : showMatchScore && <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-extrabold leading-none shadow-md sm:px-2.5 sm:text-xs ${matchBand === 'strong' ? 'bg-emerald-400 text-emerald-950' : matchBand === 'medium' ? 'bg-amber-300 text-amber-950' : 'bg-rose-400 text-rose-950'}`}>
             {matchScore}%<span className="max-[480px]:hidden"> match</span>
           </span>}
-          {variant === 'watched' && movie.rating && movie.rating_source === 'IMDb' && (
-            <div className="ml-auto">
-              <RatingBadge rating={movie.rating} source={movie.rating_source} large />
-            </div>
-          )}
         </div>
 
         {/* Knoppen rechtsboven; bij Gezien staan ze onder het cijfer. */}
@@ -333,10 +316,16 @@ export function MovieCard({
         </div>
       </div>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 space-y-2 p-3 sm:p-3.5">
+      {(releaseLabel || friendNote || unavailable) && (
+      <div className="pointer-events-none absolute inset-x-2 bottom-2 flex flex-col items-start gap-1.5">
         {releaseLabel && (
           <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold shadow-md ${releaseLabel.tone === 'new' ? 'bg-rose-500 text-white' : 'bg-sky-200 text-[#10283e]'}`}>
             {releaseLabel.text}
+          </span>
+        )}
+        {unavailable && (
+          <span className="max-w-full rounded-lg bg-[#0b1d30]/85 px-2 py-1 text-[11px] font-semibold leading-tight text-amber-200 shadow-md">
+            {movie.watch_note || 'Niet op jouw diensten'}
           </span>
         )}
         {friendNote && (
@@ -345,34 +334,33 @@ export function MovieCard({
             <span className="truncate">{friendNote.name}{friendNote.others > 0 ? <span className="text-sky-100/70"> +{friendNote.others}</span> : null}</span>
           </span>
         )}
-        <h3 className="line-clamp-2 text-sm font-bold leading-snug tracking-[-0.01em] text-white drop-shadow-md sm:text-[0.9375rem]" title={movie.title}>{movie.title}</h3>
-        <div className={`flex flex-wrap items-center gap-x-1.5 gap-y-1 ${railCard ? 'text-[11px]' : 'text-xs'} text-sky-100/85`}>
-          <span>{[movie.release_date?.split('-')[0], movie.genres?.slice(0, 2).join(', ') || 'Film', filmRuntimeLabel(movie), formatFilmLanguage(movie.original_language)].filter(Boolean).join(' · ')}</span>
-        </div>
-        <div className={`flex ${railCard ? 'min-h-5' : 'min-h-7'} flex-wrap items-center gap-1.5`}>
+      </div>
+      )}
+      </div>
+
+      <div className="pointer-events-none flex flex-1 flex-col gap-1 px-0.5 pt-2.5">
+        <h3 className="truncate text-sm font-bold leading-snug tracking-[-0.01em] text-white sm:text-[0.9375rem]">{movie.title}</h3>
+        <div className="flex min-h-5 items-center gap-1.5 text-xs text-sky-100/75">
           {movie.providers?.slice(0, 2).map((provider) => (
-            <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className={`${railCard ? 'h-5 w-5' : 'h-7 w-7'} rounded-full shadow-sm ring-[1.5px] ring-[#132c46]`} />
+            <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className="h-5 w-5 rounded-md" />
           ))}
-          {variant !== 'watched' && movie.rating && movie.rating_source === 'IMDb' && (
-            <span className={variant === 'watchlist' ? 'pl-0.5' : 'ml-auto'}>
-              <RatingBadge rating={movie.rating} source={movie.rating_source} />
-            </span>
-          )}
-          {showWatchedBadge && isWatched && <span className="ml-auto text-[9px] font-semibold text-emerald-200">Gezien</span>}
-          {variant === 'watchlist' && onToggleWatched && (
-            <button
-              type="button"
-              onClick={() => onToggleWatched(movie)}
-              aria-label={`Markeer ${movie.title} als gezien`}
-              className="pointer-events-auto ml-auto inline-flex items-center gap-1 rounded-full bg-emerald-400 px-2.5 py-1 text-[11px] font-bold text-slate-950 shadow-md transition hover:bg-emerald-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
-            >
-              <span aria-hidden="true">✓</span> Gezien
-            </button>
-          )}
+          <span className="tabular-nums">{movie.release_date?.split('-')[0]}</span>
+          <span className="ml-auto"><RatingBadge rating={movie.rating} source={movie.rating_source} /></span>
         </div>
-        {unavailable && <p className="text-xs font-semibold text-amber-200">{movie.watch_note || 'Niet op jouw diensten'}</p>}
+        {showWatchedBadge && isWatched && <span className="text-xs font-semibold text-emerald-200">Gezien</span>}
+        {variant === 'watchlist' && onToggleWatched && (
+          <button
+            type="button"
+            onClick={() => onToggleWatched(movie)}
+            aria-label={`Markeer ${movie.title} als gezien`}
+            className="pointer-events-auto relative z-[2] mt-1 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-emerald-400 hover:text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
+          >
+            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+            Gezien
+          </button>
+        )}
         {variant !== 'watched' && highlightUserRating && onEditRating && (isWatched || userRating !== undefined) && (
-          <div className="pointer-events-auto rounded-lg bg-[#173553]/65 p-1.5 backdrop-blur-md">
+          <div className="pointer-events-auto relative z-[2] rounded-lg bg-[#173553]/65 p-1.5 backdrop-blur-md">
             <MovieRatingControl rating={userRating} onEdit={() => onEditRating(movie)} prominent={highlightUserRating} />
           </div>
         )}
@@ -960,7 +948,7 @@ export default function MovieGrid({
           {section === movieSections[0] && sectionAction}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-4">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-x-4">
         {section.movies.map((movie) => (
           <MovieCard
             key={movie.id}

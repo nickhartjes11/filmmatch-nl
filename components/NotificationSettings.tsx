@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { readDeviceState, turnOnNotifications, type DeviceState } from '../lib/push/device';
 import { useInstallApp, IosInstallDialog } from './InstallApp';
+import Icon from './Icon';
 
 // Meldingen aanzetten op dit toestel en kiezen welke soorten je wilt.
 
@@ -87,14 +88,14 @@ export default function NotificationSettings({ className = '' }: { className?: s
   };
 
   const options: Array<{ key: 'notify_friends' | 'notify_watchlist'; label: string; hint: string }> = [
-    { key: 'notify_friends', label: '👋 Vrienden', hint: 'Nieuwe vriendverzoeken en geaccepteerde verzoeken' },
-    { key: 'notify_watchlist', label: '🍿 Watchlist', hint: 'Een film van je watchlist staat nu op jouw dienst' },
+    { key: 'notify_friends', label: 'Vrienden', hint: 'Nieuwe vriendverzoeken en geaccepteerde verzoeken' },
+    { key: 'notify_watchlist', label: 'Watchlist', hint: 'Een film van je watchlist staat nu op jouw dienst' },
   ];
 
   return (
     <section aria-labelledby="notifications-title" className={className}>
       <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#102d46] text-xl">🔔</span>
+        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#102d46] text-rose-300"><Icon name="bell" className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
           <h2 id="notifications-title" className="text-base font-black tracking-tight">Meldingen</h2>
           <p className="text-sm leading-snug text-sky-100/80">{deviceText[device]}</p>

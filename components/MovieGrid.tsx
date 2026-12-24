@@ -472,7 +472,7 @@ function MovieRail({
         role="region"
         aria-label={`Filmrij: ${title}`}
         onClickCapture={handleClickCapture}
-        className="flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-1 pb-4 pt-2 sm:gap-4 [overflow-anchor:none] [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin]"
+        className="flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-1 pb-4 pt-2 max-sm:-mx-4 max-sm:scroll-px-4 max-sm:px-4 sm:gap-4 [overflow-anchor:none] [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin]"
       >
         {movies.map((movie) => (
           <MovieCard
@@ -559,7 +559,7 @@ export default function MovieGrid({
       .slice(0, 3);
   }, [recentlyWatchedMovies, ratings]);
 
-  // Bron voor de rij 'Omdat je … gaf/leuk vond' (één rij, om de pagina kort te houden): eerst bekeken films met een goed cijfer,
+  // Bron voor de rij 'Meer zoals …' (één rij, om de pagina kort te houden): eerst bekeken films met een goed cijfer,
   // daarna films die je een hartje gaf. Nooit een film die je nog niet kent.
   const similarSourceMovies = useMemo(() => {
     const seenIds = new Set<number>();
@@ -588,9 +588,7 @@ export default function MovieGrid({
 
   const similarRailRequests: DynamicMovieRailRequest[] = similarSourceMovies.map((movie) => ({
     key: 'similar:' + movie.id + ':' + railFilterKey,
-    title: typeof ratings[movie.id] === 'number'
-      ? `Omdat je ${movie.title} een ${String(ratings[movie.id]).replace('.', ',')} gaf`
-      : `Omdat je ${movie.title} leuk vond`,
+    title: `Meer zoals ${movie.title}`,
     parameter: 'similarTo',
     value: String(movie.id),
     excludedMovieId: movie.id,
@@ -812,7 +810,7 @@ export default function MovieGrid({
     });
 
     return (
-      <div className="min-w-0 space-y-10 rounded-2xl bg-transparent p-3 text-slate-100 sm:p-5 lg:space-y-12 lg:p-6">
+      <div className="min-w-0 space-y-10 rounded-2xl bg-transparent py-3 text-slate-100 sm:p-5 lg:space-y-12 lg:p-6">
         {hidden.key === storageKey && hidden.last !== null && (
           <div role="status" className="flex items-center gap-3 text-xs text-sky-100/85">
             <span>Film verborgen</span>
@@ -846,7 +844,7 @@ export default function MovieGrid({
                   <h2 className="text-xl font-extrabold tracking-[-0.025em] text-white md:text-2xl">{rail.title}</h2>
                   {rail.headerAction}
                 </div>
-                <div className="flex gap-3 overflow-hidden py-1">
+                <div className="flex gap-3 overflow-hidden py-1 max-sm:-mr-4">
                   {[1, 2, 3, 4, 5].map((skeletonId) => (
                     <div
                       key={skeletonId}

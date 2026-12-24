@@ -20,6 +20,7 @@ import type { DiscoveryMode, FriendActivityItem, LibraryView, Movie, MovieRating
 import FriendPicksRail from '../components/FriendPicksRail';
 import { InstallAppBanner } from '../components/InstallApp';
 import LocalRegistrationPreview from '../components/LocalRegistrationPreview';
+import NotificationPrompt from '../components/NotificationPrompt';
 import PersonHeader from '../components/PersonHeader';
 import { LibraryBanner, LibrarySortControls } from '../components/LibraryBanner';
 import { useFriendRatings } from '../lib/friends/useFriendData';
@@ -1014,6 +1015,9 @@ function FilmMatchApp() {
     setSelectedPlatforms((prev) => (prev.includes(name) ? prev.filter((p) => p !== name) : [...prev, name]));
   };
 
+  // Telt bewaarde films in dit bezoek; bij elke nieuwe mag de vraag om meldingen verschijnen.
+  const [watchlistSaves, setWatchlistSaves] = useState(0);
+
   const toggleWatchlist = async (movie: Movie) => {
     const isSaved = library.watchlist.some((m) => m.id === movie.id);
     setLibrary((prev) => ({
@@ -1031,6 +1035,7 @@ function FilmMatchApp() {
     } else {
       await supabase.from('user_watched').delete().match({ user_id: authUserId, movie_id: movie.id });
       await supabase.from('user_watchlist').upsert({ user_id: authUserId, movie_id: movie.id, movie_data: movie, created_at: new Date().toISOString() });
+      setWatchlistSaves((count) => count + 1);
     }
   };
 
@@ -1573,6 +1578,7 @@ function FilmMatchApp() {
         </main>
       </div>
 
+      {authUserId && <NotificationPrompt request={watchlistSaves} userId={authUserId} />}
       {dailyFiveOpen && dailyFive.state && (
         <DailyFiveSheet
           state={dailyFive.state}

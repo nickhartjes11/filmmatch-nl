@@ -2,44 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
+import { readDeviceState, turnOnNotifications, type DeviceState } from '../lib/push/device';
 import { useInstallApp, IosInstallDialog } from './InstallApp';
 
 // Meldingen aanzetten op dit toestel en kiezen welke soorten je wilt.
 
-function base64ToBytes(base64: string): Uint8Array {
-  const padded = (base64 + '='.repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
-  const raw = atob(padded);
-  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
-}
-
-function sameKey(a: ArrayBuffer | null | undefined, b: Uint8Array): boolean {
-  if (!a) return false;
-  const bytes = new Uint8Array(a);
-  return bytes.length === b.length && bytes.every((value, index) => value === b[index]);
-}
-
-// Meldt dit toestel (opnieuw) aan bij de server. Zo blijft het werken na opnieuw inloggen,
-// als de server het toestel kwijt is of als de sleutel van de server is veranderd.
-async function syncSubscription(registration: ServiceWorkerRegistration): Promise<PushSubscription | null> {
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  let subscription = await registration.pushManager.getSubscription();
-  if (!subscription || !publicKey) return subscription;
-  try {
-    const key = base64ToBytes(publicKey);
-    if (!sameKey(subscription.options.applicationServerKey, key)) {
-      await subscription.unsubscribe();
-      subscription = await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key as BufferSource });
-    }
-    await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription }) });
-  } catch { /* volgende keer opnieuw */ }
-  return subscription;
-}
-
-type DeviceState = 'loading' | 'unsupported' | 'needs-install' | 'off' | 'on' | 'blocked';
-
 export default function NotificationSettings({ className = '' }: { className?: string }) {
   const { standalone, ios } = useInstallApp();
-  const [device, setDevice] = useState<DeviceState>('loading');
+  const [device, setDevice] = useState<DeviceState | 'loading'>('loading');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [showIos, setShowIos] = useState(false);
@@ -49,15 +19,8 @@ export default function NotificationSettings({ className = '' }: { className?: s
   useEffect(() => {
     let active = true;
     void (async () => {
-      const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-      if (!supported) {
-        if (active) setDevice(ios && !standalone ? 'needs-install' : 'unsupported');
-        return;
-      }
-      if (Notification.permission === 'denied') { if (active) setDevice('blocked'); return; }
-      const registration = await navigator.serviceWorker.getRegistration();
-      const subscription = registration && Notification.permission === 'granted' ? await syncSubscription(registration) : null;
-      if (active) setDevice(subscription ? 'on' : 'off');
+      const state = await readDeviceState({ ios, standalone });
+      if (active) setDevice(state);
     })();
     return () => { active = false; };
   }, [ios, standalone]);
@@ -79,18 +42,7 @@ export default function NotificationSettings({ className = '' }: { className?: s
     if (!publicKey) { setMessage('Meldingen zijn nog niet ingesteld op de server.'); return; }
     setBusy(true);
     try {
-      const permission = await Notification.requestPermission();
-      if (permission !== 'granted') {
-        setDevice(permission === 'denied' ? 'blocked' : 'off');
-        return;
-      }
-      const registration = await navigator.serviceWorker.register('/sw.js');
-      await navigator.serviceWorker.ready;
-      const subscription = await registration.pushManager.getSubscription()
-        ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64ToBytes(publicKey) as BufferSource });
-      const response = await fetch('/api/push/subscribe', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ subscription }) });
-      if (!response.ok) throw new Error();
-      setDevice('on');
+      setDevice(await turnOnNotifications(publicKey));
     } catch {
       setMessage('Meldingen aanzetten is niet gelukt. Probeer het opnieuw.');
     } finally {
@@ -126,7 +78,7 @@ export default function NotificationSettings({ className = '' }: { className?: s
 
   if (device === 'loading') return null;
 
-  const deviceText: Record<Exclude<DeviceState, 'loading'>, string> = {
+  const deviceText: Record<DeviceState, string> = {
     'unsupported': 'Deze browser ondersteunt geen meldingen. Gebruik FilmMatch als app op je telefoon.',
     'needs-install': 'Op iPhone werken meldingen alleen als FilmMatch op je beginscherm staat.',
     'off': 'Seintje bij vriendverzoeken en als een watchlist-film op jouw dienst komt.',

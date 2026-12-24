@@ -165,7 +165,7 @@ body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-
 .fm-brand-accent { color: #fb7185; }
 .fm-brand-symbol { width: 36px; height: 36px; border-radius: 11px; font-size: 19px; background: linear-gradient(145deg,#fb7185,#e11d48); box-shadow: 0 6px 16px -6px rgba(244,63,94,.8); }
 .fm-nav-button { border-radius: 999px; font-size: 13px; }
-.fm-count { border-radius: 999px; padding: 1px 7px; background: #fb7185; color: #fff; font-size: 11px; font-weight: 700; }
+.fm-count { border-radius: 999px; padding: 1px 7px; background: #e11d48; color: #fff; font-size: 11px; font-weight: 700; }
 .fm-search-field input { border: 0; border-radius: 999px; background: rgba(12,32,52,.5); padding: 11px 36px 11px 38px; font-size: 13px; }
 .fm-search-field input::placeholder { color: #8fabc2; }
 .fm-search-icon { left: 14px; width: 16px; height: 16px; color: #8fabc2; }

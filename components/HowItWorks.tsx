@@ -56,6 +56,14 @@ export const QUESTIONS: Question[] = [
     ),
   },
   {
+    id: 'top-50',
+    emoji: '🏆',
+    question: 'Hoe werkt de FilmMatch Top 50?',
+    answer: (
+      <p>In de Top 50 staan de films met de beste cijfers van alle gebruikers samen. Een film heeft minstens twee stemmen en gemiddeld een 7 nodig, en films met meer stemmen wegen zwaarder. Je ziet alleen gemiddelden, nooit wie welk cijfer gaf.</p>
+    ),
+  },
+  {
     id: 'samen-kijken',
     emoji: '🍿',
     question: 'Hoe werkt Samen kijken?',

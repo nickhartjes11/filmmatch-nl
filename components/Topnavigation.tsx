@@ -25,6 +25,9 @@ export interface TopNavigationProps {
   profileActive: boolean;
   // Vragenpagina binnen de app.
   helpActive?: boolean;
+  // Ranglijst van alle gebruikers; zonder onOpenTop50 staat hij niet in het menu.
+  top50Active?: boolean;
+  onOpenTop50?: () => void;
   displayName: string;
   avatarId?: string | null;
   // Open vriendschapsverzoeken aan jou: rood bolletje bij Vrienden.
@@ -125,6 +128,8 @@ export default function TopNavigation({
   friendsActive,
   profileActive,
   helpActive = false,
+  top50Active = false,
+  onOpenTop50,
   displayName,
   avatarId,
   friendRequestCount = 0,
@@ -157,7 +162,7 @@ export default function TopNavigation({
   const root = useRef<HTMLElement>(null);
 
   const libraryActive =
-    !friendsActive && !profileActive && !helpActive;
+    !friendsActive && !profileActive && !helpActive && !top50Active;
 
   const navigate = (action: () => void) => {
     setMenuOpen(false);
@@ -227,6 +232,12 @@ export default function TopNavigation({
       active: libraryActive && libraryView === 'cinema',
       action: () => onNavigate('cinema'),
     },
+    ...(onOpenTop50 ? [{
+      label: 'Top 50',
+      icon: 'trophy' as const,
+      active: top50Active,
+      action: onOpenTop50,
+    }] : []),
     {
       label: 'Instellingen',
       icon: 'settings',

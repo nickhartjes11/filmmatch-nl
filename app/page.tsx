@@ -11,6 +11,8 @@ import DashboardHeader from '../components/DashboardHeader';
 import FriendActivityPage from '../components/FriendActivityPage';
 import WatchTogetherPage from '../components/WatchTogetherPage';
 import FriendsTabs from '../components/FriendsTabs';
+import Top50Page from '../components/Top50Page';
+import { useTopMovies } from '../lib/top50/useTopMovies';
 import ChatDialog from '../components/ChatDialog';
 import ChatList from '../components/ChatList';
 import { chatKey, readChatTarget, type ChatTarget } from '../lib/chat/chat';
@@ -198,6 +200,8 @@ function FilmMatchApp() {
   // Gesprekken met vrienden, en welk gesprek nu open is.
   const chatState = useChats(authUserId);
   const refreshChats = chatState.refresh;
+  // FilmMatch Top 50: de best beoordeelde films van alle gebruikers.
+  const top50 = useTopMovies(authUserId);
   const [chatTarget, setChatTarget] = useState<ChatTarget | null>(null);
   const chatSentRef = useRef(false);
   const [notificationTopic, setNotificationTopic] = useState<'watchlist' | 'chat'>('watchlist');
@@ -1315,6 +1319,8 @@ function FilmMatchApp() {
         friendsActive={showFriendsTabs}
         profileActive={currentView === 'profile'}
         helpActive={currentView === 'help'}
+        top50Active={currentView === 'top50'}
+        onOpenTop50={top50.available ? () => { navigateToView('top50'); void top50.refresh(); } : undefined}
         onOpenHelp={() => openHelp()}
         displayName={displayName}
         avatarId={avatarId}
@@ -1405,7 +1411,7 @@ function FilmMatchApp() {
               onDismiss={dailyFive.dismissBanner}
             />
           )}
-          {currentView !== 'profile' && currentView !== 'help' && libraryView === 'discover' && <InstallAppBanner />}
+          {currentView !== 'profile' && currentView !== 'help' && currentView !== 'top50' && libraryView === 'discover' && <InstallAppBanner />}
           {showFriendsTabs && (
             <FriendsTabs
               active={currentView === 'watch-together' || currentView === 'chats' ? currentView : 'friends'}
@@ -1473,6 +1479,19 @@ function FilmMatchApp() {
               favoriteFilmTitles={[...new Set([...onboardingChoices, ...savedTasteMovies].filter((movie) => selectedFavorites.includes(movie.id)).map((movie) => movie.title))]}
               profileFriendCount={friendsList.length}
               watchedCredits={tasteMovieMetadata}
+            />
+          ) : currentView === 'top50' ? (
+            <Top50Page
+              ranking={top50.movies}
+              allMovies={movies}
+              watchedIds={library.watched.map((m) => m.id)}
+              watchlistIds={library.watchlist.map((m) => m.id)}
+              myRatings={ratingsByMovieId}
+              matchPreferences={matchPreferences}
+              selectedPlatforms={selectedPlatforms}
+              onToggleWatchlist={toggleWatchlist}
+              onToggleWatched={openMovieRating}
+              onSelectPerson={handleSelectPerson}
             />
           ) : currentView === 'chats' ? (
             <ChatList

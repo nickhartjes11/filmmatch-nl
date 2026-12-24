@@ -147,6 +147,9 @@ export default function HeroSpotlight({
   const trailerButtonRef = useRef<HTMLButtonElement>(null);
   const trailerDialogRef = useRef<HTMLDivElement>(null);
   const [tipIndex, setTipIndex] = useState(0);
+  // Volgorde van de tips vanaf het moment dat je bladert of een tip bewaart: bewaren verandert je matchscores,
+  // en zonder vaste volgorde zou er dan ineens een andere film staan.
+  const [fixedTips, setFixedTips] = useState<EditorialTip[] | null>(null);
   const [editorialMovies, setEditorialMovies] = useState<Record<number, Movie> | null>(null);
   const [trailerKey, setTrailerKey] = useState<string | null>(null);
   const [loadingTrailer, setLoadingTrailer] = useState(false);
@@ -178,6 +181,7 @@ export default function HeroSpotlight({
   const availableTips = (() => {
     const loaded = ({ tmdbId }: EditorialTip) => Boolean(editorialMovies?.[tmdbId]);
     const cinema = CINEMA_TIPS.filter(loaded);
+    if (fixedTips) return [...fixedTips, ...cinema.filter((tip) => !fixedTips.includes(tip))];
     if (!isChristmasWeek()) return [...MONTHLY_TIPS.filter(loaded), ...cinema];
     // Kersttips: liefst op jouw diensten en nog niet gezien, daarna de beste matchscore.
     const christmas = CHRISTMAS_TIPS
@@ -326,14 +330,20 @@ export default function HeroSpotlight({
 
   const matchBand = matchScore === null ? null : getMatchColorBand(matchScore);
 
-  const handlePrevTip = () => {
+  // Ook niet meer vanzelf doorbladeren: anders schuift de tip weg terwijl je een cijfer geeft.
+  const keepTipOrder = () => {
+    setFixedTips(availableTips);
     setUserPausedTips(true);
+  };
+
+  const handlePrevTip = () => {
+    keepTipOrder();
     setShowFullOverview(false);
     setTipIndex((current) => (current + tipCount - 1) % tipCount);
   };
 
   const handleNextTip = () => {
-    setUserPausedTips(true);
+    keepTipOrder();
     setShowFullOverview(false);
     setTipIndex((current) => (current + 1) % tipCount);
   };
@@ -346,7 +356,7 @@ export default function HeroSpotlight({
 
   return (
     <>
-      <section aria-label="Film in de spotlight" className="fm-hero relative isolate overflow-hidden rounded-[2rem] bg-[#21476a] text-white shadow-[0_30px_60px_-20px_rgba(0,0,0,.55)] p-5 sm:p-7 lg:p-10">
+      <section aria-label="Film in de spotlight" data-still={Boolean(displayedMovie.backdrop_path)} className="fm-hero relative isolate overflow-hidden rounded-[2rem] bg-[#21476a] text-white shadow-[0_30px_60px_-20px_rgba(0,0,0,.55)] p-5 sm:p-7 lg:p-10">
         {backdropSrc && (
           <div className="fm-hero-backdrop pointer-events-none absolute inset-0 -z-10 opacity-90">
             <Image
@@ -385,7 +395,7 @@ export default function HeroSpotlight({
             {!isSelectedByUser && activeTipMovie && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <p className="text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Filmtips van {tipMonth}</p>
-                {tipCount > 1 && <div className="flex items-center rounded-full bg-white/10 px-0.5" role="group" aria-label="Maandtips bladeren">
+                {tipCount > 1 && <div className="fm-hero-pager flex items-center rounded-full bg-white/10 px-0.5" role="group" aria-label="Maandtips bladeren">
                   <button type="button" onClick={handlePrevTip} aria-label="Vorige tip" className="flex h-7 w-7 items-center justify-center rounded-full text-base text-sky-100 transition hover:bg-white/10 hover:text-white">‹</button>
                   <span className="min-w-8 text-center text-xs font-semibold tabular-nums text-sky-100" aria-live="polite">{tipIndex + 1} / {tipCount}</span>
                   <button type="button" onClick={handleNextTip} aria-label="Volgende tip" className="flex h-7 w-7 items-center justify-center rounded-full text-base text-sky-100 transition hover:bg-white/10 hover:text-white">›</button>
@@ -399,7 +409,7 @@ export default function HeroSpotlight({
             </h1>
 
             {/* Filminformatie */}
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-medium text-sky-100/85">
+            <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[0.8125rem] font-medium text-sky-100/85 sm:gap-x-2 sm:text-sm">
               {displayedMovie.release_date && (
                 <span>{displayedMovie.release_date.split('-')[0]}</span>
               )}
@@ -478,7 +488,7 @@ export default function HeroSpotlight({
             </div>
 
             {/* Match score, Rating & Streamingdiensten */}
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 sm:pt-1">
               {matchScore !== null && <span
                 className={`inline-flex items-center gap-2 rounded-full py-1 pl-1 pr-3.5 text-[0.8125rem] font-bold backdrop-blur-md ${
                   matchBand === 'strong'
@@ -503,7 +513,7 @@ export default function HeroSpotlight({
                   </span>
                   <span>{String(displayedMovie.rating).replace('.', ',')}</span>
                   {typeof displayedMovie.imdb_votes === 'number' && displayedMovie.imdb_votes > 0 && (
-                    <span className="font-medium text-sky-100/80">· {formatVotes(displayedMovie.imdb_votes)} stemmen</span>
+                    <span className="hidden font-medium text-sky-100/80 sm:inline">· {formatVotes(displayedMovie.imdb_votes)} stemmen</span>
                   )}
                   {typeof displayedMovie.imdb_votes === 'number' && displayedMovie.imdb_votes < FEW_VOTES && (
                     <span className="font-semibold text-amber-200" title="Dit cijfer kan de komende tijd nog flink veranderen">· nog weinig stemmen</span>
@@ -512,7 +522,7 @@ export default function HeroSpotlight({
               )}
 
               {displayedMovie.providers && displayedMovie.providers.length > 0 && (
-                <div className="flex items-center gap-1.5 pl-1">
+                <div className="flex items-center gap-1.5 sm:pl-1">
                   {displayedMovie.providers.slice(0, 4).map((provider) => (
                     <StreamingLogo
                       key={provider.provider_id}
@@ -552,15 +562,15 @@ export default function HeroSpotlight({
             )}
 
             {isSelectedByUser && onSelectMovie && (
-              <button type="button" onClick={() => onSelectMovie(undefined)} className="text-xs font-semibold text-sky-200 hover:text-white">← {backLabel ?? (friendActivity ? 'Terug naar Recent gekeken' : 'Terug naar de maandtips')}</button>
+              <button type="button" onClick={() => onSelectMovie(undefined)} className="justify-self-start text-xs font-semibold text-sky-200 hover:text-white">← {backLabel ?? (friendActivity ? 'Terug naar Recent gekeken' : 'Terug naar de maandtips')}</button>
             )}
 
             {/* Knoppen */}
-            <div className="flex flex-wrap items-center gap-3 pt-2">
+            <div className="grid grid-cols-2 gap-2.5 pt-1 sm:flex sm:gap-3 sm:pt-2 sm:flex-wrap sm:items-center">
               <button
                 onClick={() => trailerKey && setShowTrailerModal(true)}
                 disabled={!trailerKey || loadingTrailer}
-                ref={trailerButtonRef} type="button" className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-rose-500 px-6 py-3 text-[0.9375rem] font-bold text-white shadow-[0_14px_30px_-10px_rgba(244,63,94,.75)] transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-50"
+                ref={trailerButtonRef} type="button" className="col-span-2 inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-rose-500 px-6 py-3 text-[0.9375rem] font-bold text-white shadow-[0_14px_30px_-10px_rgba(244,63,94,.75)] transition hover:bg-rose-400 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" /></svg>
                 <span>{loadingTrailer ? 'Trailer laden…' : 'Bekijk trailer'}</span>
@@ -568,8 +578,8 @@ export default function HeroSpotlight({
 
               <button
                 type="button" aria-pressed={isWatchlisted}
-                onClick={() => onToggleWatchlist(displayedMovie)}
-                className={`inline-flex min-h-12 items-center gap-2 rounded-full px-5 py-3 text-[0.9375rem] font-bold backdrop-blur-md transition ${
+                onClick={() => { keepTipOrder(); onToggleWatchlist(displayedMovie); }}
+                className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-3 text-[0.9375rem] font-bold backdrop-blur-md transition ${
                   isWatchlisted
                     ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
                     : 'bg-white/10 text-white hover:bg-white/20'
@@ -581,15 +591,15 @@ export default function HeroSpotlight({
 
               <button
                 type="button" aria-pressed={isWatched}
-                onClick={() => onToggleWatched(displayedMovie)}
-                className={`inline-flex min-h-12 items-center gap-2 rounded-full px-5 py-3 text-[0.9375rem] font-bold backdrop-blur-md transition ${
+                onClick={() => { keepTipOrder(); onToggleWatched(displayedMovie); }}
+                className={`inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-5 py-3 text-[0.9375rem] font-bold backdrop-blur-md transition ${
                   isWatched
                     ? 'bg-emerald-400/20 text-emerald-200 hover:bg-emerald-400/30'
                     : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-                <span>{isWatched ? 'Gezien' : 'Markeer als gezien'}</span>
+                <span>{isWatched ? 'Gezien' : <><span className="hidden sm:inline">Markeer als gezien</span><span className="sm:hidden">Al gezien</span></>}</span>
               </button>
             </div>
           </div>
@@ -604,6 +614,19 @@ export default function HeroSpotlight({
         .fm-hero-info { display: contents; }
         .fm-hero-info > :global(*) { grid-column: 1 / -1; }
         .fm-hero-layout[data-poster="true"] .fm-hero-heading { grid-column: 2; grid-row: 1; align-self: center; }
+        /* Telefoon: de foto helder bovenaan, de poster half eroverheen met de titel ernaast, de rest eronder. */
+        @media (max-width: 639px) {
+          .fm-hero[data-still="true"] .fm-hero-backdrop { position: relative; inset: auto; z-index: -1; margin: -20px -20px 10px; aspect-ratio: 16 / 9; opacity: 1; --fade: linear-gradient(to bottom, #000 72%, transparent 100%); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
+          .fm-hero[data-still="true"] .fm-hero-backdrop :global(img) { object-position: center; }
+          .fm-hero[data-still="true"] .fm-hero-shade { display: none; }
+          /* Niet "relative", zodat het bladeren door de maandtips rechtsboven op de foto kan staan. */
+          .fm-hero-layout[data-still="true"] { position: static; gap: 12px 14px; }
+          .fm-hero-layout[data-still="true"][data-poster="true"] { grid-template-columns: 92px minmax(0, 1fr); }
+          .fm-hero-layout[data-still="true"] .fm-hero-poster { margin-top: -66px; }
+          .fm-hero-layout[data-still="true"] .fm-hero-poster-frame { border-radius: 12px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .16), 0 16px 28px -8px rgba(0, 0, 0, .75); }
+          .fm-hero-layout[data-still="true"][data-poster="true"] .fm-hero-heading { align-self: start; }
+          .fm-hero-layout[data-still="true"] .fm-hero-pager { position: absolute; top: 14px; right: 14px; background: rgba(11, 29, 48, .72); }
+        }
         @media (min-width: 640px) {
           .fm-hero-layout[data-poster="true"] { grid-template-columns: 112px minmax(0, 1fr); gap: 20px; }
         }

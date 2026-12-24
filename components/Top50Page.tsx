@@ -57,7 +57,6 @@ export default function Top50Page({
     ...movie,
     match_percentage: calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences),
   });
-  const votesText = (votes: number) => `${votes} stemmen`;
 
   const watchlistButton = (movie: Movie) => {
     const saved = watchlistIds.includes(movie.id);
@@ -85,25 +84,26 @@ export default function Top50Page({
     const movie = getMovie(item.movieId);
     const facts = movie ? [movie.release_date?.slice(0, 4), filmRuntimeLabel(movie), movie.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ') : '';
     return (
-      <li key={item.movieId} data-movie-id={item.movieId} className="group relative flex items-center gap-4 sm:gap-7">
+      <li key={item.movieId} data-movie-id={item.movieId} className="group relative flex items-center gap-4 sm:gap-7 xl:gap-12">
         {movie && <button type="button" onClick={() => open(movie)} aria-label={`Open ${movie.title}, nummer ${position}`} className="absolute inset-0 z-[1] rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300" />}
-        <span aria-hidden="true" className="hidden w-24 shrink-0 text-right text-7xl font-black tabular-nums leading-none tracking-[-0.06em] text-white sm:block">{position}</span>
-        <div className="aspect-[2/3] w-[140px] shrink-0 overflow-hidden rounded-2xl bg-[#244967] shadow-[0_16px_28px_-16px_rgba(0,0,0,.75)] sm:w-[200px] lg:w-[240px]">
+        <span aria-hidden="true" className="hidden w-24 shrink-0 text-center text-7xl font-black tabular-nums leading-none tracking-[-0.06em] text-white sm:block xl:w-40 xl:text-9xl">{position}</span>
+        <div className="aspect-[2/3] w-[140px] shrink-0 overflow-hidden rounded-2xl bg-[#244967] shadow-[0_16px_28px_-16px_rgba(0,0,0,.75)] sm:w-[200px] lg:w-[240px] xl:w-[300px]">
           {/* eslint-disable-next-line @next/next/no-img-element -- poster van TMDB, net als op de andere kaarten */}
           {movie?.poster_path && <img src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transform-none" />}
         </div>
         <div className="min-w-0 flex-1">
           <span aria-hidden="true" className="mb-2 block text-5xl font-black tabular-nums leading-none tracking-[-0.06em] text-white sm:hidden">{position}</span>
-          <h2 className="line-clamp-3 text-lg font-extrabold leading-tight tracking-[-0.02em] text-white sm:text-2xl lg:text-3xl">{movie?.title ?? 'Laden…'}</h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-sky-100/75 sm:text-sm">{facts}</p>
-          <p className="mt-2 flex flex-wrap items-baseline gap-x-2 text-xs text-sky-100/75 sm:mt-3 sm:text-sm">
-            <strong className="text-2xl font-black tabular-nums text-amber-300 sm:text-3xl">{formatRating(item.average)}</strong>
-            <span>{votesText(item.votes)}</span>
+          <h2 className="line-clamp-3 text-lg font-extrabold leading-tight tracking-[-0.02em] text-white sm:text-2xl lg:text-3xl xl:text-4xl">{movie?.title ?? 'Laden…'}</h2>
+          <p className="mt-1.5 text-xs leading-relaxed text-sky-100/75 sm:text-sm xl:text-base">{facts}</p>
+          <p className="mt-2 flex flex-wrap items-baseline gap-x-3 text-xs sm:mt-3 sm:text-sm">
+            <strong className="text-2xl font-black tabular-nums text-amber-300 sm:text-3xl xl:hidden">{formatRating(item.average)}</strong>
             {isSeen(item.movieId) && seenMark}
           </p>
-          {movie?.overview && <p className="mt-3 hidden max-w-[60ch] text-sm leading-relaxed text-sky-100/85 sm:line-clamp-3">{movie.overview}</p>}
+          {movie?.overview && <p className="mt-3 hidden max-w-[75ch] text-sm leading-relaxed text-sky-100/85 sm:line-clamp-3 xl:line-clamp-4 xl:text-base xl:leading-relaxed">{movie.overview}</p>}
           {movie && <div className="mt-3 sm:mt-4">{watchlistButton(movie)}</div>}
         </div>
+        {/* Op een breed scherm staat het cijfer groot aan de rechterkant. */}
+        <strong className="hidden w-44 shrink-0 text-center text-7xl font-black tabular-nums tracking-[-0.05em] text-amber-300 xl:block">{formatRating(item.average)}</strong>
       </li>
     );
   };
@@ -125,7 +125,7 @@ export default function Top50Page({
         />
       )}
 
-      <header className="mx-auto flex max-w-5xl flex-wrap items-end justify-between gap-x-8 gap-y-4">
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
           <h1 className="text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">FilmMatch Top 50</h1>
           <p className="mt-1 text-sm text-sky-100/85 sm:text-base">De favoriete films van alle FilmMatch-gebruikers samen.</p>
@@ -138,11 +138,11 @@ export default function Top50Page({
         </div>
       </header>
 
-      <ol ref={listRef} aria-label="Top 50" className="mx-auto max-w-5xl space-y-6 sm:space-y-9">
+      <ol ref={listRef} aria-label="Top 50" className="space-y-6 sm:space-y-9">
         {ranking.map((item, index) => row(item, index + 1))}
       </ol>
 
-      <p className="mx-auto max-w-5xl text-sm text-sky-100/75">
+      <p className="text-sm text-sky-100/75">
         {ranking.length < LIST_SIZE && `Nog ${LIST_SIZE - ranking.length} ${LIST_SIZE - ranking.length === 1 ? 'plek' : 'plekken'} vrij: geef films een cijfer en help de lijst vol te maken. `}
         Films met meer stemmen wegen zwaarder. Je ziet alleen gemiddelden, nooit wie welk cijfer gaf.
       </p>

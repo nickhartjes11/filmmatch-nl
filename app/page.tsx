@@ -49,7 +49,7 @@ function FilmMatchApp() {
   const [watchTogetherFriendId, setWatchTogetherFriendId] = useState('');
   const [viewHistory, setViewHistory] = useState<AppView[]>([]);
   // Welk tabblad het profiel moet tonen bij openen (tandwiel = Instellingen).
-  const [profileTabRequest, setProfileTabRequest] = useState<{ tab: 'overview' | 'taste' | 'settings'; id: number }>({ tab: 'overview', id: 0 });
+  const [profileTabRequest, setProfileTabRequest] = useState<{ tab: 'taste' | 'taste' | 'settings'; id: number }>({ tab: 'taste', id: 0 });
   const navigateToView = (view: AppView) => {
     if (view !== currentView) setViewHistory((history) => [...history, currentView]);
     setCurrentView(view);
@@ -1351,7 +1351,7 @@ function FilmMatchApp() {
           if (authUserId) void loadFriendsActivity(authUserId);
         }}
         onOpenProfile={() => {
-          setProfileTabRequest((request) => ({ tab: 'overview', id: request.id + 1 }));
+          setProfileTabRequest((request) => ({ tab: 'taste', id: request.id + 1 }));
           navigateToView('profile');
         }}
         onOpenSettings={() => {

@@ -660,7 +660,7 @@ export default function FriendActivityPage({
   const searchName = friendQuery.trim().toLocaleLowerCase('nl');
   const foundFriends = searchName ? sortedFriends.filter((friend) => friend.name.toLocaleLowerCase('nl').includes(searchName)) : sortedFriends;
 
-  // Eén rustige rij gezichten, zonder vakjes. Toevoegen staat vooraan, zodat je het ook op een telefoon meteen ziet.
+  // Eén rustige rij gezichten, zonder vakjes.
   const friendItem = 'group flex w-[4.75rem] flex-col items-center gap-2 rounded-2xl text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300 sm:w-24';
   const friendCards = (
     <section aria-label="Jouw vrienden" className="space-y-4">
@@ -675,14 +675,6 @@ export default function FriendActivityPage({
         />
       )}
       <ul className="-mx-4 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-2 pt-1.5 sm:mx-0 sm:gap-4 sm:px-1.5 [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin] max-sm:[scrollbar-width:none]">
-        {!searchName && (
-          <li className="shrink-0">
-            <button type="button" onClick={() => setAddOpen(true)} aria-label="Vriend toevoegen" className={friendItem}>
-              <span aria-hidden="true" className="flex h-14 w-14 items-center justify-center rounded-full bg-rose-500 text-3xl font-light leading-none text-white transition group-hover:bg-rose-400 sm:h-16 sm:w-16">+</span>
-              <span className="text-[0.8125rem] font-bold leading-tight text-white sm:text-sm">Toevoegen</span>
-            </button>
-          </li>
-        )}
         {foundFriends.map((friend) => {
           const insight = insights.get(friend.id);
           const match = insight?.tasteMatch ?? null;
@@ -844,8 +836,18 @@ export default function FriendActivityPage({
 
   return (
     <div className="space-y-8 pb-6 text-sky-50">
-      {/* De tabjes erboven zeggen al waar je bent; de kop is er alleen voor schermlezers. */}
-      <h1 className="sr-only">Vrienden</h1>
+      <header className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-r from-[#1d4a6e] via-[#173553] to-[#3b1d3f] px-5 py-5 sm:px-7">
+        <LibraryBannerArt src="/friends-cinema.png" />
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <div className="min-w-0">
+            <h1 className="text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">Vrienden</h1>
+            <p className="mt-1 text-sm text-sky-100/90">Ontdek wat je vrienden aanraden en hoe goed jullie smaak past.</p>
+          </div>
+          <button type="button" onClick={() => setAddOpen(true)} className={primaryButton}>
+            <span aria-hidden="true" className="text-base leading-none">+</span> Vriend toevoegen
+          </button>
+        </div>
+      </header>
 
       <RequestsBanner state={requestsState} />
 

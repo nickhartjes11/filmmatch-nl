@@ -217,6 +217,9 @@ export function MovieCard({
     !imageError
   );
 
+  const releaseYear = movie.release_date?.split('-')[0];
+  const runtimeLabel = hideProviders ? formatFilmRuntime(movie.runtime_minutes || movie.runtime, movie.id) : null;
+
   return (
     <article className={`fm-movie-card group relative flex flex-col ${railCard ? 'w-[140px] shrink-0 snap-start sm:w-[196px] lg:w-[212px]' : 'w-full'}`}>
       {/* Knop over de hele kaart (poster en tekst); de losse knopjes liggen erboven. */}
@@ -356,7 +359,11 @@ export function MovieCard({
           {!hideProviders && movie.providers?.slice(0, 2).map((provider) => (
             <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className="h-5 w-5 rounded-md" />
           ))}
-          <span className="tabular-nums">{movie.release_date?.split('-')[0]}</span>
+          {/* Zonder logo's is er plek voor de speelduur; op een telefoon komt die in plaats van het jaartal. */}
+          <span className="whitespace-nowrap tabular-nums">
+            {releaseYear && <span className={runtimeLabel ? 'max-sm:hidden' : ''}>{releaseYear}{runtimeLabel && ' · '}</span>}
+            {runtimeLabel}
+          </span>
           <span className="ml-auto"><RatingBadge rating={movie.rating} source={movie.rating_source} /></span>
         </div>
         {showWatchedBadge && isWatched && <span className="text-xs font-semibold text-emerald-200">Gezien</span>}

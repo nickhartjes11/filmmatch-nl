@@ -14,6 +14,7 @@ import {
   RECOMMEND_FROM,
 } from '../lib/friends/friendInsights';
 import { avatarGradient, formatRating, useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
+import Icon, { type IconName } from './Icon';
 import { MovieCard } from './MovieGrid';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
@@ -68,10 +69,10 @@ const panel = 'rounded-[1.75rem] bg-[#1b4163]/70 shadow-[0_20px_40px_-24px_rgba(
 
 type FriendRequest = { person_id: string; display_name: string; incoming: boolean };
 
-const STEPS = [
-  { emoji: '✉️', title: 'Nodig je vrienden uit', text: 'Deel je link via WhatsApp of zoek iemand op gebruikersnaam.' },
-  { emoji: '🎯', title: 'Ontdek jullie smaakmatch', text: 'Hoe meer films jullie allebei beoordelen, hoe beter je ziet of jullie smaak past.' },
-  { emoji: '🍿', title: 'Kijk wat zij aanraden', text: 'Zie welke films je vrienden goed vonden en die jij nog niet zag.' },
+const STEPS: Array<{ icon: IconName; title: string; text: string }> = [
+  { icon: 'mail', title: 'Nodig je vrienden uit', text: 'Deel je link via WhatsApp of zoek iemand op gebruikersnaam.' },
+  { icon: 'target', title: 'Ontdek jullie smaakmatch', text: 'Hoe meer films jullie allebei beoordelen, hoe beter je ziet of jullie smaak past.' },
+  { icon: 'screen', title: 'Kijk wat zij aanraden', text: 'Zie welke films je vrienden goed vonden en die jij nog niet zag.' },
 ];
 
 // Stuur de ander een pushmelding. Mislukt dit, dan merkt niemand er iets van.
@@ -601,12 +602,12 @@ export default function FriendActivityPage({
 
       {!friendsLoading && friendGridRows.length === 0 ? (
         <div role="status" className={`${panel} flex items-center gap-3 px-5 py-5 text-sm text-sky-100/90`}>
-          <span aria-hidden="true" className="text-3xl">{onlyUnseen ? '🏆' : '🍿'}</span>
+          <Icon name="film" className="h-7 w-7 text-rose-300" />
           <p>{onlyUnseen ? `Je hebt alles al gezien wat ${activeFriend.name} beoordeelde.` : `${activeFriend.name} heeft nog geen films beoordeeld.`}</p>
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-4 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
             {visibleGridRows.map((row) => {
               const movie = getMovie(row.movie_id);
               if (!movie) {
@@ -768,7 +769,7 @@ export default function FriendActivityPage({
         <p role="status" className="text-sm text-sky-100/80">Laden…</p>
       ) : feed.length === 0 ? (
         <div role="status" className={`${panel} flex items-center gap-3 px-5 py-5 text-sm text-sky-100/90`}>
-          <span aria-hidden="true" className="text-3xl">{onlyUnseen ? '🏆' : '🍿'}</span>
+          <Icon name="film" className="h-7 w-7 text-rose-300" />
           <p>{onlyUnseen ? 'Je hebt alles al gezien wat je vrienden beoordeelden.' : 'Zodra je vrienden films beoordelen, zie je die hier.'}</p>
         </div>
       ) : (
@@ -868,7 +869,7 @@ export default function FriendActivityPage({
           <ol className="grid gap-3 sm:grid-cols-3">
             {STEPS.map((step, index) => (
               <li key={step.title} className="rounded-[1.5rem] bg-[#10283e]/60 p-5">
-                <span aria-hidden="true" className="text-3xl">{step.emoji}</span>
+                <Icon name={step.icon} className="h-8 w-8 text-rose-300" />
                 <p className="mt-3 text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Stap {index + 1}</p>
                 <h3 className="mt-0.5 font-bold text-white">{step.title}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-sky-50/85">{step.text}</p>

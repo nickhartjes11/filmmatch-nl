@@ -105,8 +105,16 @@ export default function Top50Page({
     const movie = getMovie(item.movieId);
     const facts = movie ? [movie.release_date?.slice(0, 4), filmRuntimeLabel(movie), movie.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ') : '';
     return (
-      <li key={item.movieId} data-movie-id={item.movieId} className="group relative flex items-center gap-4 rounded-2xl sm:gap-6">
-        {movie && <button type="button" onClick={() => open(movie)} aria-label={`Open ${movie.title}, nummer ${position}`} className="absolute inset-0 z-[1] rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300" />}
+      <li key={item.movieId} data-movie-id={item.movieId} className="group relative isolate flex items-center gap-4 rounded-2xl sm:gap-6 sm:overflow-hidden sm:bg-[#0f2a41]/45 sm:py-4 sm:pl-3">
+        {/* Een scène uit de film, die naar links overloopt in de achtergrond. Op een telefoon is daar geen plek voor. */}
+        {movie?.backdrop_path && (
+          <div aria-hidden="true" className="absolute inset-y-0 right-0 -z-10 hidden w-[62%] sm:block">
+            {/* eslint-disable-next-line @next/next/no-img-element -- beeld van TMDB, net als de posters */}
+            <img src={`https://image.tmdb.org/t/p/w1280${movie.backdrop_path}`} alt="" loading="lazy" className="h-full w-full object-cover object-[center_25%] opacity-30 transition duration-700 [mask-image:linear-gradient(to_right,transparent,black_65%)] motion-reduce:transition-none xl:opacity-75 xl:group-hover:opacity-95" />
+            <div className="absolute inset-y-0 right-0 w-64 bg-gradient-to-l from-[#0b1d30]/85 to-transparent" />
+          </div>
+        )}
+        {movie && <button type="button" onClick={() => open(movie)} aria-label={`Open ${movie.title}, nummer ${position}`} className="absolute inset-0 z-[1] rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-300" />}
         <span aria-hidden="true" className="hidden w-16 shrink-0 text-center text-5xl font-black tabular-nums leading-none tracking-[-0.05em] text-white sm:block">{position}</span>
         <div className="aspect-[2/3] w-28 shrink-0 overflow-hidden rounded-xl bg-[#244967] shadow-[0_12px_20px_-12px_rgba(0,0,0,.7)] sm:w-36">
           {/* eslint-disable-next-line @next/next/no-img-element -- poster van TMDB, net als op de andere kaarten */}
@@ -119,7 +127,7 @@ export default function Top50Page({
           </div>
           <h2 className="line-clamp-2 text-[1.0625rem] font-extrabold leading-tight tracking-[-0.015em] text-white sm:text-2xl">{movie?.title ?? 'Laden…'}</h2>
           <p className="mt-0.5 text-xs leading-relaxed text-sky-100/75 sm:text-sm">{facts}</p>
-          {movie?.overview && <p className="mt-1.5 hidden max-w-[110ch] text-[0.9375rem] leading-normal text-sky-100/85 sm:line-clamp-2">{movie.overview}</p>}
+          {movie?.overview && <p className="mt-1.5 hidden max-w-[68ch] text-[0.9375rem] leading-normal text-sky-100/85 sm:line-clamp-3">{movie.overview}</p>}
           {/* Wat je al zag, hoeft niet meer op je watchlist. */}
           {movie && (
             <div className="mt-1.5 flex items-center justify-between gap-3 sm:mt-2 sm:justify-start sm:gap-4">
@@ -128,7 +136,7 @@ export default function Top50Page({
             </div>
           )}
         </div>
-        <strong className="hidden w-24 shrink-0 text-center text-5xl font-black tabular-nums tracking-[-0.04em] text-amber-300 sm:block">{formatRating(item.average)}</strong>
+        <strong className="hidden w-24 shrink-0 text-center text-5xl font-black tabular-nums tracking-[-0.04em] text-amber-300 [text-shadow:0_2px_14px_rgba(0,0,0,.6)] sm:mr-4 sm:block">{formatRating(item.average)}</strong>
       </li>
     );
   };

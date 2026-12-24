@@ -1,10 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import ChatBubble from './ChatBubble';
 import FilmAvatar from './FilmAvatar';
 import Icon from './Icon';
 import type { Movie } from './types';
-import { formatClock, formatDay, MAX_MESSAGE_LENGTH, type ChatMessage } from '../lib/chat/chat';
+import { formatClock, formatDay, groupReactions, MAX_MESSAGE_LENGTH, withMyReaction, type ChatMessage, type MessageReaction, type ReactionId } from '../lib/chat/chat';
 import { formatRating, useMovieMetadata } from '../lib/friends/useFriendData';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 
@@ -48,6 +49,9 @@ export default function ChatDialog({
   const movie = useMovieMetadata([movieId], allMovies)(movieId);
   const [messages, setMessages] = useState<ChatMessage[] | null>(null);
   const [pending, setPending] = useState<PendingMessage[]>([]);
+  // null zolang de database nog geen emoji's kent (message-reactions.sql).
+  const [reactions, setReactions] = useState<Record<number, MessageReaction[]> | null>(null);
+  const [pickerFor, setPickerFor] = useState<number | null>(null);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [menu, setMenu] = useState<'closed' | 'open' | 'delete' | 'block'>('closed');
@@ -58,13 +62,23 @@ export default function ChatDialog({
   const lastRead = useRef(0);
   const nextKey = useRef(1);
   const deleted = useRef(false);
+  // Telt je eigen emoji-wijzigingen, zodat een oudere keer verversen ze niet terugdraait.
+  const reactionRevision = useRef(0);
 
   const load = useCallback(async () => {
     const supabase = createSupabaseBrowserClient();
     if (!supabase) return;
     try {
-      const { data, error: loadError } = await supabase.rpc('fm_chat_messages', { p_friend: friend.id, p_movie_id: movieId });
+      const revision = reactionRevision.current;
+      const [{ data, error: loadError }, reactionResult] = await Promise.all([
+        supabase.rpc('fm_chat_messages', { p_friend: friend.id, p_movie_id: movieId }),
+        supabase.rpc('fm_chat_reactions', { p_friend: friend.id, p_movie_id: movieId }),
+      ]);
       if (deleted.current) return;
+      if (!reactionResult.error && revision === reactionRevision.current) {
+        const grouped = groupReactions(Array.isArray(reactionResult.data) ? reactionResult.data : []);
+        setReactions((current) => JSON.stringify(current) === JSON.stringify(grouped) ? current : grouped);
+      }
       if (loadError) { setError('Berichten laden lukt nu niet. We proberen het zo opnieuw.'); return; }
       const rows: Array<{ id: number | string; mine: boolean; body: string; created_at: string }> = Array.isArray(data) ? data : [];
       const next = rows.map((row) => ({ id: Number(row.id), mine: row.mine, body: row.body, createdAt: row.created_at }));
@@ -100,6 +114,12 @@ export default function ChatDialog({
     list.current?.scrollTo({ top: list.current.scrollHeight });
   }, [messages, pending, viewport]);
 
+  // Komt er onderaan een emoji bij, dan blijft die in beeld. Lees je iets terug, dan verschuift er niets.
+  useEffect(() => {
+    const element = list.current;
+    if (element && element.scrollHeight - element.scrollTop - element.clientHeight < 60) element.scrollTo({ top: element.scrollHeight });
+  }, [reactions]);
+
   // De pagina erachter staat stil, en de focus gaat terug naar waar je was.
   useEffect(() => {
     const before = document.activeElement;
@@ -129,7 +149,7 @@ export default function ChatDialog({
     const onKey = (event: KeyboardEvent) => {
       if (covered) return;
       if (event.key === 'Escape') {
-        if (menu !== 'closed') setMenu('closed'); else onClose();
+        if (pickerFor !== null) setPickerFor(null); else if (menu !== 'closed') setMenu('closed'); else onClose();
       }
       if (event.key === 'Tab' && panel.current) {
         const focusable = [...panel.current.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled)')];
@@ -141,7 +161,7 @@ export default function ChatDialog({
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [covered, menu, onClose]);
+  }, [covered, menu, pickerFor, onClose]);
 
   const send = async (text: string) => {
     const body = text.trim();
@@ -175,6 +195,23 @@ export default function ChatDialog({
       // Je tekst gaat niet verloren.
       setDraft((current) => current || body);
     }
+  };
+
+  const react = async (messageId: number, emoji: ReactionId | null) => {
+    setPickerFor(null);
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) return;
+    const revision = ++reactionRevision.current;
+    setReactions((current) => ({ ...current, [messageId]: withMyReaction(current?.[messageId], emoji) }));
+    let failed = false;
+    try {
+      failed = Boolean((await supabase.rpc('fm_set_reaction', { p_message_id: messageId, p_emoji: emoji })).error);
+    } catch { failed = true; }
+    if (revision !== reactionRevision.current) return;
+    // Alles wat vóór nu is opgevraagd, kan nog de oude stand hebben.
+    reactionRevision.current++;
+    setError(failed ? 'Je emoji is niet opgeslagen. Probeer het opnieuw.' : '');
+    await load();
   };
 
   const submit = (event?: FormEvent) => {
@@ -215,6 +252,9 @@ export default function ChatDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="chat-title"
+        onPointerDown={(event) => {
+          if (pickerFor !== null && event.target instanceof Element && !event.target.closest('[data-reaction-picker], [data-reaction-toggle]')) setPickerFor(null);
+        }}
         style={viewport ? { height: viewport.height, top: viewport.top, bottom: 'auto' } : undefined}
         className="fixed inset-0 flex flex-col overflow-hidden bg-gradient-to-b from-[#1c4a6e] to-[#16304d] text-sky-50 outline-none sm:relative sm:inset-auto sm:h-[min(46rem,calc(100dvh-3rem))] sm:w-full sm:max-w-[28rem] sm:rounded-[1.75rem] sm:shadow-[0_40px_80px_-20px_rgba(0,0,0,.8)]"
       >
@@ -286,9 +326,15 @@ export default function ChatDialog({
             return (
               <div key={message.id} className="flex flex-col">
                 {newDay && <p className="my-2 text-center text-xs font-semibold text-sky-100/75">{formatDay(message.createdAt)}</p>}
-                <p className={`max-w-[84%] whitespace-pre-wrap break-words px-4 py-2.5 text-[0.9375rem] leading-snug [overflow-wrap:anywhere] ${message.mine ? 'self-end rounded-[1.25rem_1.25rem_.35rem_1.25rem] bg-[#e11d48] text-white' : 'self-start rounded-[1.25rem_1.25rem_1.25rem_.35rem] bg-[#2a5578]'} ${message.createdAt ? '' : 'opacity-60'}`}>
-                  <span className="sr-only">{message.mine ? 'Jij: ' : `${friend.name}: `}</span>{message.body}
-                </p>
+                <ChatBubble
+                  message={message}
+                  friendName={friend.name}
+                  reactions={reactions?.[message.id] ?? []}
+                  canReact={reactions !== null && !blocked && message.id > 0}
+                  pickerOpen={pickerFor === message.id}
+                  onOpenPicker={() => setPickerFor((current) => current === message.id ? null : message.id)}
+                  onReact={(emoji) => void react(message.id, emoji)}
+                />
                 {showTime && <span className={`mb-1.5 mt-1 px-1 text-[0.6875rem] text-sky-100/75 ${message.mine ? 'self-end' : 'self-start'}`}>{message.createdAt ? formatClock(message.createdAt) : 'Versturen…'}</span>}
               </div>
             );

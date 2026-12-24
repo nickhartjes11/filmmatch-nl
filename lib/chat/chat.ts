@@ -21,6 +21,37 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+// Emoji's bij een bericht. De database bewaart de naam (zie supabase/message-reactions.sql).
+export const REACTIONS = [
+  { id: 'heart', symbol: '❤️', label: 'Hartje' },
+  { id: 'laugh', symbol: '😂', label: 'Grappig' },
+  { id: 'wow', symbol: '😮', label: 'Wauw' },
+  { id: 'sad', symbol: '😢', label: 'Verdrietig' },
+  { id: 'like', symbol: '👍', label: 'Duim omhoog' },
+  { id: 'popcorn', symbol: '🍿', label: 'Popcorn' },
+] as const;
+
+export type ReactionId = (typeof REACTIONS)[number]['id'];
+export interface MessageReaction { mine: boolean; emoji: ReactionId }
+
+export const reactionFor = (id: string) => REACTIONS.find((reaction) => reaction.id === id);
+
+// Zo komen ze uit de functie fm_chat_reactions: hooguit één per persoon per bericht.
+export function groupReactions(rows: ReadonlyArray<{ message_id: number | string; mine: boolean; emoji: string }>): Record<number, MessageReaction[]> {
+  const grouped: Record<number, MessageReaction[]> = {};
+  for (const row of rows) {
+    const reaction = reactionFor(row.emoji);
+    if (reaction) (grouped[Number(row.message_id)] ??= []).push({ mine: row.mine, emoji: reaction.id });
+  }
+  return grouped;
+}
+
+// Jouw emoji zetten, vervangen of (met null) weghalen.
+export function withMyReaction(current: MessageReaction[] = [], emoji: ReactionId | null): MessageReaction[] {
+  const others = current.filter((reaction) => !reaction.mine);
+  return emoji ? [...others, { mine: true, emoji }] : others;
+}
+
 export interface ChatTarget {
   friendId: string;
   movieId: number;

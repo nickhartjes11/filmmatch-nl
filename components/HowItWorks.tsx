@@ -70,6 +70,7 @@ export const QUESTIONS: Question[] = [
     answer: (
       <>
         <p>Tik bij <strong>Vrienden</strong> op <strong>Reageer</strong> onder een film die een vriend een cijfer gaf. Jullie krijgen dan een gesprek over die film. Alle gesprekken vind je terug bij het tabje <strong>Gesprekken</strong>.</p>
+        <p>Houd een bericht ingedrukt om met een emoji te reageren, of tik er twee keer op voor een ❤️. Op de computer staat er een knopje naast het bericht.</p>
         <p>Andere gebruikers kunnen niet meelezen. Met de drie puntjes in een gesprek zet je de meldingen uit, verwijder je het gesprek of blokkeer je iemand.</p>
       </>
     ),

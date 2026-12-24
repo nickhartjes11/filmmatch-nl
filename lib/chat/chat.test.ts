@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatChatTime, formatDay, readChatTarget, toChat } from './chat.ts';
+import { formatChatTime, formatDay, groupReactions, readChatTarget, toChat, withMyReaction } from './chat.ts';
 
 const now = new Date(2026, 11, 24, 0, 30);
 const at = (day: number, hour = 23, month = 11, year = 2026) => new Date(year, month, day, hour, 5).toISOString();
@@ -31,4 +31,12 @@ test('getallen uit de database worden echte getallen, een lege naam wordt Vriend
   assert.equal(chat.movieId, 12);
   assert.equal(chat.unread, 0);
   assert.equal(chat.friendName, 'Vriend');
+});
+
+test('emoji per bericht: eigen keuze vervangen en weghalen, die van je vriend blijft', () => {
+  const grouped = groupReactions([{ message_id: '7', mine: false, emoji: 'wow' }, { message_id: 7, mine: true, emoji: 'heart' }, { message_id: 8, mine: true, emoji: 'onbekend' }]);
+  assert.deepEqual(Object.keys(grouped), ['7']);
+  assert.deepEqual(withMyReaction(grouped[7], 'popcorn'), [{ mine: false, emoji: 'wow' }, { mine: true, emoji: 'popcorn' }]);
+  assert.deepEqual(withMyReaction(grouped[7], null), [{ mine: false, emoji: 'wow' }]);
+  assert.deepEqual(withMyReaction(undefined, null), []);
 });

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import HeroSpotlight from './HeroSpotlight';
 import Icon from './Icon';
+import StreamingLogo from './StreamingLogo';
 import type { Movie } from './types';
 import { filmRuntimeLabel } from './filmRuntime';
 import { useMovieMetadata } from '../lib/friends/useFriendData';
@@ -66,44 +67,68 @@ export default function Top50Page({
         onClick={() => onToggleWatchlist(movie)}
         aria-pressed={saved}
         aria-label={saved ? `Verwijder ${movie.title} uit watchlist` : `Zet ${movie.title} op je watchlist`}
-        className={`relative z-[2] inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${saved ? 'bg-rose-500 text-white' : 'bg-white/10 text-sky-50 hover:bg-white/20'}`}
+        className={`relative z-[2] inline-flex min-h-9 min-w-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${saved ? 'bg-rose-500 text-white' : 'bg-white/10 text-sky-50 hover:bg-white/20'}`}
       >
         <Icon name="bookmark" filled={saved} className="h-4 w-4" />
-        Watchlist
+        <span className="max-sm:hidden">Watchlist</span>
       </button>
     );
   };
   const seenMark = (
-    <span className="inline-flex items-center gap-1 font-semibold text-emerald-300">
-      <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+    <span className="inline-flex min-h-9 items-center gap-1 text-xs font-bold text-emerald-300">
+      <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
       Gezien
     </span>
   );
+
+  // Waar je de film kunt zien: jouw diensten vooraan in kleur, de andere grijs (net als in de bovenbalk).
+  const isMine = (name: string) => !selectedPlatforms.length || selectedPlatforms.includes(name);
+  const streamingLogos = (movie: Movie) => {
+    const providers = [...(movie.providers ?? [])].sort((a, b) => Number(isMine(b.provider_name)) - Number(isMine(a.provider_name)));
+    if (!providers.length) return <p className="text-xs text-sky-100/75">Nu niet te streamen</p>;
+    return (
+      <ul aria-label="Te zien op" className="flex flex-wrap items-center gap-1.5">
+        {providers.map((provider) => {
+          const mine = isMine(provider.provider_name);
+          return (
+            <li key={provider.provider_id} title={mine ? provider.provider_name : `${provider.provider_name} (heb je niet)`} className={`flex ${mine ? '' : 'opacity-45 grayscale'}`}>
+              <StreamingLogo name={provider.provider_name} logoPath={provider.logo_path} className="h-6 w-6 rounded-md" />
+              {!mine && <span className="sr-only">(heb je niet)</span>}
+            </li>
+          );
+        })}
+      </ul>
+    );
+  };
 
   const row = (item: TopMovie, position: number) => {
     const movie = getMovie(item.movieId);
     const facts = movie ? [movie.release_date?.slice(0, 4), filmRuntimeLabel(movie), movie.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ') : '';
     return (
-      <li key={item.movieId} data-movie-id={item.movieId} className="group relative flex items-center gap-4 sm:gap-7 xl:gap-12">
+      <li key={item.movieId} data-movie-id={item.movieId} className="group relative flex items-center gap-4 rounded-2xl sm:gap-6">
         {movie && <button type="button" onClick={() => open(movie)} aria-label={`Open ${movie.title}, nummer ${position}`} className="absolute inset-0 z-[1] rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300" />}
-        <span aria-hidden="true" className="hidden w-24 shrink-0 text-center text-7xl font-black tabular-nums leading-none tracking-[-0.06em] text-white sm:block xl:w-40 xl:text-9xl">{position}</span>
-        <div className="aspect-[2/3] w-[140px] shrink-0 overflow-hidden rounded-2xl bg-[#244967] shadow-[0_16px_28px_-16px_rgba(0,0,0,.75)] sm:w-[200px] lg:w-[240px] xl:w-[300px]">
+        <span aria-hidden="true" className="hidden w-14 shrink-0 text-center text-4xl font-black tabular-nums leading-none tracking-[-0.05em] text-white sm:block">{position}</span>
+        <div className="aspect-[2/3] w-24 shrink-0 overflow-hidden rounded-xl bg-[#244967] shadow-[0_12px_20px_-12px_rgba(0,0,0,.7)] sm:w-28">
           {/* eslint-disable-next-line @next/next/no-img-element -- poster van TMDB, net als op de andere kaarten */}
-          {movie?.poster_path && <img src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transform-none" />}
+          {movie?.poster_path && <img src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transform-none" />}
         </div>
         <div className="min-w-0 flex-1">
-          <span aria-hidden="true" className="mb-2 block text-5xl font-black tabular-nums leading-none tracking-[-0.06em] text-white sm:hidden">{position}</span>
-          <h2 className="line-clamp-3 text-lg font-extrabold leading-tight tracking-[-0.02em] text-white sm:text-2xl lg:text-3xl xl:text-4xl">{movie?.title ?? 'Laden…'}</h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-sky-100/75 sm:text-sm xl:text-base">{facts}</p>
-          <p className="mt-2 flex flex-wrap items-baseline gap-x-3 text-xs sm:mt-3 sm:text-sm">
-            <strong className="text-2xl font-black tabular-nums text-amber-300 sm:text-3xl xl:hidden">{formatRating(item.average)}</strong>
-            {isSeen(item.movieId) && seenMark}
-          </p>
-          {movie?.overview && <p className="mt-3 hidden max-w-[75ch] text-sm leading-relaxed text-sky-100/85 sm:line-clamp-3 xl:line-clamp-4 xl:text-base xl:leading-relaxed">{movie.overview}</p>}
-          {movie && <div className="mt-3 sm:mt-4">{watchlistButton(movie)}</div>}
+          <div className="mb-1 flex items-baseline justify-between sm:hidden">
+            <span aria-hidden="true" className="text-2xl font-black tabular-nums leading-none tracking-[-0.05em] text-white">{position}</span>
+            <strong className="text-xl font-black tabular-nums leading-none text-amber-300">{formatRating(item.average)}</strong>
+          </div>
+          <h2 className="line-clamp-2 text-base font-extrabold leading-tight tracking-[-0.015em] text-white sm:text-xl">{movie?.title ?? 'Laden…'}</h2>
+          <p className="mt-0.5 text-xs leading-relaxed text-sky-100/75 sm:text-sm">{facts}</p>
+          {movie?.overview && <p className="mt-1.5 hidden max-w-[110ch] text-sm leading-normal text-sky-100/85 sm:line-clamp-2">{movie.overview}</p>}
+          {/* Wat je al zag, hoeft niet meer op je watchlist. */}
+          {movie && (
+            <div className="mt-1.5 flex items-center justify-between gap-3 sm:mt-2 sm:justify-start sm:gap-4">
+              {streamingLogos(movie)}
+              {isSeen(item.movieId) ? seenMark : watchlistButton(movie)}
+            </div>
+          )}
         </div>
-        {/* Op een breed scherm staat het cijfer groot aan de rechterkant. */}
-        <strong className="hidden w-44 shrink-0 text-center text-7xl font-black tabular-nums tracking-[-0.05em] text-amber-300 xl:block">{formatRating(item.average)}</strong>
+        <strong className="hidden w-20 shrink-0 text-center text-4xl font-black tabular-nums tracking-[-0.04em] text-amber-300 sm:block">{formatRating(item.average)}</strong>
       </li>
     );
   };
@@ -138,7 +163,7 @@ export default function Top50Page({
         </div>
       </header>
 
-      <ol ref={listRef} aria-label="Top 50" className="space-y-6 sm:space-y-9">
+      <ol ref={listRef} aria-label="Top 50" className="space-y-5">
         {ranking.map((item, index) => row(item, index + 1))}
       </ol>
 

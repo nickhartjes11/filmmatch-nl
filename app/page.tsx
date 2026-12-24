@@ -215,6 +215,8 @@ function FilmMatchApp() {
   const [displayName, setDisplayName] = useState('');
   // Gekozen filmavatar (zie components/FilmAvatar.tsx).
   const [avatarId, setAvatarId] = useState<string | null>(null);
+  // Poppetje dat je tijdens de registratie kiest.
+  const [registerAvatarId, setRegisterAvatarId] = useState<string | null>(null);
   const [accountEmail, setAccountEmail] = useState('');
   const [accountPassword, setAccountPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -614,6 +616,7 @@ function FilmMatchApp() {
   const buildOnboardingDraft = (): OnboardingDraft => ({
     savedAt: Date.now(),
     displayName: displayName.trim(),
+    avatarId: registerAvatarId,
     services: chosenPlatforms,
     favorites: [...new Set(selectedFavorites)],
     dislikes: [...new Set(dislikedMovieIds)].filter((id) => !selectedFavorites.includes(id)),
@@ -637,6 +640,8 @@ function FilmMatchApp() {
       disliked_genres: draft.dislikedGenres,
       onboarding_completed: true,
     });
+    // Apart: lukt dit niet, dan is je registratie toch gelukt en kies je hem later bij je profiel.
+    if (!error && draft.avatarId) await supabase.from('profiles').update({ avatar_id: draft.avatarId }).eq('id', userId);
     return !error;
   };
 
@@ -1129,6 +1134,10 @@ function FilmMatchApp() {
     && !searchQuery.trim() && !selectedPerson && !spotlightMovieId
     && Boolean(dailyFive.state) && dailyFive.remaining > 0 && !dailyFive.state?.bannerDismissed;
 
+  // Naar boven pas nádat de film bovenaan getekend is. Scroll je meteen bij de klik, dan houdt de browser
+  // de aangeklikte rij in beeld zodra de film erboven verschijnt, en bleef je onderaan staan.
+  // Direct springen en niet glijden: een glijbeweging breekt af als je zelf nog aan het scrollen bent.
+  const [spotlightScrollRequest, setSpotlightScrollRequest] = useState(0);
   const selectSpotlightMovie = (movie?: Movie | null) => {
     if (!movie) {
       setSpotlightMovieId(null);
@@ -1137,11 +1146,16 @@ function FilmMatchApp() {
     }
     setSpotlightMovieId(movie.id);
     setSelectedSpotlightMovie(movie);
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-      document.querySelector('.dashboard-content')?.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    setSpotlightScrollRequest((count) => count + 1);
   };
+  useEffect(() => {
+    if (!spotlightScrollRequest) return;
+    const frame = requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      document.querySelector('.dashboard-content')?.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [spotlightScrollRequest]);
 
   const clearSearch = () => {
     setSearchQuery('');
@@ -1212,6 +1226,8 @@ function FilmMatchApp() {
         setRegisterStep={setRegisterStep}
         displayName={displayName}
         setDisplayName={setDisplayName}
+        avatarId={registerAvatarId}
+        setAvatarId={setRegisterAvatarId}
         accountEmail={accountEmail}
         setAccountEmail={setAccountEmail}
         accountPassword={accountPassword}

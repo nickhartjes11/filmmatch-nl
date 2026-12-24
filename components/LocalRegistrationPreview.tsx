@@ -9,6 +9,7 @@ import { FIVE_PLATFORMS } from '../lib/filmmatch/catalog';
 export default function LocalRegistrationPreview({ initialStep }: { initialStep: 1 | 2 | 3 | 4 | 5 }) {
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(initialStep);
   const [name, setName] = useState('');
+  const [avatar, setAvatar] = useState<string | null>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -55,6 +56,8 @@ export default function LocalRegistrationPreview({ initialStep }: { initialStep:
         setRegisterStep={changeStep}
         displayName={name}
         setDisplayName={setName}
+        avatarId={avatar}
+        setAvatarId={setAvatar}
         accountEmail={email}
         setAccountEmail={setEmail}
         accountPassword={password}

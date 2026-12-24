@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import StreamingLogo from './StreamingLogo';
 import OnboardingFilmPicker from './OnboardingFilmPicker';
+import AvatarChoice from './AvatarChoice';
 import { MIN_TASTE_REACTIONS, canFinishTasteSelection, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
 import type { StreamingPlatform } from './types';
 
@@ -11,6 +12,9 @@ interface RegisterFlowProps {
   setRegisterStep: (step: 1 | 2 | 3 | 4 | 5) => void;
   displayName: string;
   setDisplayName: (val: string) => void;
+  // Gekozen filmpoppetje; null als je dit overslaat.
+  avatarId: string | null;
+  setAvatarId: (id: string | null) => void;
   accountEmail: string;
   setAccountEmail: (val: string) => void;
   accountPassword: string;
@@ -84,6 +88,8 @@ export default function RegisterFlow({
   setRegisterStep,
   displayName,
   setDisplayName,
+  avatarId,
+  setAvatarId,
   accountEmail,
   setAccountEmail,
   accountPassword,
@@ -238,6 +244,7 @@ export default function RegisterFlow({
               <p className="text-center text-sm leading-relaxed text-sky-100">
                 Nog één stap: maak een account aan, dan bewaren we je smaak en staan je filmtips klaar.
               </p>
+              <AvatarChoice name={displayName} value={avatarId} onChange={setAvatarId} />
               <label className="block space-y-2 text-left text-sm font-medium text-sky-100">
                 Gebruikersnaam
                 <input

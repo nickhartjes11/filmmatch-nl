@@ -8,6 +8,8 @@ const ONBOARDING_DRAFT_MAX_AGE_MS = 14 * 24 * 60 * 60 * 1000;
 export interface OnboardingDraft {
   savedAt: number;
   displayName: string;
+  // Ontbreekt bij een registratie van vóór deze keuze, of als je hem oversloeg.
+  avatarId?: string | null;
   services: string[];
   favorites: number[];
   dislikes: number[];

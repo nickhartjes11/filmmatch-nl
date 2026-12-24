@@ -1318,7 +1318,6 @@ function FilmMatchApp() {
         onOpenHelp={() => openHelp()}
         displayName={displayName}
         avatarId={avatarId}
-        watchlistCount={library.watchlist.length}
         friendRequestCount={friendRequestCount}
         unreadChatCount={chatState.unreadCount}
         selectedPlatforms={selectedPlatforms}

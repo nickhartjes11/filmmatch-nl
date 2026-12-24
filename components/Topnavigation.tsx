@@ -27,7 +27,6 @@ export interface TopNavigationProps {
   helpActive?: boolean;
   displayName: string;
   avatarId?: string | null;
-  watchlistCount: number;
   // Open vriendschapsverzoeken aan jou: rood bolletje bij Vrienden.
   friendRequestCount?: number;
   // Gesprekken met een nieuw bericht.
@@ -55,10 +54,9 @@ interface NavigationItem {
   label: string;
   active: boolean;
   action: () => void;
+  // Een getal staat er alleen voor iets waar je iets mee moet (een verzoek of nieuw bericht).
   count?: number;
   countLabel?: string;
-  // Een aantal (zoals films op je watchlist) rustig tonen; rood is voor iets waar je iets mee moet.
-  quietCount?: boolean;
   // Staat ook in de balk onderin; op een telefoon dan niet nog eens in het menu.
   inTabBar?: boolean;
   // Klein icoontje voor het label (alleen in het uitklapmenu).
@@ -129,7 +127,6 @@ export default function TopNavigation({
   helpActive = false,
   displayName,
   avatarId,
-  watchlistCount,
   friendRequestCount = 0,
   unreadChatCount = 0,
   selectedPlatforms,
@@ -216,9 +213,6 @@ export default function TopNavigation({
       label: 'Watchlist',
       active: libraryActive && libraryView === 'watchlist',
       action: () => onNavigate('watchlist'),
-      count: watchlistCount,
-      countLabel: `${watchlistCount} films`,
-      quietCount: true,
       inTabBar: true,
     },
     {
@@ -342,7 +336,7 @@ export default function TopNavigation({
 
                 {item.count !== undefined && (
                   <span
-                    className={`fm-count${item.quietCount ? ' fm-count-quiet' : ''}`}
+                    className="fm-count"
                     aria-label={item.countLabel}
                   >
                     {item.count}
@@ -471,7 +465,7 @@ export default function TopNavigation({
                   {active && <span aria-hidden="true" className="absolute inset-x-5 top-0 h-0.5 rounded-full bg-rose-400" />}
                   <Icon name={icon} filled={active} className="h-[22px] w-[22px]" />
                   {label}
-                  {item?.count ? <span className={`absolute right-[18%] top-1 rounded-full px-1.5 text-[9px] font-bold leading-4 ${item.quietCount ? 'bg-sky-100/15 text-sky-50/85' : 'bg-rose-500 text-white'}`}>{item.count}</span> : null}
+                  {item?.count ? <span className="absolute right-[18%] top-1 rounded-full bg-rose-500 px-1.5 text-[9px] font-bold leading-4 text-white">{item.count}</span> : null}
                 </button>
               </li>
             );

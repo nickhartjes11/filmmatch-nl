@@ -186,8 +186,7 @@ export default function ProfileView({
     return rating !== undefined && Number.isFinite(rating) && rating >= 1 && rating <= 10 ? [{ film, rating }] : [];
   });
   const ranked = [...rated].sort((a, b) => b.rating - a.rating);
-  const banner = ranked.find(({ film }) => film.backdrop_path?.trim());
-  const bannerFilm = banner?.film ?? (ranked.length === 0 ? watched.find((film) => film.backdrop_path?.trim()) : undefined);
+  const bannerFilm = ranked.find(({ film }) => film.backdrop_path?.trim())?.film ?? (ranked.length === 0 ? watched.find((film) => film.backdrop_path?.trim()) : undefined);
   const backdrop = bannerFilm?.backdrop_path;
   const genreRatings = new Map<string, { name: string; total: number; count: number; films: Array<{ film: Movie; rating: number }> }>();
   for (const { film, rating } of rated) {
@@ -251,11 +250,6 @@ export default function ProfileView({
                 </div>
               </div>
             </div>
-            {bannerFilm && (
-              <button type="button" onClick={() => onSelectMovieSpotlight(bannerFilm.id)} className={secondary + ' bg-[#10283e]/90 text-left sm:max-w-[35%] sm:shrink-0'}>
-                {bannerFilm.title}{banner && ` · ${formatRating(banner.rating)}`} <span aria-hidden="true">→</span>
-              </button>
-            )}
           </div>
         </header>
 

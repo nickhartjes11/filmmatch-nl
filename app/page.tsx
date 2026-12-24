@@ -1597,7 +1597,7 @@ function FilmMatchApp() {
                     libraryView={libraryView}
                     discoveryMode={discoveryMode}
                     searchQuery={searchQuery}
-                    recentlyWatchedMovies={library.watched.slice(0, 3)}
+                    watchedMovies={library.watched}
                     preferredGenres={preferredGenres}
                     selectedPlatforms={selectedPlatforms}
                     minimumImdbRating={minimumImdbRating}

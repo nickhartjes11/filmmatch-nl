@@ -10,7 +10,9 @@ import { isFeatureFilm } from '../lib/featureFilms';
 import type { DiscoveryMode, LibraryView, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences, type MovieTasteSignals } from '../lib/recommendations/matchScore';
 import { rankBySimilarity } from '../lib/recommendations/similarity';
-import { diversifyRanking, pickDiverseSeeds } from '../lib/recommendations/diversity';
+import Icon from './Icon';
+import { diversifyRanking } from '../lib/recommendations/diversity';
+import { buildSimilarSources, parseSimilarTurn, resolveSimilarTurn } from '../lib/recommendations/similarTurn';
 import { CHRISTMAS_MOVIE_IDS, CHRISTMAS_PAGE_SIZE, isChristmasWeek } from '../lib/christmas';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
@@ -48,7 +50,8 @@ interface MovieGridProps {
   referenceMovie?: Movie;
   watchlistIds: number[];
   watchedIds: number[];
-  recentlyWatchedMovies: Movie[];
+  // Alles wat je zag, nieuwste eerst.
+  watchedMovies: Movie[];
   preferredGenres: string[];
   selectedPlatforms: string[];
   // Knoppen (bijvoorbeeld sorteren) rechts naast het eerste kopje van de lijst.
@@ -96,6 +99,7 @@ interface MovieRailProps extends Omit<MovieCardProps, 'movie' | 'railCard'> {
   title: string;
   movies: Movie[];
   headerAction?: ReactNode;
+  compactHeader?: boolean;
 }
 
 interface DynamicMovieRailRequest {
@@ -389,6 +393,18 @@ export function MovieCard({
   );
 }
 
+const isSimilarRail = (id: string) => id.startsWith('similar:');
+
+// Titel van een rij met iets erachter. Compact: een klein knopje blijft naast de titel, ook als die over twee regels loopt.
+function RailHeading({ title, action, compact = false }: { title: string; action?: ReactNode; compact?: boolean }) {
+  return (
+    <div className={`flex min-w-0 items-center gap-2 ${compact ? '' : 'flex-wrap'}`}>
+      <h2 className="min-w-0 text-xl font-extrabold tracking-[-0.025em] text-white md:text-2xl">{title}</h2>
+      {action}
+    </div>
+  );
+}
+
 function MovieRail({
   title,
   movies,
@@ -401,6 +417,7 @@ function MovieRail({
   onToggleWatched,
   onSelectPerson,
   headerAction,
+  compactHeader = false,
   onDismissRecommendation,
   showMatchScore,
   showWatchedBadge,
@@ -451,10 +468,7 @@ function MovieRail({
   return (
     <section className="space-y-3" aria-label={title}>
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="text-xl font-extrabold tracking-[-0.025em] text-white md:text-2xl">{title}</h2>
-          {headerAction}
-        </div>
+        <RailHeading title={title} action={headerAction} compact={compactHeader} />
         <div className="hidden shrink-0 gap-2 md:flex">
           <button type="button" onClick={() => scrollRail(-1)} aria-label={`Vorige films: ${title}`} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[.07] text-sm text-sky-50 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">←</button>
           <button type="button" onClick={() => scrollRail(1)} aria-label={`Volgende films: ${title}`} className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[.07] text-sm text-sky-50 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">→</button>
@@ -515,7 +529,7 @@ export default function MovieGrid({
   onToggleWatchlist,
   onToggleWatched,
   onSelectPerson,
-  recentlyWatchedMovies,
+  watchedMovies,
   preferredGenres,
   selectedPlatforms,
   sectionAction,
@@ -555,30 +569,33 @@ export default function MovieGrid({
   // Wat er in de rij "Ontdek meer" staat: topfilms, korte films of een genre.
   const [discoverChoice, setDiscoverChoice] = useState<string>(TOP_CHOICE);
 
-  const positiveRecentMovies = useMemo(() => {
-    return recentlyWatchedMovies
-      .filter((movie) => {
-        const userScore = ratings[movie.id];
-        return typeof userScore === 'number' && userScore >= 7;
-      })
-      .slice(0, 3);
-  }, [recentlyWatchedMovies, ratings]);
-
-  // Bron voor de rij 'Meer zoals …' (één rij, om de pagina kort te houden): eerst bekeken films met een goed cijfer,
-  // daarna films die je een hartje gaf. Nooit een film die je nog niet kent.
-  const similarSourceMovies = useMemo((): Array<MovieTasteSignals & { title: string }> => {
-    const seenIds = new Set<number>();
-    const favoritesById = new Map(matchPreferences.favoriteMovies.map((movie) => [movie.id, movie]));
-    const favoriteSources = pickDiverseSeeds(matchPreferences.favoriteMovies.filter((movie) => Boolean(movie.title)), 2)
-      .map((id) => ({ genres: [], ...favoritesById.get(id), id, title: favoritesById.get(id)?.title ?? '' }));
-    return [...positiveRecentMovies.map((movie) => ({ ...movie, genres: movie.genres || [] })), ...favoriteSources]
-      .filter((movie) => {
-        if (!movie.title || seenIds.has(movie.id)) return false;
-        seenIds.add(movie.id);
-        return true;
-      })
-      .slice(0, 1);
-  }, [positiveRecentMovies, matchPreferences.favoriteMovies]);
+  // Bron voor de rij 'Meer zoals …' (één rij, om de pagina kort te houden). Elke dag een andere film,
+  // en met het verversknopje wissel je zelf.
+  const similar = useMemo(
+    () => buildSimilarSources(watchedMovies, ratings ?? {}, matchPreferences.favoriteMovies),
+    [watchedMovies, ratings, matchPreferences.favoriteMovies]
+  );
+  const similarTurnKey = recommendationUserId ? 'filmmatch:similar-turn:' + recommendationUserId : '';
+  const storedSimilarTurn = useMemo(() => {
+    if (!similarTurnKey) return null;
+    try { return parseSimilarTurn(localStorage.getItem(similarTurnKey)); } catch { return null; }
+  }, [similarTurnKey]);
+  const [similarSkips, setSimilarSkips] = useState<{ newest: number | null; count: number }>({ newest: null, count: 0 });
+  const similarTurn = resolveSimilarTurn(storedSimilarTurn, similar.newest, new Date().toLocaleDateString('sv-SE'));
+  const similarPosition = similarTurn.turn + (similarSkips.newest === similar.newest ? similarSkips.count : 0);
+  const similarTurnValue = JSON.stringify({ ...similarTurn, turn: similarPosition });
+  useEffect(() => {
+    if (!similarTurnKey || !similar.sources.length) return;
+    try { localStorage.setItem(similarTurnKey, similarTurnValue); } catch { /* Dan begint de rij volgende keer vooraan. */ }
+  }, [similarTurnKey, similarTurnValue, similar.sources.length]);
+  const showNextSimilar = () => setSimilarSkips((current) => ({
+    newest: similar.newest,
+    count: (current.newest === similar.newest ? current.count : 0) + 1,
+  }));
+  const similarSource = similar.sources[similarPosition % (similar.sources.length || 1)];
+  const similarSourceMovies: Array<MovieTasteSignals & { title: string }> = similarSource
+    ? [{ ...similarSource, genres: similarSource.genres || [], title: similarSource.title ?? '' }]
+    : [];
 
   const selectedPlatformKey = selectedPlatforms.join(',');
   const watchedMovieKey = watchedIds.join(',');
@@ -615,6 +632,19 @@ export default function MovieGrid({
       selected={discoverChoice}
       onSelect={setDiscoverChoice}
     />
+  );
+
+  // Alleen als er iets te wisselen valt.
+  const refreshSimilar = similar.sources.length > 1 && (
+    <button
+      type="button"
+      onClick={showNextSimilar}
+      aria-label="Tips bij een andere film die je goed vond"
+      title="Andere film"
+      className="group relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[.07] text-sky-50 transition before:absolute before:-inset-1 before:content-[''] hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300"
+    >
+      <Icon name="refresh" className="h-[18px] w-[18px] transition-transform duration-300 group-active:rotate-180 motion-reduce:transition-none" />
+    </button>
   );
 
   const baseMatchMap = useMemo(() => {
@@ -741,7 +771,7 @@ export default function MovieGrid({
         movies: selected,
         loading,
         failed: pool?.failed && needsMore,
-        headerAction: request === discoverRailRequest ? discoverChips : undefined,
+        headerAction: request === discoverRailRequest ? discoverChips : request.similarSource ? refreshSimilar : undefined,
       });
     }
   }
@@ -814,7 +844,7 @@ export default function MovieGrid({
   if (showRecommendations) {
     const rails = requests
       .flatMap((request) => railByKey.get(request.key) ?? []);
-    const visibleRails = rails.filter((rail) => rail.id === discoverRailRequest.key || rail.movies.length > 0 || rail.loading || rail.failed);
+    const visibleRails = rails.filter((rail) => rail.id === discoverRailRequest.key || (isSimilarRail(rail.id) && similar.sources.length > 1) || rail.movies.length > 0 || rail.loading || rail.failed);
     // Het vriendenblok blijft onder 'Beste matches voor jou', ook met de kerstrij erboven.
     const insertIndex = Math.max(0, visibleRails.findIndex((rail) => rail.id === hitsRequest.key));
     const canSearchMore = rails.some((rail) => {
@@ -839,6 +869,7 @@ export default function MovieGrid({
                 title={rail.title}
                 movies={rail.movies}
                 headerAction={rail.headerAction}
+                compactHeader={isSimilarRail(rail.id)}
                 watchlistIds={watchlistIds}
                 watchedIds={watchedIds}
                 onSelectMovie={onSelectMovie}
@@ -853,10 +884,7 @@ export default function MovieGrid({
               />
             ) : rail.loading ? (
               <section key={rail.id} className="space-y-3" aria-label={rail.title}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-extrabold tracking-[-0.025em] text-white md:text-2xl">{rail.title}</h2>
-                  {rail.headerAction}
-                </div>
+                <RailHeading title={rail.title} action={rail.headerAction} compact={isSimilarRail(rail.id)} />
                 <div className="flex gap-3 overflow-hidden py-1 max-sm:-mr-4">
                   {[1, 2, 3, 4, 5].map((skeletonId) => (
                     <div
@@ -868,10 +896,8 @@ export default function MovieGrid({
               </section>
             ) : (
               <section className="space-y-2" aria-label={rail.title}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-xl font-extrabold tracking-[-0.025em] text-white md:text-2xl">{rail.title}</h2>
-                  {rail.headerAction}
-                </div>
+                <RailHeading title={rail.title} action={rail.headerAction} compact={isSimilarRail(rail.id)} />
+                {isSimilarRail(rail.id) && !rail.failed && <p className="text-sm text-sky-100/80">Hier vonden we nu geen films bij op jouw diensten. Ververs voor een andere film.</p>}
               </section>
             )}
             {rail.failed && (

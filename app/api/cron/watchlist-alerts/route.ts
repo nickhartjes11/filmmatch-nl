@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { claimNotification, createAdminClient, pushIsConfigured, sendPushToUser } from '../../../../lib/push/send';
+import { currentTitle } from '../../../../lib/englishTitles';
  
 // Elke dag: kijk of films op iemands watchlist nieuw op zijn eigen streamingdiensten staan,
 // en stuur dan één melding. Alleen voor mensen die meldingen aan hebben staan.
@@ -114,6 +115,8 @@ export async function GET(request: Request) {
       if (await claimNotification(admin, userId, 'watchlist', `${item.movieId}:${item.provider}`)) unseen.push(item);
     }
     if (unseen.length === 0) continue;
+    // De eerste drie noemen we bij naam: met dezelfde titel als op de site.
+    await Promise.all(unseen.slice(0, 3).map(async (item) => { item.title = await currentTitle(item.movieId, item.title, apiKey); }));
     const payload = unseen.length === 1
       ? { title: `🍿 Nu op ${unseen[0].provider}`, body: `${unseen[0].title} van je watchlist staat nu op ${unseen[0].provider}.`, url: '/?open=watchlist', tag: 'watchlist' }
       : { title: `🍿 ${unseen.length} films van je watchlist`, body: `${unseen.slice(0, 3).map((item) => `${item.title} (${item.provider})`).join(', ')}${unseen.length > 3 ? ' en meer' : ''} staan nu op je diensten.`, url: '/?open=watchlist', tag: 'watchlist' };

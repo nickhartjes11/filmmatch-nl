@@ -4,6 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { resolveImdbRatings, validImdbRating, type ResolvedImdbRating } from '../../../lib/imdbRatings';
 import { createGuardedFetch, INCOMPLETE_CACHE_CONTROL, trackDatabase } from '../../../lib/databaseGuard';
 import { withReadableTitles } from '../../../lib/readableTitles';
+import { englishTitleFor, withEnglishTitles } from '../../../lib/englishTitles';
 import { isFeatureFilm } from '../../../lib/featureFilms';
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
@@ -240,7 +241,7 @@ async function fuzzySearchMovies(query: string, apiKey: string): Promise<{ movie
   const best = scored[0];
   return {
     movies: scored.slice(0, 20).map((item) => item.movie),
-    suggestion: best ? (best.movie.title || best.movie.original_title || null) : null,
+    suggestion: best ? (englishTitleFor(best.movie) || best.movie.title || best.movie.original_title || null) : null,
   };
 }
 
@@ -350,15 +351,17 @@ async function applyImdbRatings<T extends { imdb_id?: string | null; rating?: un
 // Speelduur en taal horen bij elke poster. Ontbreekt een van beide (lijsten uit de catalogus kennen
 // de taal niet, en soms mislukte het ophalen van de speelduur), dan halen we de film los bij TMDB op.
 // Dat antwoord bewaart Next een week; een gevonden speelduur zetten we ook in de filmcache.
+// Daarna weten we ook de oorspronkelijke titel, en krijgen Engelstalige films hun Engelse titel en poster.
 const MOVIE_FACTS_REVALIDATE_SECONDS = 7 * 24 * 60 * 60;
-async function withRuntimeAndLanguage<T extends { id: number; runtime_minutes?: number | null; original_language?: string | null }>(
+async function withRuntimeAndLanguage<T extends { id: number; title?: string; original_title?: string | null; poster_path?: string | null; runtime_minutes?: number | null; original_language?: string | null }>(
   movies: T[], apiKey: string, knownLanguages: Map<number, string> = new Map(), alreadyFetched: ReadonlyMap<number, unknown> = new Map()
 ): Promise<T[]> {
   const runtimeFixes: Array<{ id: number; runtime_minutes: number }> = [];
   const result = await Promise.all(movies.map(async (movie) => {
     let language = movie.original_language || knownLanguages.get(movie.id) || null;
     let runtime = movie.runtime_minutes || null;
-    if ((!runtime || !language) && !alreadyFetched.has(movie.id)) {
+    let originalTitle = movie.original_title || null;
+    if ((!runtime || !language || (language === 'en' && !originalTitle)) && !alreadyFetched.has(movie.id)) {
       try {
         const response = await fetchWithTimeout(
           `https://api.themoviedb.org/3/movie/${movie.id}?api_key=${apiKey}&language=nl-NL`,
@@ -367,20 +370,21 @@ async function withRuntimeAndLanguage<T extends { id: number; runtime_minutes?: 
         );
         const details = response.ok ? await response.json() : null;
         if (!language && typeof details?.original_language === 'string') language = details.original_language;
+        if (!originalTitle && typeof details?.original_title === 'string') originalTitle = details.original_title;
         if (!runtime && Number(details?.runtime) > 0) {
           runtime = Number(details.runtime);
           runtimeFixes.push({ id: movie.id, runtime_minutes: runtime });
         }
       } catch { /* Dan zonder speelduur of taal. */ }
     }
-    return { ...movie, runtime_minutes: runtime, original_language: language };
+    return { ...movie, runtime_minutes: runtime, original_language: language, original_title: originalTitle };
   }));
   if (supabase) {
     const db = supabase;
     runtimeFixes.forEach(({ id, runtime_minutes }) => saveAfterResponse('Speelduur kon niet in de filmcache:', () =>
       db.from('cached_movies').update({ runtime_minutes }).eq('id', id).is('runtime_minutes', null)));
   }
-  return result;
+  return withEnglishTitles(result, apiKey);
 }
 
 // Nieuwe films in één keer in de filmcache zetten (de pagina wacht daar niet op).
@@ -825,6 +829,7 @@ async function handleGet(request: Request) {
               id: details.id,
               imdb_id: imdbId,
               title: displayMovieTitle(details),
+              original_title: details.original_title || null,
               overview: details.overview || '',
               poster_path: details.poster_path || '',
               backdrop_path: details.backdrop_path || '',
@@ -1073,7 +1078,7 @@ async function handleGet(request: Request) {
         if (cachedMoviesMap.has(movie.id)) {
           const cachedMovie = cachedMoviesMap.get(movie.id);
 
-          return { ...cachedMovie, title: displayMovieTitle(movie, cachedMovie.title), original_language: movie.original_language || cachedMovie.original_language || null };
+          return { ...cachedMovie, title: displayMovieTitle(movie, cachedMovie.title), original_title: movie.original_title || null, original_language: movie.original_language || cachedMovie.original_language || null };
         }
 
         try {
@@ -1136,6 +1141,7 @@ async function handleGet(request: Request) {
             id: movie.id,
             imdb_id: imdbId,
             title: displayMovieTitle(detailsData ?? movie, displayMovieTitle(movie)),
+            original_title: detailsData?.original_title || movie.original_title || null,
             overview: detailsData?.overview || movie.overview || '',
             poster_path: detailsData?.poster_path || movie.poster_path || '',
             backdrop_path: detailsData?.backdrop_path || movie.backdrop_path || '',
@@ -1158,6 +1164,7 @@ async function handleGet(request: Request) {
           return {
             id: movie.id,
             title: displayMovieTitle(movie),
+            original_title: movie.original_title || null,
             overview: movie.overview || '',
             poster_path: movie.poster_path || '',
             release_date: movie.release_date || '',

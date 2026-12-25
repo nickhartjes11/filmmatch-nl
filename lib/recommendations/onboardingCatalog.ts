@@ -17,7 +17,7 @@ const movie = (id: number, title: string, year: string, genres: string[], direct
 export const ONBOARDING_MOVIES: OnboardingMovie[] = [
   movie(862, 'Toy Story', '1995', ['Animatie', 'Familie', 'Komedie'], 'John Lasseter'),
   movie(157336, 'Interstellar', '2014', ['Sciencefiction', 'Drama', 'Avontuur'], 'Christopher Nolan'),
-  movie(671, 'Harry Potter en de Steen der Wijzen', '2001', ['Avontuur', 'Fantasy', 'Familie'], 'Chris Columbus'),
+  movie(671, "Harry Potter and the Philosopher's Stone", '2001', ['Avontuur', 'Fantasy', 'Familie'], 'Chris Columbus'),
   movie(808, 'Shrek', '2001', ['Animatie', 'Komedie', 'Familie', 'Fantasy'], 'Andrew Adamson'),
   movie(8587, 'The Lion King', '1994', ['Animatie', 'Familie', 'Drama'], 'Roger Allers'),
   movie(120, 'The Lord of the Rings: The Fellowship of the Ring', '2001', ['Avontuur', 'Fantasy', 'Actie'], 'Peter Jackson'),

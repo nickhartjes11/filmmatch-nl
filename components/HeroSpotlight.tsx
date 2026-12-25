@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import StreamingLogo from './StreamingLogo';
 import MatchInfo from './MatchInfo';
-import FilmAvatar from './FilmAvatar';
+import FriendScores from './FriendScores';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { formatFilmLanguage } from './filmRuntime';
@@ -314,9 +314,6 @@ export default function HeroSpotlight({
   const languageLabel = formatFilmLanguage(displayedMovie.original_language);
   const isWatchlisted = Boolean(watchlistIds?.includes(displayedMovie.id));
   const isWatched = Boolean(watchedIds?.includes(displayedMovie.id));
-  // Eén rustig label: bij één vriend zijn naam, bij meer het aantal en het gemiddelde.
-  const movieFriends = friendRatingsByMovie?.[displayedMovie.id] ?? [];
-  const friendAverage = String(Math.round((movieFriends.reduce((sum, friend) => sum + friend.rating, 0) / (movieFriends.length || 1)) * 10) / 10).replace('.', ',');
 
   const matchScore = matchPreferences
     ? calculateMatchScore(
@@ -541,20 +538,8 @@ export default function HeroSpotlight({
               )}
             </div>
 
-            {!friendActivity && movieFriends.length > 0 && (
-              <div className="pt-1">
-                <span className="inline-flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3.5 text-[0.8125rem] font-medium text-sky-50 backdrop-blur-md">
-                  <span className="flex shrink-0 -space-x-2">
-                    {movieFriends.slice(0, 3).map((friend) => (
-                      <FilmAvatar key={friend.id} avatarId={friend.avatarId} name={friend.name} seed={friend.id} className="h-6 w-6 shrink-0 text-[10px]" />
-                    ))}
-                  </span>
-                  <span>
-                    {movieFriends.length === 1 ? `${movieFriends[0].name} gaf een ` : `${movieFriends.length} vrienden · gemiddeld `}
-                    <strong className="font-black text-rose-300">{friendAverage}</strong>
-                  </span>
-                </span>
-              </div>
+            {!friendActivity && (
+              <FriendScores key={displayedMovie.id} friends={friendRatingsByMovie?.[displayedMovie.id] ?? []} onOpen={() => setUserPausedTips(true)} />
             )}
 
             {friendActivity && (

@@ -65,7 +65,7 @@ const GRID_PAGE = 24;
 // Pas bij meer vrienden dan dit verschijnt een zoekvak; tot die tijd is de rij kort genoeg.
 const SEARCH_FROM = 15;
 // Zoveel films per keer bij "Wat je vrienden keken".
-const FEED_PAGE = 10;
+const FEED_PAGE = 12;
 
 const pillButton = 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold transition disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300';
 const softButton = `${pillButton} bg-white/10 text-white hover:bg-white/20`;
@@ -761,7 +761,7 @@ export default function FriendActivityPage({
         </div>
       ) : (
         <>
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-5">
+          <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 xl:grid-cols-6">
             {visibleFeed.map(({ movieId, raters }) => {
               const movie = getMovie(movieId);
               if (!movie) return <li key={movieId} aria-hidden="true" className="aspect-[2/3] w-full animate-pulse rounded-[1.25rem] bg-[#244967]/70" />;

@@ -2,7 +2,6 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import FilmAvatar from './FilmAvatar';
-import ProfilePosters from './ProfilePosters';
 import { useDialog } from './useDialog';
 import styles from './Effects.module.css';
 import { STAMP_GROUPS, almostEarned, collectedStamps, countAvailable, countEarned, passportRank, type Stamp, type StampGroup } from '../lib/filmmatch/stamps';
@@ -53,8 +52,8 @@ function Progress({ stamp }: { stamp: Stamp }) {
   );
 }
 
-// Tik op een stempel: heb je hem al of hoe verdien je hem, en welke films meetellen.
-function StampDialog({ stamp, step, onClose, onSelectMovie }: { stamp: Stamp; step: number; onClose: () => void; onSelectMovie: (id: number) => void }) {
+// Tik op een stempel: hoe verdien je hem, en hoe ver ben je.
+function StampDialog({ stamp, step, onClose }: { stamp: Stamp; step: number; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const earned = stamp.count >= step;
@@ -91,12 +90,6 @@ function StampDialog({ stamp, step, onClose, onSelectMovie }: { stamp: Stamp; st
             return <li key={step} className={`rounded-full px-3 py-1 text-xs font-bold tabular-nums ${done ? 'bg-emerald-400 text-emerald-950' : 'border border-sky-200/25 text-sky-100/75'}`}>{step}{done && <><span aria-hidden="true"> ✓</span><span className="sr-only"> verdiend</span></>}</li>;
           })}
         </ul>
-        {stamp.films.length > 0 && (
-          <div>
-            <h3 className="mb-1 text-sm font-bold">Deze films tellen mee</h3>
-            <ProfilePosters films={stamp.films.slice(0, 30)} onSelect={onSelectMovie} />
-          </div>
-        )}
       </section>
     </div>
   );
@@ -106,10 +99,9 @@ interface StampPassportProps {
   stamps: Stamp[];
   displayName: string;
   avatarId: string | null;
-  onSelectMovie: (id: number) => void;
 }
 
-export default function StampPassport({ stamps, displayName, avatarId, onSelectMovie }: StampPassportProps) {
+export default function StampPassport({ stamps, displayName, avatarId }: StampPassportProps) {
   const [selected, setSelected] = useState<{ id: string; step: number } | null>(null);
   const [showAll, setShowAll] = useState(false);
   const [close] = useState(() => () => setSelected(null));
@@ -201,7 +193,7 @@ export default function StampPassport({ stamps, displayName, avatarId, onSelectM
           );
         })}
       </section>
-      {open && selected && <StampDialog stamp={open} step={selected.step} onClose={close} onSelectMovie={onSelectMovie} />}
+      {open && selected && <StampDialog stamp={open} step={selected.step} onClose={close} />}
     </div>
   );
 }

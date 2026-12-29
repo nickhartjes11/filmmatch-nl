@@ -10,7 +10,7 @@ import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { formatFilmLanguage } from './filmRuntime';
 import { isChristmasWeek } from '../lib/christmas';
-import { CHRISTMAS_TIPS, CINEMA_TIPS, MONTHLY_TIPS, STREAMING_TIP_COUNT, pickTips, type EditorialTip } from '../lib/filmTips';
+import { CHRISTMAS_TIPS, CINEMA_TIPS, STREAMING_TIP_COUNT, cinemaTips, pickTips, spareTips, tipWeek, weekTips, type EditorialTip } from '../lib/filmTips';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -58,7 +58,7 @@ function formatVotes(votes: number): string {
 }
 
 // Apart ophalen: bioscoopfilms laden soms traag en mogen de andere tips niet ophouden.
-const tipIdGroups = () => [isChristmasWeek() ? CHRISTMAS_TIPS : MONTHLY_TIPS, CINEMA_TIPS].map((tips) => tips.map((tip) => tip.tmdbId));
+const tipIdGroups = (week: number) => [isChristmasWeek() ? CHRISTMAS_TIPS : [...weekTips(week), ...spareTips(week)], CINEMA_TIPS].map((tips) => tips.map((tip) => tip.tmdbId));
 
 interface HeroSpotlightProps {
   movie?: Movie | null;
@@ -96,6 +96,8 @@ export default function HeroSpotlight({
   backLabel,
   onSelectPerson,
 }: HeroSpotlightProps) {
+  // Vast zolang de pagina openstaat, zodat de tips niet wegvallen als het intussen zondag wordt.
+  const [week] = useState(() => tipWeek());
   const [tipIndex, setTipIndex] = useState(0);
   // Volgorde van de tips vanaf het moment dat je bladert of een tip bewaart: bewaren verandert je matchscores,
   // en zonder vaste volgorde zou er dan ineens een andere film staan.
@@ -114,7 +116,7 @@ export default function HeroSpotlight({
     };
 
     // Eerst de gewone tips tonen; de bioscooptips sluiten achteraan aan zodra ze er zijn.
-    const [regular, cinema] = tipIdGroups().map((ids) => fetch(`/api/movies?metadataIds=${ids.join(',')}`)
+    const [regular, cinema] = tipIdGroups(week).map((ids) => fetch(`/api/movies?metadataIds=${ids.join(',')}`)
       .then((res) => (res.ok ? res.json() : { movies: [] }))
       .then((data): Movie[] => data.movies || [])
       .catch((err): Movie[] => {
@@ -126,17 +128,19 @@ export default function HeroSpotlight({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [week]);
 
   const availableTips = (() => {
     // Ook films die je bij het registreren (of later) een ❤️ of 💔 gaf, ken je al.
     const knownIds = new Set([...watchedIds, ...[matchPreferences?.favoriteMovies, matchPreferences?.dislikedMovies, matchPreferences?.ratedMovies].flatMap((movies) => (movies ?? []).map((movie) => movie.id))]);
+    const spare = new Set(spareTips(week).map((tip) => tip.tmdbId));
     const choose = (tips: EditorialTip[], count: number, skipSeen = true) => pickTips(tips.flatMap((tip) => {
       const movie = editorialMovies?.[tip.tmdbId];
       return movie ? [{
         tip,
         onMyServices: Boolean(movie.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name))),
         seen: skipSeen && knownIds.has(movie.id),
+        spare: spare.has(movie.id),
         recent: Number(movie.release_date?.slice(0, 4)) >= new Date().getFullYear() - 2,
         score: matchPreferences
           ? calculateMatchScore({
@@ -152,9 +156,11 @@ export default function HeroSpotlight({
           : 0,
       }] : [];
     }), count);
-    const cinema = choose(CINEMA_TIPS, 1);
+    // De bioscoopfilm van deze week, of de volgende als je die al zag.
+    const cinemaTip = cinemaTips(week).find((tip) => editorialMovies?.[tip.tmdbId] && !knownIds.has(tip.tmdbId));
+    const cinema = cinemaTip ? [cinemaTip] : [];
     if (fixedTips) return fixedTips.some((tip) => CINEMA_TIPS.includes(tip)) ? fixedTips : [...fixedTips, ...cinema];
-    const streamingTips = isChristmasWeek() ? CHRISTMAS_TIPS : MONTHLY_TIPS;
+    const streamingTips = isChristmasWeek() ? CHRISTMAS_TIPS : [...weekTips(week), ...spareTips(week)];
     const tips = [...choose(streamingTips, STREAMING_TIP_COUNT), ...cinema];
     // Alles al gezien? Dan liever een bekende film dan een leeg vak.
     return tips.length ? tips : choose(streamingTips, STREAMING_TIP_COUNT, false);
@@ -173,14 +179,9 @@ export default function HeroSpotlight({
     return () => clearInterval(interval);
   }, [activeMovieProp, userPausedTips, showTrailerModal, tipCount]);
 
-  const tipMonth = new Intl.DateTimeFormat('nl-NL', {
-    month: 'long',
-    timeZone: 'Europe/Amsterdam',
-  }).format(new Date());
-
   const isSelectedByUser = Boolean(activeMovieProp);
   const displayedMovie = activeMovieProp || activeTipMovie;
-  // Er staat een maandtip in beeld (niet een film die je zelf koos).
+  // Er staat een weektip in beeld (niet een film die je zelf koos).
   const showingTip = !isSelectedByUser && Boolean(activeTipMovie) && activeTipMovie?.id === displayedMovie?.id;
 
   useEffect(() => {
@@ -319,8 +320,8 @@ export default function HeroSpotlight({
             <div className={`fm-hero-heading ${isSelectedByUser ? 'space-y-3' : 'space-y-1.5'}`}>
             {!isSelectedByUser && activeTipMovie && (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <p className="text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Filmtips van {tipMonth}</p>
-                {tipCount > 1 && <div className="fm-hero-pager flex items-center rounded-full bg-white/10 px-0.5" role="group" aria-label="Maandtips bladeren">
+                <p className="text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Filmtips van deze week</p>
+                {tipCount > 1 && <div className="fm-hero-pager flex items-center rounded-full bg-white/10 px-0.5" role="group" aria-label="Weektips bladeren">
                   <button type="button" onClick={handlePrevTip} aria-label="Vorige tip" className="flex h-7 w-7 items-center justify-center rounded-full text-base text-sky-100 transition hover:bg-white/10 hover:text-white">‹</button>
                   <span className="min-w-8 text-center text-xs font-semibold tabular-nums text-sky-100" aria-live="polite">{(tipIndex % tipCount) + 1} / {tipCount}</span>
                   <button type="button" onClick={handleNextTip} aria-label="Volgende tip" className="flex h-7 w-7 items-center justify-center rounded-full text-base text-sky-100 transition hover:bg-white/10 hover:text-white">›</button>
@@ -351,14 +352,14 @@ export default function HeroSpotlight({
 
             </div>
 
-            {/* Korte reden voor de maandtip */}
+            {/* Korte reden voor de weektip */}
             {showingTip && currentTipConfig?.reason && (
               <p className="max-w-2xl text-[0.9375rem] leading-relaxed text-sky-50/90">
                 <strong className="font-bold text-white">{currentTipConfig.headline}</strong> {currentTipConfig.reason}
               </p>
             )}
 
-            {/* Synopsis (bij een maandtip vervangt de tip-uitleg de samenvatting, zodat de kop compact blijft) */}
+            {/* Synopsis (bij een weektip vervangt de tip-uitleg de samenvatting, zodat de kop compact blijft) */}
             {!showingTip && <p className={`max-w-2xl text-sm text-slate-200 ${isSelectedByUser ? 'leading-6' : 'leading-5'}`}>
               {preview}
               {compactOverview && (
@@ -480,7 +481,7 @@ export default function HeroSpotlight({
             )}
 
             {isSelectedByUser && onSelectMovie && (
-              <button type="button" onClick={() => onSelectMovie(undefined)} className="justify-self-start text-xs font-semibold text-sky-200 hover:text-white">← {backLabel ?? (friendActivity ? 'Terug naar Recent gekeken' : 'Terug naar de maandtips')}</button>
+              <button type="button" onClick={() => onSelectMovie(undefined)} className="justify-self-start text-xs font-semibold text-sky-200 hover:text-white">← {backLabel ?? (friendActivity ? 'Terug naar Recent gekeken' : 'Terug naar de weektips')}</button>
             )}
 
             {/* Knoppen */}
@@ -542,7 +543,7 @@ export default function HeroSpotlight({
           .fm-hero[data-still="true"] .fm-hero-backdrop { position: relative; inset: auto; z-index: -1; margin: -20px -20px 10px; aspect-ratio: 16 / 9; opacity: 1; --fade: linear-gradient(to bottom, #000 72%, transparent 100%); -webkit-mask-image: var(--fade); mask-image: var(--fade); }
           .fm-hero[data-still="true"] .fm-hero-backdrop :global(img) { object-position: center; }
           .fm-hero[data-still="true"] .fm-hero-shade { display: none; }
-          /* Niet "relative", zodat het bladeren door de maandtips rechtsboven op de foto kan staan. */
+          /* Niet "relative", zodat het bladeren door de weektips rechtsboven op de foto kan staan. */
           .fm-hero-layout[data-still="true"] { position: static; gap: 12px 14px; }
           .fm-hero-layout[data-still="true"][data-poster="true"] { grid-template-columns: 92px minmax(0, 1fr); }
           .fm-hero-layout[data-still="true"] .fm-hero-poster { margin-top: -66px; }

@@ -325,11 +325,11 @@ function AddFriendDialog({ open, onClose, state, friends, currentUserName }: {
               onChange={(event) => { setQuery(event.target.value); setMatches(null); }}
               className="min-w-0 flex-1 rounded-full bg-[#10283e] px-4 py-2.5 text-sm text-white placeholder:text-sky-100/50 focus:outline-2 focus:outline-sky-300"
             />
-            <button type="submit" className={softButton} disabled={state.busy || query.trim().length < 3}>Zoek</button>
+            <button type="submit" className={softButton} disabled={state.busy || !query.trim()}>Zoek</button>
           </div>
         </form>
 
-        {matches?.length === 0 && <p role="status" className="text-sm text-sky-100/80">Geen gebruikers gevonden.</p>}
+        {matches?.length === 0 && <p role="status" className="text-sm text-sky-100/80">Geen gebruikers gevonden.{query.trim().length < 3 && ' Bij een korte naam moet je de hele naam precies intypen.'}</p>}
         {matches && matches.length > 0 && (
           <ul className="space-y-2">
             {matches.map((person) => {

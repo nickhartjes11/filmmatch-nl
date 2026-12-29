@@ -108,7 +108,8 @@ create policy "Friends can read each other's ratings"
   on public.movie_ratings for select to authenticated
   using (public.fm_are_friends((select auth.uid()), user_id));
 
--- Iemand zoeken op gebruikersnaam (minstens 3 tekens).
+-- Iemand zoeken op gebruikersnaam. Vanaf 3 tekens ook op een deel van de naam;
+-- bij 1 of 2 tekens moet de naam precies kloppen, anders krijg je een lijst onbekenden.
 create or replace function public.fm_find_friend(p_name text)
 returns table (id uuid, display_name text)
 language sql
@@ -118,9 +119,13 @@ set search_path = ''
 as $$
   select p.id, p.display_name
   from public.profiles p
-  where length(trim(p_name)) >= 3
+  where length(trim(p_name)) >= 1
     and p.id <> auth.uid()
-    and p.display_name ilike '%' || replace(replace(trim(p_name), '%', '\%'), '_', '\_') || '%'
+    and (
+      lower(trim(p.display_name)) = lower(trim(p_name))
+      or (length(trim(p_name)) >= 3
+        and p.display_name ilike '%' || replace(replace(trim(p_name), '%', '\%'), '_', '\_') || '%')
+    )
   order by lower(p.display_name) = lower(trim(p_name)) desc, p.display_name
   limit 10;
 $$;

@@ -12,6 +12,7 @@ import { calculateMatchScore, getMatchColorBand, type MatchPreferences, type Mov
 import { rankBySimilarity } from '../lib/recommendations/similarity';
 import Icon from './Icon';
 import { diversifyRanking } from '../lib/recommendations/diversity';
+import { isLittleKnown, obscurityPenalty } from '../lib/recommendations/popularity';
 import { buildSimilarSources, parseSimilarTurn, resolveSimilarTurn } from '../lib/recommendations/similarTurn';
 import { CHRISTMAS_MOVIE_IDS, CHRISTMAS_PAGE_SIZE, isChristmasWeek } from '../lib/christmas';
 import { resetTilt, tiltPoster } from '../lib/effects/posterEffects';
@@ -132,8 +133,8 @@ const MATCH_DISCOVERY_PAGES = 4;
 const SIMILAR_PAGES = 5;
 // Genoeg pagina's om bij het dagthema de beste matches te kunnen kiezen.
 const THEME_PAGES = 4;
-// Minimaal aantal IMDb-stemmen voor de rij "Beste IMDb".
-const MIN_IMDB_RAIL_VOTES = 5000;
+// Volgorde in de rijen: hoge match eerst, maar films die bijna niemand kent zakken.
+const rankValue = (movie: Movie) => (movie.match_percentage ?? 0) - obscurityPenalty(movie);
 // Knopjes in "Ontdek meer" die geen genre zijn.
 const TOP_CHOICE = 'Topfilms';
 const SHORT_CHOICE = 'Korte films';
@@ -749,7 +750,7 @@ export default function MovieGrid({
         if ((request.parameter === 'christmas' ? hiddenIds : request.parameter === 'imdb' ? excluded : used).has(movie.id) || movie.id === request.excludedMovieId) continue;
         if (request.parameter === 'imdb' && (!platformNames.size || movie.rating_source !== 'IMDb' || !Number.isFinite(Number.parseFloat(movie.rating ?? '')))) continue;
         // Beste IMDb: alleen films waar genoeg mensen op hebben gestemd (als we het aantal kennen).
-        if (request.parameter === 'imdb' && typeof movie.imdb_votes === 'number' && movie.imdb_votes < MIN_IMDB_RAIL_VOTES) continue;
+        if (request.parameter === 'imdb' && isLittleKnown(movie)) continue;
         if (platformNames.size && !movie.providers?.some((provider) => platformNames.has(provider.provider_name))) continue;
         const year = Number.parseInt(movie.release_date?.slice(0, 4), 10);
         const runtime = movie.runtime_minutes ?? Number.parseInt(formatFilmRuntime(movie.runtime, movie.id) ?? '', 10);
@@ -777,15 +778,15 @@ export default function MovieGrid({
           const imdbPriority = Number(hasImdbRating(b)) - Number(hasImdbRating(a));
           if (imdbPriority) return imdbPriority;
         }
-        return (b.match_percentage ?? 0) - (a.match_percentage ?? 0);
+        return rankValue(b) - rankValue(a);
       });
       // Beste matches: kies een gevarieerde groep, dus niet vijf delen uit dezelfde reeks of steeds tips van dezelfde favoriet.
       const ordered = request === hitsRequest
-        ? [...diversifyRanking(row.filter(hasImdbRating), matchPreferences.recommendedBy), ...diversifyRanking(row.filter((movie) => !hasImdbRating(movie)), matchPreferences.recommendedBy)]
-        : request.similarSource ? rankBySimilarity(request.similarSource, row) : row;
+        ? [...diversifyRanking(row.filter(hasImdbRating), matchPreferences.recommendedBy, obscurityPenalty), ...diversifyRanking(row.filter((movie) => !hasImdbRating(movie)), matchPreferences.recommendedBy, obscurityPenalty)]
+        : request.similarSource ? rankBySimilarity(request.similarSource, row).sort((a, b) => Number(isLittleKnown(a)) - Number(isLittleKnown(b))) : row;
       const selected = ordered.slice(0, TARGET_RAIL_COUNT);
-      // Daarna gewoon van hoge naar lage score tonen.
-      if (request === hitsRequest) selected.sort((a, b) => (b.match_percentage ?? 0) - (a.match_percentage ?? 0));
+      // Daarna gewoon van hoog naar laag tonen.
+      if (request === hitsRequest) selected.sort((a, b) => rankValue(b) - rankValue(a));
       selected.forEach((movie) => used.add(movie.id));
       const page = pool?.nextPage ?? 1;
       const needsMore = selected.length < TARGET_RAIL_COUNT || request.parameter === 'christmas' || (request.parameter === 'popular' && page <= MATCH_DISCOVERY_PAGES) || (request.parameter === 'theme' && page <= THEME_PAGES) || (request.similarSource !== undefined && page <= SIMILAR_PAGES);

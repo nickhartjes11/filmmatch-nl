@@ -39,7 +39,7 @@ const SAME_GENRE_PENALTY = 3; // ...hetzelfde hoofdgenre heeft
 
 // Herschik een op matchscore gesorteerde lijst zodat de bovenkant gevarieerd is.
 // De getoonde matchscores veranderen niet; alleen de volgorde.
-export function diversifyRanking<T extends RankedMovie>(movies: readonly T[], recommendedBy?: ReadonlyMap<number, readonly number[]>): T[] {
+export function diversifyRanking<T extends RankedMovie>(movies: readonly T[], recommendedBy?: ReadonlyMap<number, readonly number[]>, penalty: (movie: T) => number = () => 0): T[] {
   const remaining = [...movies];
   const result: T[] = [];
   const collectionCount = new Map<number, number>();
@@ -55,7 +55,7 @@ export function diversifyRanking<T extends RankedMovie>(movies: readonly T[], re
       const collection = collectionKey(movie);
       const seeds = recommendedBy?.get(movie.id) ?? [];
       const seedPenalty = seeds.length ? Math.min(...seeds.map((seed) => seedCount.get(seed) ?? 0)) : 0;
-      const value = (movie.match_percentage ?? 0)
+      const value = (movie.match_percentage ?? 0) - penalty(movie)
         - (collection !== null ? (collectionCount.get(collection) ?? 0) * SAME_COLLECTION_PENALTY : 0)
         - Math.min(seedPenalty, 5) * SAME_SEED_PENALTY
         - Math.min(genreCount.get(genreKey(movie)) ?? 0, 4) * SAME_GENRE_PENALTY;

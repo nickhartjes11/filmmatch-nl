@@ -74,7 +74,8 @@ function StampDialog({ stamp, step, onClose, onSelectMovie }: { stamp: Stamp; st
           <div className="min-w-0 flex-1 pt-1">
             <h2 id={titleId} className="text-xl font-black tracking-tight text-white">{stamp.name}</h2>
             {stamp.detail && <p className="text-sm text-sky-100/85">{stamp.detail}</p>}
-            <p className="mt-1 text-sm text-sky-100/85">{earned ? `Deze heb je! Je zit nu op ${withUnit(stamp.count, stamp.unit)}.` : `${stamp.goal} en deze stempel is van jou.`}</p>
+            <p className="mt-1 text-sm font-semibold text-white">{stamp.goalFor(step)}.</p>
+            {earned && <p className="mt-1 text-sm text-sky-100/85">Deze heb je! Je zit nu op {withUnit(stamp.count, stamp.unit)}.</p>}
           </div>
           <button ref={closeRef} type="button" onClick={onClose} aria-label="Sluiten" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sky-100 transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-sky-300">✕</button>
         </div>

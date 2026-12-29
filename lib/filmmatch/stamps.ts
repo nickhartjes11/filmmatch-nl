@@ -55,7 +55,9 @@ export interface Stamp {
   // Het hoogste aantal dat je haalde, en het volgende (null als de reeks vol is).
   reached: number | null;
   next: number | null;
+  // Wat je moet doen voor de volgende stempel, en voor een stempel naar keuze.
   goal: string;
+  goalFor: (step: number) => string;
   films: Movie[];
   detail?: string;
 }
@@ -110,7 +112,7 @@ function genreStamp(id: string, name: string, emoji: string, genres: string[], l
 export const STAMP_DEFINITIONS: readonly StampDefinition[] = [
   { id: 'kijker', group: 'basis', name: 'Filmkijker', emoji: '🍿', unit: 'films', steps: [1, 10, 25, 50, 100, 250, 500], goal: (n) => `Kijk ${plural(n)}`, score: filmsWhere(() => true) },
   { id: 'jury', group: 'basis', name: 'Filmjury', emoji: '⭐', unit: 'cijfers', steps: [5, 25, 50, 100, 250], goal: (n) => `Geef ${n} films een cijfer`, score: filmsWhere((film) => film.rating !== null) },
-  { id: 'vrienden', group: 'basis', name: 'Filmvrienden', emoji: '👋', unit: 'vrienden', steps: [1, 3, 5, 10], goal: (n) => `Maak ${plural(n, 'vriend', 'vrienden')} op FilmMatch`, score: ({ friendCount }) => ({ count: friendCount, films: [] }) },
+  { id: 'vrienden', group: 'basis', name: 'Filmvrienden', emoji: '👋', unit: 'vrienden', steps: [1, 3, 5, 10], goal: (n) => `Voeg ${plural(n, 'vriend', 'vrienden')} toe op FilmMatch`, score: ({ friendCount }) => ({ count: friendCount, films: [] }) },
 
   genreStamp('thriller', 'Nagelbijter', '😱', ['thriller', 'mysterie'], 'thrillers of mysteries'),
   genreStamp('komedie', 'Lachebek', '😂', ['komedie'], 'komedies'),
@@ -171,7 +173,7 @@ export function buildStamps(
     const result = score({ films, friendCount });
     const earned = definition.steps.filter((step) => result.count >= step).length;
     const next = definition.steps[earned] ?? null;
-    return { ...definition, ...result, earned, next, reached: definition.steps[earned - 1] ?? null, goal: goal(next ?? definition.steps[definition.steps.length - 1]) };
+    return { ...definition, ...result, earned, next, reached: definition.steps[earned - 1] ?? null, goalFor: goal, goal: goal(next ?? definition.steps[definition.steps.length - 1]) };
   });
 }
 

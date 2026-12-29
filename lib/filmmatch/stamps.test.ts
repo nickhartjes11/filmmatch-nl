@@ -85,3 +85,9 @@ test('titels op het paspoort', () => {
   assert.equal(passportRank(24).next?.needed, 1);
   assert.equal(passportRank(countAvailable(buildStamps([], {}))).next, null);
 });
+
+test('elke stempel legt kort uit hoe je hem verdient, ook als je hem al hebt', () => {
+  const friends = buildStamps([], {}, {}, 11).find(({ id }) => id === 'vrienden');
+  assert.equal(friends?.goalFor(1), 'Voeg 1 vriend toe op FilmMatch');
+  assert.equal(friends?.goalFor(10), 'Voeg 10 vrienden toe op FilmMatch');
+});

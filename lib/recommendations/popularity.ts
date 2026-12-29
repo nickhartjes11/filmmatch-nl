@@ -1,5 +1,5 @@
-// Hoe bekend een film is, afgelezen aan het aantal IMDb-stemmen. Bepaalt alleen de volgorde van de rijen
-// op Aanbevolen; het matchpercentage zelf verandert er niet door.
+// Hoe bekend een film is, afgelezen aan het aantal IMDb-stemmen. Bepaalt welke films er in de
+// rijen op Aanbevolen staan en in welke volgorde; het matchpercentage zelf verandert er niet door.
 
 interface PopularityFilm { imdb_votes?: number | null; original_language?: string | null }
 
@@ -18,5 +18,5 @@ function familiarity({ imdb_votes: votes, original_language: language }: Popular
 // Zoveel matchpunten zakt een film in de volgorde.
 export const obscurityPenalty = (movie: PopularityFilm) => MAX_PENALTY * (1 - familiarity(movie));
 
-// Minder dan de helft van de stemmen die een bekende film heeft.
+// Minder dan de helft van de stemmen die een bekende film heeft: die laten we weg uit de rijen.
 export const isLittleKnown = (movie: PopularityFilm) => familiarity(movie) < 0.5;

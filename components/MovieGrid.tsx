@@ -749,8 +749,8 @@ export default function MovieGrid({
         // Kerstfilms kijk je elk jaar opnieuw: die mogen er ook staan als je ze al zag.
         if ((request.parameter === 'christmas' ? hiddenIds : request.parameter === 'imdb' ? excluded : used).has(movie.id) || movie.id === request.excludedMovieId) continue;
         if (request.parameter === 'imdb' && (!platformNames.size || movie.rating_source !== 'IMDb' || !Number.isFinite(Number.parseFloat(movie.rating ?? '')))) continue;
-        // Beste IMDb: alleen films waar genoeg mensen op hebben gestemd (als we het aantal kennen).
-        if (request.parameter === 'imdb' && isLittleKnown(movie)) continue;
+        // Films die bijna niemand kent zijn geen tip; via zoeken vind je ze nog wel. De kerstlijst is met de hand gekozen.
+        if (request.parameter !== 'christmas' && isLittleKnown(movie)) continue;
         if (platformNames.size && !movie.providers?.some((provider) => platformNames.has(provider.provider_name))) continue;
         const year = Number.parseInt(movie.release_date?.slice(0, 4), 10);
         const runtime = movie.runtime_minutes ?? Number.parseInt(formatFilmRuntime(movie.runtime, movie.id) ?? '', 10);
@@ -783,7 +783,7 @@ export default function MovieGrid({
       // Beste matches: kies een gevarieerde groep, dus niet vijf delen uit dezelfde reeks of steeds tips van dezelfde favoriet.
       const ordered = request === hitsRequest
         ? [...diversifyRanking(row.filter(hasImdbRating), matchPreferences.recommendedBy, obscurityPenalty), ...diversifyRanking(row.filter((movie) => !hasImdbRating(movie)), matchPreferences.recommendedBy, obscurityPenalty)]
-        : request.similarSource ? rankBySimilarity(request.similarSource, row).sort((a, b) => Number(isLittleKnown(a)) - Number(isLittleKnown(b))) : row;
+        : request.similarSource ? rankBySimilarity(request.similarSource, row) : row;
       const selected = ordered.slice(0, TARGET_RAIL_COUNT);
       // Daarna gewoon van hoog naar laag tonen.
       if (request === hitsRequest) selected.sort((a, b) => rankValue(b) - rankValue(a));

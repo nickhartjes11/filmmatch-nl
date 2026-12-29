@@ -178,6 +178,14 @@ export function buildStamps(
 export const countEarned = (stamps: readonly Stamp[]) => stamps.reduce((sum, stamp) => sum + stamp.earned, 0);
 export const countAvailable = (stamps: readonly Stamp[]) => stamps.reduce((sum, stamp) => sum + stamp.steps.length, 0);
 
+// Alle stempels die je hebt, elk los: wie 27 thrillers zag, heeft er drie (5, 10 en 25). De hoogste eerst.
+export function collectedStamps(stamps: readonly Stamp[]): Array<{ stamp: Stamp; step: number }> {
+  return stamps
+    .flatMap((stamp) => stamp.steps.slice(0, stamp.earned).map((step, level) => ({ stamp, step, level })))
+    .sort((a, b) => b.level - a.level)
+    .map(({ stamp, step }) => ({ stamp, step }));
+}
+
 // De stempels waar je het dichtst bij bent. Alleen waar je al aan begonnen bent.
 export function almostEarned(stamps: readonly Stamp[], limit = 3): Stamp[] {
   return stamps

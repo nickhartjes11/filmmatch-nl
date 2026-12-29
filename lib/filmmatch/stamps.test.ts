@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Movie } from '../../components/types';
-import { STAMP_DEFINITIONS, almostEarned, buildStamps, countAvailable, countEarned, newlyEarned, passportRank } from './stamps.ts';
+import { STAMP_DEFINITIONS, almostEarned, buildStamps, collectedStamps, countAvailable, countEarned, newlyEarned, passportRank } from './stamps.ts';
 
 let nextId = 1;
 const film = (extra: Partial<Movie> = {}): Movie => ({ id: nextId++, title: 'Film', overview: '', poster_path: '', release_date: '2015-01-01', providers: [], genres: [], ...extra });
@@ -57,6 +57,13 @@ test('een nieuwe film kan een nieuwe stempel geven, een gewone niet', () => {
   const ten = [...nine, film()];
   assert.deepEqual(newlyEarned(buildStamps(nine, {}), buildStamps(ten, {})).map(({ id }) => id), ['kijker']);
   assert.deepEqual(newlyEarned(buildStamps(ten, {}), buildStamps([...ten, film()], {})), []);
+});
+
+test('elke gehaalde stempel staat los in je paspoort, de hoogste eerst', () => {
+  const stamps = buildStamps(many(27, { genres: ['Thriller'] }), {});
+  const collected = collectedStamps(stamps);
+  assert.equal(collected.length, countEarned(stamps));
+  assert.deepEqual(collected.filter(({ stamp }) => stamp.id === 'thriller').map(({ step }) => step), [25, 10, 5]);
 });
 
 test('volle reeks heeft geen volgende stempel', () => {

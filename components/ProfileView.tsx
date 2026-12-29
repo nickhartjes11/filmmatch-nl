@@ -7,6 +7,9 @@ import FilmAvatar, { FILM_AVATARS, findFilmAvatar } from './FilmAvatar';
 import { InstallAppCard } from './InstallApp';
 import NotificationSettings from './NotificationSettings';
 import TasteProfile from './TasteProfile';
+import ProfilePosters from './ProfilePosters';
+import StampPassport from './StampPassport';
+import { buildStamps, countEarned } from '../lib/filmmatch/stamps';
 import type { DailyFiveState } from '../lib/filmmatch/dailyFive';
 import type { Movie, MovieRating, StreamingPlatform } from './types';
 
@@ -17,7 +20,7 @@ interface PersonSearchResult {
   profile_path: string | null;
 }
 
-type ProfileTab = 'taste' | 'settings';
+type ProfileTab = 'taste' | 'stamps' | 'settings';
 
 interface ProfileViewProps {
   avatarId: string | null;
@@ -97,22 +100,6 @@ const GENRE_EMOJI: Record<string, string> = {
 };
 function genreEmoji(name: string) {
   return GENRE_EMOJI[personKey(name)] ?? '🎬';
-}
-
-function ProfilePosters({ films, onSelect, ratings }: { films: Movie[]; onSelect: (id: number) => void; ratings?: ReadonlyMap<number, number> }) {
-  return (
-    <div className="flex gap-3 overflow-x-auto p-1">
-      {films.map((film) => (
-        <button key={film.id} type="button" onClick={() => onSelect(film.id)} title={film.title} className="group w-24 shrink-0 text-left focus-visible:outline-2 focus-visible:outline-sky-300 sm:w-28">
-          <span className="relative block aspect-[2/3] overflow-hidden rounded-xl border border-sky-200/20 bg-[#102d46]">
-            {film.poster_path && <Image src={film.poster_path.startsWith('/') ? `https://image.tmdb.org/t/p/w342${film.poster_path}` : film.poster_path} alt="" fill unoptimized sizes="112px" className="object-cover transition motion-safe:group-hover:scale-105" />}
-          </span>
-          <span className="mt-1.5 block line-clamp-2 text-xs font-semibold">{film.title}</span>
-          {ratings?.has(film.id) && <span className="mt-0.5 block text-xs font-bold tabular-nums text-amber-200">{ratings.get(film.id)!.toFixed(1).replace('.', ',')}</span>}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 function ProfilePerson({ label, person, onSelect }: { label: string; person: ReturnType<typeof mostWatchedPerson> | undefined; onSelect: (id: number) => void }) {
@@ -214,6 +201,8 @@ export default function ProfileView({
     const name = watchedCredits?.[movie.id]?.director || movie.director;
     return name ? [name] : [];
   });
+  const stamps = buildStamps(watched, ratingsByMovieId, watchedCredits, profileFriendCount);
+  const earnedStamps = countEarned(stamps);
   const genres = [...new Set([...genreOptions, ...dislikedGenres])];
 
   return (
@@ -247,6 +236,7 @@ export default function ProfileView({
                   <button type="button" onClick={onOpenWatched} className="hover:underline">{watched.length} films gezien</button>
                   <span>{average === '—' ? 'Nog geen cijfers' : `${average} gemiddeld`}</span>
                   <button type="button" onClick={onOpenFriends} className="hover:underline">{profileFriendCount} {profileFriendCount === 1 ? 'vriend' : 'vrienden'}</button>
+                  <button type="button" onClick={() => setTab('stamps')} className="hover:underline">{earnedStamps} {earnedStamps === 1 ? 'stempel' : 'stempels'}</button>
                 </div>
               </div>
             </div>
@@ -254,14 +244,16 @@ export default function ProfileView({
         </header>
 
         <nav aria-label="Profiel" className="flex gap-5 border-b border-sky-200/20">
-          {(['taste', 'settings'] as const).map((item) => (
+          {(['taste', 'stamps', 'settings'] as const).map((item) => (
             <button key={item} type="button" aria-pressed={tab === item} onClick={() => setTab(item)} className="border-b-2 border-transparent px-1 pb-2.5 text-sm font-bold text-sky-100/80 hover:text-white aria-pressed:border-rose-500 aria-pressed:text-white">
-              {item === 'taste' ? 'Mijn smaak' : 'Instellingen'}
+              {item === 'taste' ? 'Mijn smaak' : item === 'stamps' ? 'Filmpaspoort' : 'Instellingen'}
             </button>
           ))}
         </nav>
 
-        {tab === 'taste' ? (
+        {tab === 'stamps' ? (
+          <StampPassport stamps={stamps} displayName={displayName} avatarId={avatarId} onSelectMovie={onSelectMovieSpotlight} />
+        ) : tab === 'taste' ? (
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
             <div className="min-w-0 space-y-4">
               <TasteProfile

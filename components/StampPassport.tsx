@@ -1,0 +1,198 @@
+'use client';
+
+import { useEffect, useId, useRef, useState } from 'react';
+import FilmAvatar from './FilmAvatar';
+import ProfilePosters from './ProfilePosters';
+import { STAMP_GROUPS, almostEarned, countAvailable, countEarned, passportRank, type Stamp, type StampGroup } from '../lib/filmmatch/stamps';
+
+// Inktkleur per bladzijde van het paspoort.
+const INK: Record<StampGroup, string> = { basis: '#b4233c', genres: '#1f5c94', tijdreis: '#8a5312', bijzonder: '#26734d' };
+// Echte stempels staan nooit helemaal recht.
+const TILTS = [-7, 4, -3, 8, -5, 3, 6, -8];
+
+// Ronde stempel met de naam op de rand. Nog niet verdiend: alleen een vage omtrek.
+export function StampMark({ stamp, tilt = 0, className = '' }: { stamp: Stamp; tilt?: number; className?: string }) {
+  const id = useId();
+  const earned = stamp.earned > 0;
+  const bottom = `${stamp.reached ?? stamp.next} ${stamp.reached === 1 || (!earned && stamp.next === 1) ? stamp.unit.replace(/^films$/, 'film').replace(/^tienen$/, 'tien').replace(/^vrienden$/, 'vriend') : stamp.unit}`;
+  return (
+    <svg viewBox="0 0 120 120" aria-hidden="true" className={className} style={{ color: earned ? INK[stamp.group] : '#8d8471', transform: `rotate(${earned ? tilt : 0}deg)` }}>
+      <defs>
+        <path id={`${id}-top`} d="M 17 60 A 43 43 0 0 1 103 60" />
+        <path id={`${id}-bottom`} d="M 10.5 60 A 49.5 49.5 0 0 0 109.5 60" />
+      </defs>
+      <g fill="none" stroke="currentColor" opacity={earned ? 1 : 0.55}>
+        <circle cx="60" cy="60" r="56" strokeWidth={earned ? 3.5 : 1.5} strokeDasharray={earned ? undefined : '4 4'} />
+        {earned && <circle cx="60" cy="60" r="36" strokeWidth="1.5" />}
+      </g>
+      {earned && <circle cx="60" cy="60" r="36" fill="currentColor" opacity=".1" />}
+      <g fill="currentColor" fontWeight="800" fontSize="11.5" letterSpacing="1" textAnchor="middle" opacity={earned ? 1 : 0.8}>
+        <text><textPath href={`#${id}-top`} startOffset="50%">{stamp.name.toUpperCase()}</textPath></text>
+        <text><textPath href={`#${id}-bottom`} startOffset="50%">{bottom.toUpperCase()}</textPath></text>
+      </g>
+      <text x="60" y="61" fontSize="34" textAnchor="middle" dominantBaseline="central" opacity={earned ? 1 : 0.3} style={earned ? undefined : { filter: 'grayscale(1)' }}>{stamp.emoji}</text>
+    </svg>
+  );
+}
+
+function Progress({ stamp, dark = false }: { stamp: Stamp; dark?: boolean }) {
+  if (stamp.next === null) return null;
+  return (
+    <span aria-hidden="true" className={`block h-1.5 w-full overflow-hidden rounded-full ${dark ? 'bg-sky-100/15' : 'bg-[#d9ccaf]'}`}>
+      <span className={`block h-full rounded-full ${dark ? 'bg-rose-400' : ''}`} style={{ width: `${Math.min(100, (stamp.count / stamp.next) * 100)}%`, ...(dark ? {} : { backgroundColor: INK[stamp.group] }) }} />
+    </span>
+  );
+}
+
+// Tik op een stempel: hoe je de volgende verdient, en welke films meetellen.
+function StampDialog({ stamp, onClose, onSelectMovie }: { stamp: Stamp; onClose: () => void; onSelectMovie: (id: number) => void }) {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => { document.removeEventListener('keydown', closeOnEscape); previous?.focus(); };
+  }, [onClose]);
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#071b2f]/80 p-4 backdrop-blur-sm" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section role="dialog" aria-modal="true" aria-labelledby={titleId} className="max-h-[88svh] w-full max-w-md space-y-4 overflow-y-auto rounded-3xl border border-sky-200/25 bg-[#1b3b56] p-5 text-sky-50 shadow-2xl">
+        <div className="flex items-start gap-4">
+          <span className="shrink-0 rounded-2xl bg-[#f4ead3] p-2"><StampMark stamp={stamp} tilt={-6} className="h-24 w-24" /></span>
+          <div className="min-w-0 flex-1 pt-1">
+            <h2 id={titleId} className="text-xl font-black tracking-tight text-white">{stamp.name}</h2>
+            {stamp.detail && <p className="text-sm text-sky-100/85">{stamp.detail}</p>}
+            <p className="mt-1 text-sm text-sky-100/85">{stamp.next === null ? 'Je hebt ze allemaal. Knap hoor!' : `${stamp.goal} voor de volgende stempel.`}</p>
+          </div>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Sluiten" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sky-100 transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-sky-300">✕</button>
+        </div>
+        {stamp.next !== null && (
+          <div className="space-y-1.5">
+            <Progress stamp={stamp} dark />
+            <p className="text-xs text-sky-100/80">{stamp.count} van {stamp.next}, nog {stamp.next - stamp.count} te gaan</p>
+          </div>
+        )}
+        <ul aria-label="Alle stempels in deze reeks" className="flex flex-wrap gap-2">
+          {stamp.steps.map((step) => {
+            const done = stamp.count >= step;
+            return <li key={step} className={`rounded-full px-3 py-1 text-xs font-bold tabular-nums ${done ? 'bg-emerald-400 text-emerald-950' : 'border border-sky-200/25 text-sky-100/75'}`}>{step}{done && <><span aria-hidden="true"> ✓</span><span className="sr-only"> verdiend</span></>}</li>;
+          })}
+        </ul>
+        {stamp.films.length > 0 && (
+          <div>
+            <h3 className="mb-1 text-sm font-bold">Deze films tellen mee</h3>
+            <ProfilePosters films={stamp.films.slice(0, 30)} onSelect={onSelectMovie} />
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+interface StampPassportProps {
+  stamps: Stamp[];
+  displayName: string;
+  avatarId: string | null;
+  onSelectMovie: (id: number) => void;
+}
+
+export default function StampPassport({ stamps, displayName, avatarId, onSelectMovie }: StampPassportProps) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [close] = useState(() => () => setOpenId(null));
+  const open = stamps.find((stamp) => stamp.id === openId);
+  const earned = countEarned(stamps);
+  const rank = passportRank(earned);
+  const almost = almostEarned(stamps);
+
+  return (
+    <div className="space-y-4">
+      <section aria-labelledby="passport-title" className="flex flex-col gap-5 rounded-2xl border border-amber-200/30 bg-gradient-to-br from-[#7d1d33] to-[#4c1226] p-5 sm:flex-row sm:items-center sm:p-6">
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <FilmAvatar avatarId={avatarId} name={displayName} className="h-16 w-16 shrink-0 border-2 border-amber-200/50 text-2xl" />
+          <div className="min-w-0">
+            <h2 id="passport-title" className="text-xs font-bold uppercase tracking-[.2em] text-amber-200">Filmpaspoort</h2>
+            <p className="break-words text-xl font-black text-white">{rank.name}</p>
+            <p className="text-sm text-amber-50/85">{rank.next ? `Nog ${rank.next.needed} ${rank.next.needed === 1 ? 'stempel' : 'stempels'} tot ${rank.next.name}` : 'Hoger dan dit kan niet!'}</p>
+          </div>
+        </div>
+        <p className="shrink-0 text-amber-50/85"><strong className="text-4xl font-black tabular-nums text-white">{earned}</strong> van {countAvailable(stamps)} stempels</p>
+      </section>
+
+      {almost.length > 0 && (
+        <section aria-labelledby="passport-almost" className="rounded-2xl border border-sky-200/20 bg-[#1b3b56] p-4 sm:p-5">
+          <h2 id="passport-almost" className="mb-3 text-lg font-black tracking-tight">Bijna binnen</h2>
+          <ul className="grid gap-2 md:grid-cols-3">
+            {almost.map((stamp) => (
+              <li key={stamp.id}>
+                <button type="button" onClick={() => setOpenId(stamp.id)} className="flex w-full items-center gap-3 rounded-xl bg-[#102d46] p-3 text-left transition hover:bg-[#15395a] focus-visible:outline-2 focus-visible:outline-sky-300">
+                  <span aria-hidden="true" className="text-2xl leading-none">{stamp.emoji}</span>
+                  <span className="min-w-0 flex-1 space-y-1.5">
+                    <span className="block text-sm font-bold">{stamp.goal}</span>
+                    <Progress stamp={stamp} dark />
+                    <span className="block text-xs text-sky-100/80">Nog {stamp.next! - stamp.count} te gaan</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="gap-4 max-lg:space-y-4 lg:columns-2">
+        {STAMP_GROUPS.map((group) => {
+          const page = stamps.filter((stamp) => stamp.group === group.id);
+          return (
+            <section key={group.id} aria-labelledby={`passport-${group.id}`} className="break-inside-avoid rounded-2xl bg-[#f4ead3] p-4 text-[#3d3423] lg:mb-4 shadow-lg shadow-black/20 sm:p-5">
+              <h2 id={`passport-${group.id}`} className="mb-3 flex items-baseline justify-between gap-3 border-b border-dashed border-[#b9a981] pb-2 text-lg font-black tracking-tight">
+                {group.title}
+                <span className="text-xs font-bold tabular-nums text-[#6b5e42]">{countEarned(page)} van {countAvailable(page)}</span>
+              </h2>
+              <ul className="grid grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-4">
+                {page.map((stamp, index) => (
+                  <li key={stamp.id}>
+                    <button
+                      type="button"
+                      onClick={() => setOpenId(stamp.id)}
+                      aria-label={`${stamp.name}: ${stamp.earned} van ${stamp.steps.length} stempels. ${stamp.next === null ? 'Reeks compleet' : `${stamp.goal}, je bent op ${stamp.count}`}`}
+                      className="group flex w-full flex-col items-center gap-1.5 rounded-xl p-1 focus-visible:outline-2 focus-visible:outline-[#1f5c94]"
+                    >
+                      <StampMark stamp={stamp} tilt={TILTS[index % TILTS.length]} className="h-auto w-full max-w-28 transition group-hover:scale-105 motion-reduce:transform-none" />
+                      <span className="w-full max-w-20"><Progress stamp={stamp} /></span>
+                      <span className="text-xs font-semibold tabular-nums text-[#5c5038]">{stamp.next === null ? 'Compleet!' : `${stamp.count} / ${stamp.next}`}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+      {open && <StampDialog stamp={open} onClose={close} onSelectMovie={onSelectMovie} />}
+    </div>
+  );
+}
+
+// Kort bericht onderin zodra je met een film een nieuwe stempel verdient.
+export function StampToast({ stamps, onOpen, onClose }: { stamps: Stamp[]; onOpen: () => void; onClose: () => void }) {
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; });
+  useEffect(() => {
+    const timer = setTimeout(() => closeRef.current(), 9000);
+    return () => clearTimeout(timer);
+  }, [stamps]);
+  const [first] = stamps;
+  if (!first) return null;
+  return (
+    <section aria-label="Nieuwe stempel" className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[46] mx-auto flex max-w-sm items-center gap-3 rounded-3xl border border-amber-200/40 bg-[#4c1226] p-3 text-amber-50 shadow-2xl md:inset-x-auto md:bottom-6 md:right-6">
+      <span className="fm-stamp-in shrink-0 rounded-2xl bg-[#f4ead3] p-1.5"><StampMark stamp={first} tilt={-7} className="h-16 w-16" /></span>
+      <div role="status" className="min-w-0 flex-1">
+        <p className="font-black text-white">{stamps.length === 1 ? 'Nieuwe stempel!' : `${stamps.length} nieuwe stempels!`}</p>
+        <p className="text-sm leading-snug">{stamps.map(({ name }) => name).join(', ')}</p>
+        <button type="button" onClick={onOpen} className="mt-0.5 py-1 text-sm font-bold text-amber-200 underline underline-offset-2">Bekijk je paspoort</button>
+      </div>
+      <button type="button" onClick={onClose} aria-label="Sluiten" className="flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full transition hover:bg-white/10">✕</button>
+    </section>
+  );
+}

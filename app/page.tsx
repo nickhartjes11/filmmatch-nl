@@ -7,6 +7,8 @@ import SiteFooter from '../components/SiteFooter';
 import RegisterFlow from '../components/RegisterFlow';
 import { ONBOARDING_MOVIES as ONBOARDING_FAVORITES, canFinishTasteSelection, toOnboardingMovie, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
 import ProfileView from '../components/ProfileView';
+import { StampToast } from '../components/StampPassport';
+import { buildStamps, newlyEarned, type Stamp } from '../lib/filmmatch/stamps';
 import DashboardHeader from '../components/DashboardHeader';
 import FriendActivityPage from '../components/FriendActivityPage';
 import WatchTogetherPage from '../components/WatchTogetherPage';
@@ -51,7 +53,7 @@ function FilmMatchApp() {
   const [watchTogetherFriendId, setWatchTogetherFriendId] = useState('');
   const [viewHistory, setViewHistory] = useState<AppView[]>([]);
   // Welk tabblad het profiel moet tonen bij openen (tandwiel = Instellingen).
-  const [profileTabRequest, setProfileTabRequest] = useState<{ tab: 'taste' | 'taste' | 'settings'; id: number }>({ tab: 'taste', id: 0 });
+  const [profileTabRequest, setProfileTabRequest] = useState<{ tab: 'taste' | 'stamps' | 'settings'; id: number }>({ tab: 'taste', id: 0 });
   const navigateToView = (view: AppView) => {
     if (view !== currentView) setViewHistory((history) => [...history, currentView]);
     setCurrentView(view);
@@ -150,6 +152,8 @@ function FilmMatchApp() {
   const [ratingMovie, setRatingMovie] = useState<{ movie: Movie; alreadyWatched: boolean } | null>(null);
   const [draftMovieRating, setDraftMovieRating] = useState<number | null>(null);
   const [ratingSaving, setRatingSaving] = useState(false);
+  // Stempels die je net verdiende met een cijfer; even in beeld onderin.
+  const [newStamps, setNewStamps] = useState<Stamp[]>([]);
   // TMDB-aanbevelingen op basis van films die de gebruiker goed vond.
   const [seedRecommendations, setSeedRecommendations] = useState<{ movies: Movie[]; recommendedBy: Map<number, number[]> }>(
     () => ({ movies: [], recommendedBy: new Map() })
@@ -246,6 +250,7 @@ function FilmMatchApp() {
     setAvatarId(null);
     setLibrary({ watchlist: [], watched: [] });
     setMovieRatings([]);
+    setNewStamps([]);
     setFriendsActivity([]);
     setFriendsList([]);
     setFriendRequestCount(0);
@@ -1097,6 +1102,11 @@ function FilmMatchApp() {
       await supabase.from('user_watched').upsert({ user_id: authUserId, movie_id: movie.id, movie_data: movie, created_at: new Date().toISOString() });
       await supabase.from('user_watchlist').delete().match({ user_id: authUserId, movie_id: movie.id });
     }
+    const earned = newlyEarned(
+      buildStamps(library.watched, ratingsByMovieId, tasteMovieMetadata),
+      buildStamps([movie, ...library.watched.filter((m) => m.id !== movie.id)], { ...ratingsByMovieId, [movie.id]: rating }, tasteMovieMetadata),
+    );
+    if (earned.length) setNewStamps(earned);
     setMovieRatings((cur) => [...cur.filter((r) => r.movie_id !== movie.id), { movie_id: movie.id, rating }]);
     setLibrary((prev) => ({
       watchlist: prev.watchlist.filter((m) => m.id !== movie.id),
@@ -1687,6 +1697,17 @@ function FilmMatchApp() {
           onUndoReject={undoDailyFiveReject}
           onOpenMovie={(movie) => { setDailyFiveOpen(false); selectSpotlightMovie(movie); }}
           onClose={() => setDailyFiveOpen(false)}
+        />
+      )}
+      {newStamps.length > 0 && !ratingMovie && (
+        <StampToast
+          stamps={newStamps}
+          onClose={() => setNewStamps([])}
+          onOpen={() => {
+            setNewStamps([]);
+            setProfileTabRequest((request) => ({ tab: 'stamps', id: request.id + 1 }));
+            navigateToView('profile');
+          }}
         />
       )}
       {ratingMovie && (

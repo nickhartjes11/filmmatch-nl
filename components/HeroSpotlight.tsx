@@ -9,6 +9,7 @@ import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { formatFilmLanguage } from './filmRuntime';
 import { isChristmasWeek } from '../lib/christmas';
+import { CHRISTMAS_TIPS, CINEMA_TIPS, MONTHLY_TIPS, STREAMING_TIP_COUNT, pickTips, type EditorialTip } from '../lib/filmTips';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -55,61 +56,8 @@ function formatVotes(votes: number): string {
   return String(votes);
 }
 
-export interface EditorialTip {
-  tmdbId: number;
-  headline: string;
-  reason: string;
-}
-
-// Films die nu in de bioscoop draaien: die ziet iedereen, als laatste twee tips.
-export const CINEMA_TIPS: EditorialTip[] = [
-  {
-    tmdbId: 1170608, // Dune: Part Three
-    headline: 'Nu in de bioscoop 🍿',
-    reason: 'Paul Atreides is keizer, maar zijn macht heeft een hoge prijs. Het vervolg op Dune: Part Two, gemaakt voor het grote doek.',
-  },
-  {
-    tmdbId: 1003596, // Avengers: Doomsday
-    headline: 'Nu in de bioscoop 🍿',
-    reason: 'Helden uit drie universums staan tegenover één enorme dreiging, met Robert Downey Jr. terug bij Marvel.',
-  },
-];
-
-// Vaste tips: die ziet iedereen buiten de kerstweek, vóór de bioscooptips.
-export const MONTHLY_TIPS: EditorialTip[] = [
-  {
-    tmdbId: 671, // Harry Potter and the Philosopher's Stone
-    headline: 'De nieuwe Harry Potter-serie staat op HBO Max.',
-    reason: 'Kijk nog eens waar de magie begon, en beleef Hogwarts opnieuw.',
-  },
-  {
-    tmdbId: 299534, // Avengers: Endgame
-    headline: 'Avengers: Doomsday draait nu in de bioscoop.',
-    reason: 'Zie eerst hoe het vorige hoofdstuk eindigde, dan ben je helemaal klaar voor het nieuwe avontuur.',
-  },
-  {
-    tmdbId: 693134, // Dune: Part Two
-    headline: 'Dune: Part Three draait nu in de bioscoop.',
-    reason: 'Fris het verhaal op met deel twee, zodat je precies weet waar Paul Atreides staat.',
-  },
-];
-
-// Kersttips (alleen in de kerstweek): per gebruiker de 3 beste, liefst op zijn eigen streamingdiensten.
-export const CHRISTMAS_TIP_COUNT = 3;
-export const CHRISTMAS_TIPS: EditorialTip[] = [
-  { tmdbId: 771, headline: 'Al zin in kerst? 🎄', reason: 'Een huis vol kerstversiering, twee onhandige inbrekers en Kevin die ze te slim af is. Dé kerstklassieker.' },
-  { tmdbId: 772, headline: 'Kevin is terug, nu in New York 🎄', reason: 'Alleen in de grote stad met een creditcard van papa. Minstens zo grappig als deel één.' },
-  { tmdbId: 360920, headline: 'Kerst met een mopperkont 🎄', reason: 'De Grinch wil kerst stelen van de vrolijke Who\'s. Hartverwarmend en leuk voor jong en oud.' },
-  { tmdbId: 10719, headline: 'De vrolijkste kerstfilm ooit? 🎄', reason: 'Will Ferrell als opgegroeide elf in New York. Gegarandeerd lachen met een kop warme chocomel.' },
-  { tmdbId: 508, headline: 'Kerst en de liefde 🎄', reason: 'Tien liefdesverhalen in de weken voor kerst in Londen. De ultieme feelgood-kerstfilm.' },
-  { tmdbId: 1581, headline: 'Huisje ruilen met kerst 🎄', reason: 'Twee vrouwen ruilen rond de feestdagen van huis en vinden onverwacht de liefde. Knus en romantisch.' },
-  { tmdbId: 5255, headline: 'Instappen voor de kerstexpress 🎄', reason: 'Een magische treinreis naar de Noordpool. Perfect voor een kerstavond met het hele gezin.' },
-  { tmdbId: 508965, headline: 'Hoe de Kerstman ontstond 🎄', reason: 'Prachtig getekend verhaal over een postbode, een houtbewerker en een besneeuwd eiland. Een moderne klassieker.' },
-  { tmdbId: 845781, headline: 'Actie op de Noordpool 🎄', reason: 'De Kerstman is ontvoerd, en Dwayne Johnson moet hem redden. Kerst met knallen.' },
-];
-
 // Apart ophalen: bioscoopfilms laden soms traag en mogen de andere tips niet ophouden.
-const TIP_ID_GROUPS = [[...MONTHLY_TIPS, ...CHRISTMAS_TIPS], CINEMA_TIPS].map((tips) => tips.map((tip) => tip.tmdbId));
+const tipIdGroups = () => [isChristmasWeek() ? CHRISTMAS_TIPS : MONTHLY_TIPS, CINEMA_TIPS].map((tips) => tips.map((tip) => tip.tmdbId));
 
 interface HeroSpotlightProps {
   movie?: Movie | null;
@@ -119,7 +67,7 @@ interface HeroSpotlightProps {
   matchPreferences?: MatchPreferences;
   // Cijfers van vrienden per film, voor een korte regel onder de filminfo.
   friendRatingsByMovie?: Record<number, Array<{ id: string; name: string; avatarId: string | null; rating: number }>>;
-  // Streamingdiensten van de gebruiker: bepaalt welke kersttips hij ziet.
+  // Streamingdiensten van de gebruiker: bepaalt welke tips hij ziet.
   selectedPlatforms?: string[];
   friendActivity?: Pick<FriendActivityItem, 'name' | 'initial' | 'avatarGradient' | 'rating'>;
   // Knop bij het cijfer van een vriend, om er samen over te praten.
@@ -167,7 +115,7 @@ export default function HeroSpotlight({
     };
 
     // Eerst de gewone tips tonen; de bioscooptips sluiten achteraan aan zodra ze er zijn.
-    const [regular, cinema] = TIP_ID_GROUPS.map((ids) => fetch(`/api/movies?metadataIds=${ids.join(',')}`)
+    const [regular, cinema] = tipIdGroups().map((ids) => fetch(`/api/movies?metadataIds=${ids.join(',')}`)
       .then((res) => (res.ok ? res.json() : { movies: [] }))
       .then((data): Movie[] => data.movies || [])
       .catch((err): Movie[] => {
@@ -182,20 +130,16 @@ export default function HeroSpotlight({
   }, []);
 
   const availableTips = (() => {
-    const loaded = ({ tmdbId }: EditorialTip) => Boolean(editorialMovies?.[tmdbId]);
-    const cinema = CINEMA_TIPS.filter(loaded);
-    if (fixedTips) return [...fixedTips, ...cinema.filter((tip) => !fixedTips.includes(tip))];
-    if (!isChristmasWeek()) return [...MONTHLY_TIPS.filter(loaded), ...cinema];
-    // Kersttips: liefst op jouw diensten en nog niet gezien, daarna de beste matchscore.
-    const christmas = CHRISTMAS_TIPS
-      .map((tip, order) => ({ tip, order, movie: editorialMovies?.[tip.tmdbId] }))
-      .filter(({ movie }) => movie)
-      .map(({ tip, order, movie }) => ({
+    // Ook films die je bij het registreren (of later) een ❤️ of 💔 gaf, ken je al.
+    const knownIds = new Set([...watchedIds, ...[matchPreferences?.favoriteMovies, matchPreferences?.dislikedMovies, matchPreferences?.ratedMovies].flatMap((movies) => (movies ?? []).map((movie) => movie.id))]);
+    const choose = (tips: EditorialTip[], count: number, skipSeen = true) => pickTips(tips.flatMap((tip) => {
+      const movie = editorialMovies?.[tip.tmdbId];
+      return movie ? [{
         tip,
-        order,
-        priority: !movie?.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name)) ? 2
-          : watchedIds.includes(movie.id) ? 1 : 0,
-        score: matchPreferences && movie
+        onMyServices: Boolean(movie.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name))),
+        seen: skipSeen && knownIds.has(movie.id),
+        recent: Number(movie.release_date?.slice(0, 4)) >= new Date().getFullYear() - 2,
+        score: matchPreferences
           ? calculateMatchScore({
               id: movie.id,
               genres: movie.genres || [],
@@ -207,11 +151,14 @@ export default function HeroSpotlight({
               collection_movie_ids: movie.collection_movie_ids,
             }, matchPreferences)
           : 0,
-      }))
-      .sort((a, b) => a.priority - b.priority || b.score - a.score || a.order - b.order)
-      .slice(0, CHRISTMAS_TIP_COUNT)
-      .map(({ tip }) => tip);
-    return [...christmas, ...cinema];
+      }] : [];
+    }), count);
+    const cinema = choose(CINEMA_TIPS, 1);
+    if (fixedTips) return fixedTips.some((tip) => CINEMA_TIPS.includes(tip)) ? fixedTips : [...fixedTips, ...cinema];
+    const streamingTips = isChristmasWeek() ? CHRISTMAS_TIPS : MONTHLY_TIPS;
+    const tips = [...choose(streamingTips, STREAMING_TIP_COUNT), ...cinema];
+    // Alles al gezien? Dan liever een bekende film dan een leeg vak.
+    return tips.length ? tips : choose(streamingTips, STREAMING_TIP_COUNT, false);
   })();
   const tipCount = availableTips.length;
   const currentTipConfig = tipCount ? availableTips[tipIndex % tipCount] : undefined;
@@ -400,7 +347,7 @@ export default function HeroSpotlight({
                 <p className="text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Filmtips van {tipMonth}</p>
                 {tipCount > 1 && <div className="fm-hero-pager flex items-center rounded-full bg-white/10 px-0.5" role="group" aria-label="Maandtips bladeren">
                   <button type="button" onClick={handlePrevTip} aria-label="Vorige tip" className="flex h-7 w-7 items-center justify-center rounded-full text-base text-sky-100 transition hover:bg-white/10 hover:text-white">‹</button>
-                  <span className="min-w-8 text-center text-xs font-semibold tabular-nums text-sky-100" aria-live="polite">{tipIndex + 1} / {tipCount}</span>
+                  <span className="min-w-8 text-center text-xs font-semibold tabular-nums text-sky-100" aria-live="polite">{(tipIndex % tipCount) + 1} / {tipCount}</span>
                   <button type="button" onClick={handleNextTip} aria-label="Volgende tip" className="flex h-7 w-7 items-center justify-center rounded-full text-base text-sky-100 transition hover:bg-white/10 hover:text-white">›</button>
                 </div>}
               </div>

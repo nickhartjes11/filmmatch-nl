@@ -111,11 +111,6 @@ export function buildSharedFavorites(rows: FriendRatingRow[], myRatings: Readonl
     .slice(0, limit);
 }
 
-// Hoe vaak jullie bijna hetzelfde cijfer gaven (maximaal 1 punt verschil), als uitleg bij de smaakmatch.
-export function countCloseRatings(rows: FriendRatingRow[], myRatings: Readonly<Record<number, number>>, friendId: string): number {
-  return rows.filter((row) => row.user_id === friendId && typeof myRatings[row.movie_id] === 'number' && Math.abs(myRatings[row.movie_id] - row.rating) <= 1).length;
-}
-
 export function buildFriendPicks(
   rows: FriendRatingRow[], myRatings: Readonly<Record<number, number>>, excludedIds: ReadonlySet<number>, limit = 30
 ): FriendPick[] {

@@ -55,7 +55,14 @@ export function useFriendRatings(friendIds: readonly string[]) {
 
 // Filmgegevens (poster, genres, IMDb) ophalen voor films die we nog niet kennen.
 export function useMovieMetadata(movieIds: readonly number[], knownMovies: readonly Movie[]) {
+  return useMovieMetadataState(movieIds, knownMovies).getMovie;
+}
+
+// Hetzelfde, maar je weet ook of alles al binnen is (nodig als je over alle films samen iets uitrekent).
+export function useMovieMetadataState(movieIds: readonly number[], knownMovies: readonly Movie[]) {
   const [metadata, setMetadata] = useState<Record<number, Movie>>({});
+  // Films waarvan het ophalen klaar is, ook als het niet lukte.
+  const [settled, setSettled] = useState<ReadonlySet<number>>(new Set());
   const requested = useRef(new Set<number>());
   const known = useMemo(() => new Map(knownMovies.map((movie) => [movie.id, movie])), [knownMovies]);
   const idKey = [...new Set(movieIds)].sort((a, b) => a - b).join(',');
@@ -67,20 +74,26 @@ export function useMovieMetadata(movieIds: readonly number[], knownMovies: reado
     missing.forEach((id) => requested.current.add(id));
     void (async () => {
       for (let offset = 0; offset < missing.length; offset += 25) {
+        const batch = missing.slice(offset, offset + 25);
         try {
-          const response = await fetch(`/api/movies?metadataIds=${missing.slice(offset, offset + 25).join(',')}`);
+          const response = await fetch(`/api/movies?metadataIds=${batch.join(',')}`);
           if (!response.ok) continue;
           const data = await response.json();
           const movies: Movie[] = Array.isArray(data.movies) ? data.movies : [];
           setMetadata((current) => ({ ...current, ...Object.fromEntries(movies.map((movie) => [movie.id, movie])) }));
         } catch {
           // Zonder poster tonen we een plaatshouder.
+        } finally {
+          setSettled((current) => new Set([...current, ...batch]));
         }
       }
     })();
   }, [idKey, known]);
 
-  return (id: number): Movie | undefined => metadata[id] ?? known.get(id);
+  return {
+    getMovie: (id: number): Movie | undefined => metadata[id] ?? known.get(id),
+    loading: movieIds.some((id) => !settled.has(id) && !known.get(id)?.genres?.length),
+  };
 }
 
 const AVATAR_GRADIENTS = [

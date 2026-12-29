@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFriendFeed, buildFriendInsights, buildFriendPicks, countCloseRatings, tasteMatch, type FriendRatingRow } from './friendInsights.ts';
+import { buildFriendFeed, buildFriendInsights, buildFriendPicks, tasteMatch, type FriendRatingRow } from './friendInsights.ts';
 
 const row = (user_id: string, movie_id: number, rating: number, created_at: string | null = null): FriendRatingRow => ({ user_id, movie_id, rating, created_at });
 
@@ -35,13 +35,6 @@ describe('buildFriendInsights', () => {
     assert.deepEqual(a.topRecentIds, [2, 1]);
     assert.equal(insight.get('b')!.tasteMatch, null);
     assert.equal(insight.get('c')!.latest, null);
-  });
-});
-
-describe('countCloseRatings', () => {
-  test('maximaal 1 punt verschil telt als dichtbij', () => {
-    const rows = [row('a', 1, 8), row('a', 2, 5), row('a', 3, 9), row('b', 1, 8)];
-    assert.equal(countCloseRatings(rows, { 1: 7, 2: 8, 3: 9 }, 'a'), 2);
   });
 });
 

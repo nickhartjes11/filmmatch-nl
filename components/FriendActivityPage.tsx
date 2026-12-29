@@ -9,11 +9,11 @@ import {
   buildFriendFeed,
   buildFriendInsights,
   buildFriendPicks,
-  countCloseRatings,
   MIN_SHARED_FOR_MATCH,
   RECOMMEND_FROM,
 } from '../lib/friends/friendInsights';
-import { avatarGradient, formatRating, useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
+import { avatarGradient, formatRating, useFriendRatings, useMovieMetadata, useMovieMetadataState } from '../lib/friends/useFriendData';
+import { buildStamps, countEarned, passportRank } from '../lib/filmmatch/stamps';
 import Icon, { type IconName } from './Icon';
 import { MovieCard } from './MovieGrid';
 import ReactButton from './ReactButton';
@@ -477,6 +477,19 @@ export default function FriendActivityPage({
     allMovies,
   );
 
+  // Niveau in het filmpaspoort van deze vriend, berekend uit alle films met een cijfer. Pas tonen als alle filmgegevens
+  // er zijn, anders loopt het niveau zichtbaar op.
+  const friendFilms = useMovieMetadataState(activeFriendId ? friendRows.map((row) => row.movie_id) : EMPTY_MOVIE_IDS, allMovies);
+  const friendStamps = activeFriendId && !friendsLoading && !friendFilms.loading
+    ? countEarned(buildStamps(
+        friendRows.flatMap((row) => friendFilms.getMovie(row.movie_id) ?? []),
+        Object.fromEntries(friendRows.map((row) => [row.movie_id, row.rating])),
+        {},
+        // Hoeveel vrienden iemand heeft weten we niet, maar jij bent er in elk geval één.
+        1,
+      ))
+    : null;
+
   const selectFriend = (id: string) => {
     setSelectedFriendFilter(id);
     setSpotlightActivity(null);
@@ -543,12 +556,11 @@ export default function FriendActivityPage({
   const profile = activeFriend && (() => {
     const insight = insights.get(activeFriend.id);
     const match = insight?.tasteMatch ?? null;
-    const close = countCloseRatings(allFriendRows, myRatings, activeFriend.id);
     const average = friendRows.length ? friendRows.reduce((sum, row) => sum + row.rating, 0) / friendRows.length : null;
     const fanCount = friendRows.filter((row) => row.rating >= RECOMMEND_FROM).length;
     const ratedCount = insight?.ratedCount ?? 0;
     const stats = [
-      `${ratedCount} ${ratedCount === 1 ? 'film' : 'films'} beoordeeld`,
+      `${ratedCount} ${ratedCount === 1 ? 'film' : 'films'} gekeken`,
       average === null ? '' : `gemiddeld een ${formatRating(average)}`,
       fanCount ? `${fanCount}× een 8 of hoger` : '',
     ].filter(Boolean).join(' · ');
@@ -564,11 +576,12 @@ export default function FriendActivityPage({
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Jouw vriend</p>
               <h2 className="break-words text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">{activeFriend.name}</h2>
               {!friendsLoading && <p className="mt-1 text-sm font-semibold text-white">{stats}</p>}
-              <p className="mt-0.5 text-sm text-sky-100/80">
-                {friendsLoading ? 'Cijfers laden…' : insight?.sharedCount
-                  ? `Jullie beoordeelden ${insight.sharedCount} dezelfde ${insight.sharedCount === 1 ? 'film' : 'films'}; bij ${close} gaven jullie (bijna) hetzelfde cijfer.`
-                  : `Nog geen films die jullie allebei beoordeelden. Vanaf ${MIN_SHARED_FOR_MATCH} zie je jullie smaakmatch.`}
+              <p className="mt-2 inline-flex flex-wrap items-center gap-x-1.5 rounded-full bg-[#f4ead3] px-3 py-1 text-sm text-[#3d3423]">
+                {friendStamps === null ? 'Filmpaspoort laden…' : (
+                  <><span aria-hidden="true">🎟️</span><strong className="font-black">{passportRank(friendStamps).name}</strong><span>· {friendStamps} {friendStamps === 1 ? 'stempel' : 'stempels'}</span></>
+                )}
               </p>
+              {!friendsLoading && match === null && <p className="mt-2 text-sm text-sky-100/80">Vanaf {MIN_SHARED_FOR_MATCH} films die jullie allebei zagen, zie je jullie smaakmatch.</p>}
             </div>
             <div className="flex items-center gap-4">
               <MatchRing value={match} size="lg" />

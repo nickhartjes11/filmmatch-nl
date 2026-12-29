@@ -10,11 +10,31 @@ const INK: Record<StampGroup, string> = { basis: '#b4233c', genres: '#1f5c94', t
 // Echte stempels staan nooit helemaal recht.
 const TILTS = [-7, 4, -3, 8, -5, 3, 6, -8];
 
+// "1 film", "5 films".
+const SINGULAR: Record<string, string> = { films: 'film', cijfers: 'cijfer', vrienden: 'vriend', talen: 'taal', genres: 'genre', tienen: 'tien' };
+const withUnit = (count: number, unit: string) => `${count} ${count === 1 ? SINGULAR[unit] ?? unit : unit}`;
+
+// Onder de stempel: hoe ver het nog is.
+function remainingText(stamp: Stamp): string {
+  if (stamp.next === null) return 'Compleet!';
+  const remaining = stamp.next - stamp.count;
+  return stamp.earned > 0 ? `Nog ${remaining} tot de volgende` : `Nog ${withUnit(remaining, stamp.unit)} te gaan`;
+}
+
+// Eén sterretje per stempel in de reeks; gevuld is verdiend.
+function Stars({ stamp }: { stamp: Stamp }) {
+  return (
+    <span aria-hidden="true" className="flex justify-center text-sm leading-none">
+      {stamp.steps.map((step, index) => <span key={step} style={{ color: index < stamp.earned ? INK[stamp.group] : '#c9ba97' }}>{index < stamp.earned ? '★' : '☆'}</span>)}
+    </span>
+  );
+}
+
 // Ronde stempel met de naam op de rand. Nog niet verdiend: alleen een vage omtrek.
 export function StampMark({ stamp, tilt = 0, className = '' }: { stamp: Stamp; tilt?: number; className?: string }) {
   const id = useId();
   const earned = stamp.earned > 0;
-  const bottom = `${stamp.reached ?? stamp.next} ${stamp.reached === 1 || (!earned && stamp.next === 1) ? stamp.unit.replace(/^films$/, 'film').replace(/^tienen$/, 'tien').replace(/^vrienden$/, 'vriend') : stamp.unit}`;
+  const bottom = withUnit(stamp.reached ?? stamp.next ?? 0, stamp.unit);
   return (
     <svg viewBox="0 0 120 120" aria-hidden="true" className={className} style={{ color: earned ? INK[stamp.group] : '#8d8471', transform: `rotate(${earned ? tilt : 0}deg)` }}>
       <defs>
@@ -159,8 +179,9 @@ export default function StampPassport({ stamps, displayName, avatarId, onSelectM
                       className="group flex w-full flex-col items-center gap-1.5 rounded-xl p-1 focus-visible:outline-2 focus-visible:outline-[#1f5c94]"
                     >
                       <StampMark stamp={stamp} tilt={TILTS[index % TILTS.length]} className="h-auto w-full max-w-28 transition group-hover:scale-105 motion-reduce:transform-none" />
+                      <Stars stamp={stamp} />
                       <span className="w-full max-w-20"><Progress stamp={stamp} /></span>
-                      <span className="text-xs font-semibold tabular-nums text-[#5c5038]">{stamp.next === null ? 'Compleet!' : `${stamp.count} / ${stamp.next}`}</span>
+                      <span className="text-balance text-center text-xs font-semibold leading-tight tabular-nums text-[#5c5038]">{remainingText(stamp)}</span>
                     </button>
                   </li>
                 ))}

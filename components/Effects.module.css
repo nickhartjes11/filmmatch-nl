@@ -1,0 +1,93 @@
+/* Bioscoopmomenten: trailerzaal, bioscoopkaartje, popcorn en de stempelklap.
+   Alles beweegt met transform en opacity, zodat het ook op oudere telefoons soepel blijft. */
+
+/* --- Trailerzaal --- */
+.theater {
+  position: fixed; inset: 0; z-index: 90; overflow: hidden;
+  display: flex; align-items: center; justify-content: center; padding: 1rem;
+  background: rgba(3, 6, 12, .97);
+  animation: fade-in 500ms ease-out both;
+}
+.theater[data-closing='true'] { opacity: 0; transition: opacity 300ms ease-in; animation: none; }
+/* Past altijd in beeld, ook met een telefoon op zijn kant. */
+.screenArea { position: relative; width: min(100%, 64rem, calc((100dvh - 6.5rem) * 16 / 9)); }
+.screen { position: relative; aspect-ratio: 16 / 9; }
+.screen::before {
+  content: ''; position: absolute; inset: -22%; z-index: -1; pointer-events: none;
+  background: radial-gradient(closest-side, var(--glow), transparent);
+  animation: glow 5s ease-in-out infinite alternate;
+}
+.screenArea { isolation: isolate; }
+.curtain {
+  position: absolute; top: 0; bottom: 0; width: 51%; pointer-events: none;
+  background:
+    linear-gradient(to bottom, rgba(0, 0, 0, .45), transparent 18%, transparent 75%, rgba(0, 0, 0, .55)),
+    repeating-linear-gradient(to right, #5d0a1a 0, #a5142f 22px, #c4213e 34px, #7c0f24 56px, #5d0a1a 68px);
+  animation-duration: 1500ms; animation-delay: 250ms; animation-timing-function: cubic-bezier(.65, 0, .25, 1); animation-fill-mode: both;
+}
+.curtainLeft { left: 0; transform-origin: left; animation-name: curtain-left; }
+.curtainRight { right: 0; transform-origin: right; animation-name: curtain-right; }
+@keyframes curtain-left { from { transform: none; } to { transform: translateX(-101%) scaleX(.6); } }
+@keyframes curtain-right { from { transform: none; } to { transform: translateX(101%) scaleX(.6); } }
+@keyframes glow { from { opacity: .45; transform: scale(.96); } to { opacity: .8; transform: scale(1.04); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* --- Bioscoopkaartje --- */
+.ratingMoment { position: fixed; inset: 0; z-index: 95; overflow: hidden; pointer-events: none; display: flex; align-items: center; justify-content: center; padding: 1.25rem; }
+.ticket { display: flex; width: min(100% - 2rem, 23rem); color: #3b2c12; filter: drop-shadow(0 22px 30px rgba(0, 0, 0, .55)); animation: ticket 2600ms both; }
+.ticketMain, .ticketStub { display: flex; flex-direction: column; justify-content: center; min-height: 7.5rem; background-color: #f8e3a8; }
+.ticketMain {
+  flex: 1; min-width: 0; gap: .35rem; padding: 1rem 1.25rem 1rem 1.6rem; border-radius: 10px 0 0 10px;
+  -webkit-mask: radial-gradient(circle 11px at 0 50%, transparent 98%, #000); mask: radial-gradient(circle 11px at 0 50%, transparent 98%, #000);
+}
+.ticketStub {
+  width: 6.25rem; align-items: center; gap: .3rem; border-radius: 0 10px 10px 0; border-left: 2px dashed #b98d3a; background-color: #f43f5e; color: #fff;
+  -webkit-mask: radial-gradient(circle 11px at 100% 50%, transparent 98%, #000); mask: radial-gradient(circle 11px at 100% 50%, transparent 98%, #000);
+  transform-origin: 0 100%; animation: tear 2600ms both;
+}
+@keyframes ticket {
+  0% { opacity: 0; transform: translateY(60vh) rotate(-10deg); animation-timing-function: cubic-bezier(.2, 1.2, .35, 1); }
+  20%, 78% { opacity: 1; transform: rotate(-3deg); animation-timing-function: ease-in; }
+  100% { opacity: 0; transform: translateY(-14vh) rotate(-1deg); }
+}
+@keyframes tear {
+  0%, 36% { transform: none; animation-timing-function: cubic-bezier(.3, 1.4, .5, 1); }
+  50%, 78% { transform: translateX(14px) rotate(9deg); animation-timing-function: ease-in; }
+  100% { transform: translate(50px, 90px) rotate(38deg); }
+}
+
+/* --- Popcorn --- */
+.popcorn { position: absolute; inset: 0; }
+.kernel { position: absolute; left: 50%; bottom: -44px; width: var(--size); height: var(--size); animation: kernel-side 2200ms linear var(--delay) both; }
+.kernel svg { display: block; width: 100%; height: 100%; animation: kernel-up 2200ms var(--delay) both; }
+@keyframes kernel-side { to { transform: translateX(var(--x)); } }
+@keyframes kernel-up {
+  0% { transform: none; animation-timing-function: cubic-bezier(.15, .7, .4, 1); }
+  45% { transform: translateY(var(--up)) rotate(calc(var(--spin) / 2)); animation-timing-function: cubic-bezier(.6, 0, .85, .4); }
+  100% { transform: translateY(12vh) rotate(var(--spin)); }
+}
+
+/* --- Stempel in je paspoort --- */
+.stampRoom { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 1.25rem; background: rgba(5, 18, 32, .86); animation: fade-in 250ms ease-out both; }
+/* Het papier schrikt mee op het moment dat de stempel neerkomt. */
+.passport { position: relative; width: min(100%, 23rem); perspective: 1100px; animation: thud 260ms 1050ms ease-out both; }
+.page { position: relative; border-radius: 6px 20px 20px 6px; background: #f4ead3; color: #3d3423; padding: 1.5rem 1.25rem 1.25rem; text-align: center; box-shadow: 0 30px 60px -15px rgba(0, 0, 0, .7); }
+.cover {
+  position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .75rem;
+  border-radius: 6px 20px 20px 6px; border: 1px solid rgba(253, 230, 138, .35); color: #fde68a; background: linear-gradient(135deg, #7d1d33, #4c1226);
+  transform-origin: left; backface-visibility: hidden; pointer-events: none; animation: open-cover 650ms 200ms cubic-bezier(.6, 0, .3, 1) both;
+}
+.stamps { display: flex; justify-content: center; gap: .5rem; padding: 1rem 0; }
+.stampSlot { position: relative; flex: 0 1 11rem; min-width: 0; }
+.stampSlot > svg { position: relative; display: block; width: 100%; height: auto; animation: slam 300ms var(--delay) cubic-bezier(.5, 0, .9, .5) both; }
+.ink { position: absolute; left: 50%; top: 50%; width: var(--dot); height: var(--dot); margin: calc(var(--dot) / -2); border-radius: 50%; background: var(--ink); animation: ink 520ms var(--ink-delay) cubic-bezier(.1, .8, .3, 1) both; }
+@keyframes open-cover { from { transform: none; } to { transform: rotateY(-105deg); } }
+@keyframes slam { from { opacity: 0; scale: 3.2; } 55% { opacity: 1; } to { opacity: 1; scale: 1; } }
+@keyframes ink { from { opacity: 0; transform: none; } 15% { opacity: .85; } to { opacity: .55; transform: translate(var(--to-x), var(--to-y)); } }
+@keyframes thud { 0%, 100% { transform: none; } 25% { transform: translateY(9px) rotate(.8deg); } 60% { transform: translateY(-4px) rotate(-.5deg); } }
+
+/* Bewegende beelden uit? Dan zie je hetzelfde, maar zonder beweging. */
+@media (prefers-reduced-motion: reduce) {
+  .curtain, .popcorn, .cover, .ink { display: none; }
+  .theater, .screen::before, .ticket, .ticketStub, .stampRoom, .passport, .stampSlot > svg { animation: none; }
+}

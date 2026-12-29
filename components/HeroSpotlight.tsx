@@ -1,9 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import StreamingLogo from './StreamingLogo';
 import MatchInfo from './MatchInfo';
+import TrailerTheater from './TrailerTheater';
+import { useFilmGlow } from '../lib/effects/useFilmColor';
 import FriendScores from './FriendScores';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
@@ -95,8 +97,6 @@ export default function HeroSpotlight({
   backLabel,
   onSelectPerson,
 }: HeroSpotlightProps) {
-  const trailerButtonRef = useRef<HTMLButtonElement>(null);
-  const trailerDialogRef = useRef<HTMLDivElement>(null);
   const [tipIndex, setTipIndex] = useState(0);
   // Volgorde van de tips vanaf het moment dat je bladert of een tip bewaart: bewaren verandert je matchscores,
   // en zonder vaste volgorde zou er dan ineens een andere film staan.
@@ -214,29 +214,8 @@ export default function HeroSpotlight({
     };
   }, [displayedMovie?.id]);
 
-  useEffect(() => {
-    if (!showTrailerModal) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    trailerDialogRef.current?.querySelector<HTMLButtonElement>('button')?.focus();
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setShowTrailerModal(false);
-      if (event.key !== 'Tab') return;
-      const elements = trailerDialogRef.current?.querySelectorAll<HTMLElement>('button, iframe');
-      if (!elements?.length) return;
-      const first = elements[0];
-      const last = elements[elements.length - 1];
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', onKeyDown);
-      (previousFocus || trailerButtonRef.current)?.focus();
-    };
-  }, [showTrailerModal]);
+  // Alleen bij een film die je zelf opent: bij de tips, die vanzelf wisselen, zou de kleur blijven verspringen.
+  useFilmGlow(activeMovieProp?.poster_path);
 
   if (!displayedMovie) {
     return editorialMovies === null ? (
@@ -513,7 +492,7 @@ export default function HeroSpotlight({
               <button
                 onClick={() => trailerKey && setShowTrailerModal(true)}
                 disabled={!trailerKey || loadingTrailer}
-                ref={trailerButtonRef} type="button" aria-label="Trailer bekijken" className="fm-hero-action bg-[#e11d48] text-white hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
+                type="button" aria-label="Trailer bekijken" className="fm-hero-action bg-[#e11d48] text-white hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z" /></svg>
                 <span>Trailer</span>
@@ -609,31 +588,8 @@ export default function HeroSpotlight({
         .fm-hero :global(button) { touch-action: manipulation; }
       `}</style>
 
-      {/* Trailer Modal */}
       {showTrailerModal && trailerKey && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md" onClick={(event) => { if (event.target === event.currentTarget) setShowTrailerModal(false); }}>
-          <div ref={trailerDialogRef} role="dialog" aria-modal="true" aria-labelledby="fm-trailer-title" className="relative w-full max-w-4xl overflow-hidden rounded-2xl bg-black border border-white/20 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-              <h3 id="fm-trailer-title" className="text-sm font-bold text-white">{displayedMovie.title} — Officiële Trailer</h3>
-              <button
-                onClick={() => setShowTrailerModal(false)}
-                className="rounded-lg p-1 text-sky-100/80 hover:text-white"
-                aria-label="Sluit trailer"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="relative aspect-video w-full">
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${trailerKey}?autoplay=1`}
-                title={`${displayedMovie.title} Trailer`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="h-full w-full"
-              />
-            </div>
-          </div>
-        </div>
+        <TrailerTheater title={displayedMovie.title} youtubeKey={trailerKey} posterPath={displayedMovie.poster_path} onClose={() => setShowTrailerModal(false)} />
       )}
     </>
   );

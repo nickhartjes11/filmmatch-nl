@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import LibraryBannerArt from './LibraryBannerArt';
+import TrailerTheater from './TrailerTheater';
 import { MovieCard } from './MovieGrid';
 import StreamingLogo from './StreamingLogo';
 import type { Movie, StreamingPlatform } from './types';
@@ -162,8 +163,6 @@ export default function WatchTogetherPage({
   const spotlightRef = useRef<HTMLElement>(null);
   const filmTriggerRef = useRef<HTMLButtonElement | null>(null);
   const resultsHeadingRef = useRef<HTMLHeadingElement>(null);
-  const trailerTriggerRef = useRef<HTMLButtonElement>(null);
-  const trailerCloseRef = useRef<HTMLButtonElement>(null);
   const [trailer, setTrailer] = useState<{ movieId: number; key?: string; failed?: boolean } | null>(null);
   const cinemaTrailerKey = trailer?.movieId === selectedMovie?.id ? trailer?.key : undefined;
   const trailerLoading = !!trailer && trailer.movieId === selectedMovie?.id && !trailer.key && !trailer.failed;
@@ -435,24 +434,6 @@ export default function WatchTogetherPage({
     return () => controller.abort();
   }, [activeMovieId]);
 
-  const closeTrailer = () => {
-    setTrailer(null);
-    trailerTriggerRef.current?.focus();
-  };
-
-  useEffect(() => {
-    if (!cinemaTrailerKey || !activeMovieId) return;
-    trailerCloseRef.current?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setTrailer(null);
-        trailerTriggerRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [cinemaTrailerKey, activeMovieId]);
-
   const openCinemaTrailer = async (movieId: number) => {
     const request = { movieId };
     setTrailer(request);
@@ -607,7 +588,7 @@ export default function WatchTogetherPage({
                 {!!credits?.length && <span><strong>Cast</strong> {credits.slice(0, 5).join(', ')}</span>}
               </p>}
               <div className="flex flex-wrap items-center gap-2">
-                <button ref={trailerTriggerRef} type="button" onClick={() => openCinemaTrailer(activeMovie.id)} disabled={trailerLoading} className="rounded-full bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-500 disabled:opacity-45">{trailerLoading ? 'Trailer laden…' : '▶ Bekijk trailer'}</button>
+                <button type="button" onClick={() => openCinemaTrailer(activeMovie.id)} disabled={trailerLoading} className="rounded-full bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-500 disabled:opacity-45">{trailerLoading ? 'Trailer laden…' : '▶ Bekijk trailer'}</button>
                 {pickedForUs && <button type="button" onClick={pickForUs} className={button}>Nog een keer</button>}
                 <button type="button" onClick={() => onToggleWatchlist(activeMovie)} className={button}>{myWatchlist.some((movie) => movie.id === activeMovie.id) ? '✓ In watchlist' : '+ Watchlist'}</button>
                 <button type="button" onClick={() => onSelectMovieSpotlight(activeMovie.id)} className="px-2 py-2 text-sm font-semibold text-sky-100 hover:underline">Open in FilmMatch</button>
@@ -669,44 +650,8 @@ export default function WatchTogetherPage({
         )}
       </section>
 
-      {/* APARTE GROTE BIOSCOOP TRAILER OVERLAY (THEATER MODUS) */}
       {activeMovie && cinemaTrailerKey && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Filmtrailer"
-          onClick={closeTrailer}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/95 backdrop-blur-xl p-4 sm:p-8 animate-fade-in"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-5xl rounded-3xl overflow-hidden border border-white/20 bg-black shadow-2xl space-y-2"
-          >
-            <div className="flex items-center justify-between px-4 pt-3 pb-1">
-              <span className="text-xs font-bold uppercase tracking-wider text-neutral-400">
-                Trailer Bioscoopmodus 🍿
-              </span>
-              <button
-                type="button"
-                ref={trailerCloseRef}
-                aria-label="Sluit trailer"
-                onClick={closeTrailer}
-                className="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition"
-              >
-                ✕
-              </button>
-            </div>
-            <div className="relative aspect-video w-full bg-black">
-              <iframe
-                src={`https://www.youtube-nocookie.com/embed/${cinemaTrailerKey}?autoplay=1`}
-                title="Bioscoop Trailer"
-                allow="autoplay; encrypted-media; fullscreen"
-                allowFullScreen
-                className="h-full w-full border-0"
-              />
-            </div>
-          </div>
-        </div>
+        <TrailerTheater title={activeMovie.title} youtubeKey={cinemaTrailerKey} posterPath={activeMovie.poster_path} onClose={() => setTrailer(null)} />
       )}
     </div>
   );

@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import FilmAvatar from './FilmAvatar';
 import ProfilePosters from './ProfilePosters';
+import { useDialog } from './useDialog';
+import styles from './Effects.module.css';
 import { STAMP_GROUPS, almostEarned, collectedStamps, countAvailable, countEarned, passportRank, type Stamp, type StampGroup } from '../lib/filmmatch/stamps';
 
 // Inktkleur per bladzijde van het paspoort.
@@ -203,25 +205,55 @@ export default function StampPassport({ stamps, displayName, avatarId, onSelectM
   );
 }
 
-// Kort bericht onderin zodra je met een film een nieuwe stempel verdient.
-export function StampToast({ stamps, onOpen, onClose }: { stamps: Stamp[]; onOpen: () => void; onClose: () => void }) {
-  const closeRef = useRef(onClose);
-  useEffect(() => { closeRef.current = onClose; });
+// Zoveel stempels passen er naast elkaar op de bladzijde; de rest noemen we erbij.
+const SHOWN_AT_ONCE = 2;
+const FIRST_SLAM_MS = 800;
+const SLAM_GAP_MS = 380;
+
+// Nieuwe stempel verdiend: je paspoort gaat open en de stempel komt met een klap op het papier.
+export function StampCelebration({ stamps, onOpen, onClose }: { stamps: Stamp[]; onOpen: () => void; onClose: () => void }) {
+  const roomRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  useDialog(roomRef, onClose);
+  const shown = stamps.slice(0, SHOWN_AT_ONCE);
+  const more = stamps.slice(SHOWN_AT_ONCE);
+
+  // Tikje in je hand op telefoons die dat kunnen.
   useEffect(() => {
-    const timer = setTimeout(() => closeRef.current(), 9000);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const timer = setTimeout(() => { navigator.vibrate?.(35); }, FIRST_SLAM_MS + 280);
     return () => clearTimeout(timer);
-  }, [stamps]);
-  const [first] = stamps;
-  if (!first) return null;
+  }, []);
+
   return (
-    <section aria-label="Nieuwe stempel" className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[46] mx-auto flex max-w-sm items-center gap-3 rounded-3xl border border-amber-200/40 bg-[#4c1226] p-3 text-amber-50 shadow-2xl md:inset-x-auto md:bottom-6 md:right-6">
-      <span className="fm-stamp-in shrink-0 rounded-2xl bg-[#f4ead3] p-1.5"><StampMark stamp={first} step={first.reached ?? first.steps[0]} tilt={-7} className="h-16 w-16" /></span>
-      <div role="status" className="min-w-0 flex-1">
-        <p className="font-black text-white">{stamps.length === 1 ? 'Nieuwe stempel!' : `${stamps.length} nieuwe stempels!`}</p>
-        <p className="text-sm leading-snug">{stamps.map(({ name }) => name).join(', ')}</p>
-        <button type="button" onClick={onOpen} className="mt-0.5 py-1 text-sm font-bold text-amber-200 underline underline-offset-2">Bekijk je paspoort</button>
+    <div ref={roomRef} role="dialog" aria-modal="true" aria-labelledby={titleId} className={styles.stampRoom} onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className={styles.passport}>
+        <div className={styles.page}>
+          <h2 id={titleId} className="text-2xl font-black tracking-tight">{stamps.length === 1 ? 'Nieuwe stempel!' : `${stamps.length} nieuwe stempels!`}</h2>
+          <div className={styles.stamps}>
+            {shown.map((stamp, index) => {
+              const delay = FIRST_SLAM_MS + index * SLAM_GAP_MS;
+              return (
+                <div key={stamp.id} className={styles.stampSlot} style={{ '--delay': `${delay}ms`, '--ink-delay': `${delay + 260}ms`, '--ink': INK[stamp.group] } as CSSProperties}>
+                  {Array.from({ length: 12 }, (_, dot) => {
+                    const angle = (dot / 12) * Math.PI * 2 + (dot % 3) * 0.2;
+                    const distance = (shown.length > 1 ? 74 : 92) + ((dot * 17) % 22);
+                    return <span key={dot} aria-hidden="true" className={styles.ink} style={{ '--dot': `${3 + ((dot * 5) % 7)}px`, '--to-x': `${Math.round(Math.cos(angle) * distance)}px`, '--to-y': `${Math.round(Math.sin(angle) * distance)}px` } as CSSProperties} />;
+                  })}
+                  <StampMark stamp={stamp} step={stamp.reached ?? stamp.steps[0]} tilt={index % 2 ? 6 : -8} />
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-sm font-semibold">{shown.map((stamp) => `${stamp.name}: ${withUnit(stamp.reached ?? stamp.steps[0], stamp.unit)}`).join(' en ')}</p>
+          {more.length > 0 && <p className="mt-1 text-sm">En ook: {more.map(({ name }) => name).join(', ')}</p>}
+          <div className="mt-4 flex gap-2">
+            <button type="button" onClick={onClose} className="min-h-11 flex-1 rounded-full bg-[#7d1d33] px-4 text-sm font-bold text-white transition hover:bg-[#96253f] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f5c94]">Top!</button>
+            <button type="button" onClick={onOpen} className="min-h-11 flex-1 rounded-full border border-[#b9a981] px-4 text-sm font-bold transition hover:bg-[#e8dbbb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f5c94]">Bekijk paspoort</button>
+          </div>
+        </div>
+        <div aria-hidden="true" className={styles.cover}><span className="text-5xl">🍿</span><span className="text-sm font-bold uppercase tracking-[.25em]">Filmpaspoort</span></div>
       </div>
-      <button type="button" onClick={onClose} aria-label="Sluiten" className="flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full transition hover:bg-white/10">✕</button>
-    </section>
+    </div>
   );
 }

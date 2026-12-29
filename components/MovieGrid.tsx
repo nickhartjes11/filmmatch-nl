@@ -14,6 +14,7 @@ import Icon from './Icon';
 import { diversifyRanking } from '../lib/recommendations/diversity';
 import { buildSimilarSources, parseSimilarTurn, resolveSimilarTurn } from '../lib/recommendations/similarTurn';
 import { CHRISTMAS_MOVIE_IDS, CHRISTMAS_PAGE_SIZE, isChristmasWeek } from '../lib/christmas';
+import { growPoster, resetTilt, tiltPoster } from '../lib/effects/posterEffects';
 import { fitsDayTheme, getDayTheme } from '../lib/dayTheme';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
@@ -224,16 +225,16 @@ export function MovieCard({
   const runtimeLabel = hideProviders ? formatFilmRuntime(movie.runtime_minutes || movie.runtime, movie.id) : null;
 
   return (
-    <article className={`fm-movie-card group relative flex flex-col ${railCard ? 'w-[140px] shrink-0 snap-start sm:w-[196px] lg:w-[212px]' : 'w-full'}`}>
+    <article onPointerMove={tiltPoster} onPointerLeave={resetTilt} className={`fm-movie-card group relative flex flex-col ${railCard ? 'w-[140px] shrink-0 snap-start sm:w-[196px] lg:w-[212px]' : 'w-full'}`}>
       {/* Knop over de hele kaart (poster en tekst); de losse knopjes liggen erboven. */}
       <button
         type="button"
-        onClick={() => onSelectMovie(movie)}
+        onClick={(event) => growPoster(event.currentTarget.parentElement?.querySelector<HTMLElement>('.fm-tilt'), () => onSelectMovie(movie))}
         title={movie.title}
         aria-label={`Toon ${movie.title} als uitgelichte poster`}
         className="absolute inset-0 z-[1] block h-full w-full rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300"
       />
-      <div className="relative aspect-[2/3] overflow-hidden rounded-2xl bg-[#244967] shadow-[0_16px_28px_-16px_rgba(0,0,0,.75)] ring-1 ring-inset ring-white/10 transition duration-300 group-hover:shadow-[0_24px_36px_-14px_rgba(0,0,0,.85)]">
+      <div className="fm-tilt relative aspect-[2/3] overflow-hidden rounded-2xl bg-[#244967] shadow-[0_16px_28px_-16px_rgba(0,0,0,.75)] ring-1 ring-inset ring-white/10 transition duration-300 group-hover:shadow-[0_24px_36px_-14px_rgba(0,0,0,.85)]">
         {hasValidPoster ? (
           <img
             src={`https://image.tmdb.org/t/p/w500${movie.poster_path}`}

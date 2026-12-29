@@ -7,7 +7,8 @@ import SiteFooter from '../components/SiteFooter';
 import RegisterFlow from '../components/RegisterFlow';
 import { ONBOARDING_MOVIES as ONBOARDING_FAVORITES, canFinishTasteSelection, toOnboardingMovie, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
 import ProfileView from '../components/ProfileView';
-import { StampToast } from '../components/StampPassport';
+import { StampCelebration } from '../components/StampPassport';
+import RatingMoment from '../components/RatingMoment';
 import { buildStamps, newlyEarned, type Stamp } from '../lib/filmmatch/stamps';
 import DashboardHeader from '../components/DashboardHeader';
 import FriendActivityPage from '../components/FriendActivityPage';
@@ -152,7 +153,8 @@ function FilmMatchApp() {
   const [ratingMovie, setRatingMovie] = useState<{ movie: Movie; alreadyWatched: boolean } | null>(null);
   const [draftMovieRating, setDraftMovieRating] = useState<number | null>(null);
   const [ratingSaving, setRatingSaving] = useState(false);
-  // Stempels die je net verdiende met een cijfer; even in beeld onderin.
+  // Bioscoopkaartje na het geven van een cijfer; daarna pas de stempels die je ermee verdiende.
+  const [ratingMoment, setRatingMoment] = useState<{ title: string; rating: number } | null>(null);
   const [newStamps, setNewStamps] = useState<Stamp[]>([]);
   // TMDB-aanbevelingen op basis van films die de gebruiker goed vond.
   const [seedRecommendations, setSeedRecommendations] = useState<{ movies: Movie[]; recommendedBy: Map<number, number[]> }>(
@@ -251,6 +253,7 @@ function FilmMatchApp() {
     setLibrary({ watchlist: [], watched: [] });
     setMovieRatings([]);
     setNewStamps([]);
+    setRatingMoment(null);
     setFriendsActivity([]);
     setFriendsList([]);
     setFriendRequestCount(0);
@@ -1118,7 +1121,9 @@ function FilmMatchApp() {
     if (!ratingMovie || draftMovieRating === null) return;
     setRatingSaving(true);
     try {
+      const changed = ratingsByMovieId[ratingMovie.movie.id] !== draftMovieRating || !ratingMovie.alreadyWatched;
       await saveWatchedRating(ratingMovie.movie, draftMovieRating);
+      if (changed) setRatingMoment({ title: ratingMovie.movie.title, rating: draftMovieRating });
       setRatingMovie(null);
     } finally {
       setRatingSaving(false);
@@ -1699,8 +1704,9 @@ function FilmMatchApp() {
           onClose={() => setDailyFiveOpen(false)}
         />
       )}
-      {newStamps.length > 0 && !ratingMovie && (
-        <StampToast
+      {ratingMoment && !ratingMovie && <RatingMoment title={ratingMoment.title} rating={ratingMoment.rating} onDone={() => setRatingMoment(null)} />}
+      {newStamps.length > 0 && !ratingMovie && !ratingMoment && (
+        <StampCelebration
           stamps={newStamps}
           onClose={() => setNewStamps([])}
           onOpen={() => {

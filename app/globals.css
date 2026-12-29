@@ -6,9 +6,13 @@
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
 }
 body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+/* Kleur van de film die je open hebt staan (zie lib/effects/useFilmColor.ts); vloeit zacht over. */
+@property --film-glow { syntax: '<color>'; inherits: false; initial-value: transparent; }
 .dashboard-shell {
+  transition: --film-glow 1.4s ease;
   background-color: #173553;
   background-image:
+    radial-gradient(ellipse 110% 85% at 50% 0%, var(--film-glow) 0%, transparent 80%),
     radial-gradient(ellipse 90% 60% at 50% -10%, rgba(14,116,144,.22) 0%, transparent 70%),
     radial-gradient(circle at 10% 25%, rgba(2,132,199,.12) 0%, transparent 45%),
     radial-gradient(circle at 90% 70%, rgba(30,58,138,.15) 0%, transparent 55%),
@@ -44,10 +48,18 @@ body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-
 .activity-live { box-shadow: 0 0 0 0 rgba(56,189,248,.55); animation: activity-pulse 2.2s ease-out infinite; }
 .activity-card { transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease; }
 .activity-card:hover { transform: translateX(-3px); border-color: rgba(56,189,248,.25); }
-/* Nieuwe stempel: komt met een klap op het papier. */
-.fm-stamp-in svg { animation: fm-stamp-in 420ms cubic-bezier(.2,1.4,.4,1) both; }
-@keyframes fm-stamp-in { from { opacity: 0; scale: 2.2; } to { opacity: 1; scale: 1; } }
-@media (prefers-reduced-motion: reduce) { .fm-stamp-in svg { animation: none; } }
+/* Levende posters: op een computer kantelt de poster mee met de muis, met een lichte glans erover. */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .fm-tilt { transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)); transition: transform 220ms ease-out, box-shadow 300ms; }
+  .fm-tilt::after {
+    content: ''; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 250ms;
+    background: radial-gradient(circle at var(--shine-x, 50%) var(--shine-y, 50%), rgba(255,255,255,.28), transparent 55%);
+  }
+  .fm-movie-card:hover .fm-tilt::after { opacity: 1; }
+}
+/* De aangeklikte poster groeit uit tot de film bovenaan (zie lib/effects/posterEffects.ts). */
+::view-transition-group(fm-poster) { animation-duration: 420ms; animation-timing-function: cubic-bezier(.3,.9,.3,1); }
+::view-transition-old(fm-poster), ::view-transition-new(fm-poster) { height: 100%; width: 100%; object-fit: cover; border-radius: 1rem; }
 @keyframes dashboard-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes activity-pulse { 0% { box-shadow: 0 0 0 0 rgba(56,189,248,.55); } 70%,100% { box-shadow: 0 0 0 6px rgba(56,189,248,0); } }
 

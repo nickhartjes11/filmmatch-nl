@@ -1,5 +1,4 @@
 import type { PointerEvent } from 'react';
-import { flushSync } from 'react-dom';
 
 const TILT_DEGREES = 7;
 
@@ -21,32 +20,4 @@ export function tiltPoster(event: PointerEvent<HTMLElement>) {
 export function resetTilt(event: PointerEvent<HTMLElement>) {
   const poster = event.currentTarget.querySelector<HTMLElement>('.fm-tilt');
   for (const name of ['--tilt-x', '--tilt-y']) poster?.style.removeProperty(name);
-}
-
-const NAME = 'fm-poster';
-
-// Laat de aangeklikte poster uitgroeien tot de film bovenaan de pagina. Kan de browser dat niet,
-// of heb je bewegende beelden uitgezet, dan opent de film gewoon direct.
-export function growPoster(poster: HTMLElement | null | undefined, open: () => void) {
-  if (!poster || typeof document.startViewTransition !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    open();
-    return;
-  }
-  poster.style.viewTransitionName = NAME;
-  let target: HTMLElement | null = null;
-  const transition = document.startViewTransition(() => {
-    poster.style.viewTransitionName = '';
-    flushSync(open);
-    // Op een telefoon staat er bovenaan een grote foto in plaats van de poster.
-    const frame = document.querySelector<HTMLElement>('.fm-hero-poster-frame');
-    target = frame?.offsetParent ? frame : document.querySelector<HTMLElement>('.fm-hero');
-    if (!target) return;
-    target.style.viewTransitionName = NAME;
-    window.scrollTo({ top: 0, behavior: 'instant' });
-    document.querySelector('.dashboard-content')?.scrollTo({ top: 0, behavior: 'instant' });
-  });
-  const cleanUp = () => { poster.style.viewTransitionName = ''; if (target) target.style.viewTransitionName = ''; };
-  // Een tweede klik breekt de eerste beweging af; dat is geen fout.
-  transition.ready.catch(() => {});
-  transition.finished.then(cleanUp, cleanUp);
 }

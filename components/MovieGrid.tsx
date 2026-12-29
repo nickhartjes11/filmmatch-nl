@@ -14,7 +14,7 @@ import Icon from './Icon';
 import { diversifyRanking } from '../lib/recommendations/diversity';
 import { buildSimilarSources, parseSimilarTurn, resolveSimilarTurn } from '../lib/recommendations/similarTurn';
 import { CHRISTMAS_MOVIE_IDS, CHRISTMAS_PAGE_SIZE, isChristmasWeek } from '../lib/christmas';
-import { growPoster, resetTilt, tiltPoster } from '../lib/effects/posterEffects';
+import { resetTilt, tiltPoster } from '../lib/effects/posterEffects';
 import { fitsDayTheme, getDayTheme } from '../lib/dayTheme';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
@@ -229,7 +229,7 @@ export function MovieCard({
       {/* Knop over de hele kaart (poster en tekst); de losse knopjes liggen erboven. */}
       <button
         type="button"
-        onClick={(event) => growPoster(event.currentTarget.parentElement?.querySelector<HTMLElement>('.fm-tilt'), () => onSelectMovie(movie))}
+        onClick={() => onSelectMovie(movie)}
         title={movie.title}
         aria-label={`Toon ${movie.title} als uitgelichte poster`}
         className="absolute inset-0 z-[1] block h-full w-full rounded-2xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-sky-300"

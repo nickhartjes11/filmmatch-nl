@@ -58,7 +58,7 @@ export const WEEKLY_TIPS: readonly EditorialTip[][] = [
   ],
   [
     { tmdbId: 1054867, headline: 'Leonardo DiCaprio op de vlucht.', reason: 'Een oud-activist moet terug in actie komen als zijn dochter gevaar loopt. Vaart, humor en een geweldige achtervolging.' }, // One Battle After Another
-    { tmdbId: 803796, headline: 'Popsterren met een geheim.', reason: 'Overdag staan ze op het podium, daarna jagen ze op demonen. Kleurrijk, grappig en je krijgt de liedjes niet meer uit je hoofd.' }, // KPop Demon Hunters
+    { tmdbId: 280, headline: 'Hij is terug, en nu helpt hij.', reason: 'Arnold Schwarzenegger beschermt een jongen tegen een robot die elke vorm kan aannemen. Actie uit 1991 die nog altijd knalt.' }, // Terminator 2: Judgment Day
     { tmdbId: 1035259, headline: 'Gewoon anderhalf uur lachen.', reason: 'Liam Neeson speelt een blunderende agent met een stalen gezicht. Flauw op de allerbeste manier.' }, // The Naked Gun
     { tmdbId: 194662, headline: 'Nog één keer applaus.', reason: 'Een vergeten filmheld probeert het op Broadway. Snel, grappig en gefilmd alsof het één lange opname is.' }, // Birdman or (The Unexpected Virtue of Ignorance)
     { tmdbId: 1417, headline: 'Een sprookje voor volwassenen.', reason: 'Een meisje ontdekt een geheimzinnige wereld, midden in oorlogstijd. Mooi, griezelig en droevig.' }, // Pan's Labyrinth

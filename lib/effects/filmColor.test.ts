@@ -16,11 +16,11 @@ test('zwart-wit of leeg geeft geen kleur', () => {
   assert.equal(dominantColor([]), null);
 });
 
-test('een klein kleurvlekje bepaalt niet de hele pagina', () => {
+test('een klein kleurvlekje telt niet mee', () => {
   assert.equal(dominantColor(pixels([990, [40, 40, 40]], [10, [255, 0, 0]])), null);
 });
 
-test('de gloed blijft altijd even donker, zodat tekst leesbaar is', () => {
+test('de gloed blijft altijd even donker', () => {
   assert.equal(glowColor({ hue: 60, saturation: 100 }, 0.5), 'hsl(60 75% 42% / 0.5)');
   assert.equal(glowColor({ hue: 200, saturation: 20 }, 0.5), 'hsl(200 45% 42% / 0.5)');
 });

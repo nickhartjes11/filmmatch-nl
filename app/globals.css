@@ -6,13 +6,9 @@
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]) { cursor: pointer; }
 }
 body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", sans-serif; overflow-x: hidden; -webkit-font-smoothing: antialiased; }
-/* Kleur van de film die je open hebt staan (zie lib/effects/useFilmColor.ts); vloeit zacht over. */
-@property --film-glow { syntax: '<color>'; inherits: false; initial-value: transparent; }
 .dashboard-shell {
-  transition: --film-glow 1.4s ease;
   background-color: #173553;
   background-image:
-    radial-gradient(ellipse 110% 85% at 50% 0%, var(--film-glow) 0%, transparent 80%),
     radial-gradient(ellipse 90% 60% at 50% -10%, rgba(14,116,144,.22) 0%, transparent 70%),
     radial-gradient(circle at 10% 25%, rgba(2,132,199,.12) 0%, transparent 45%),
     radial-gradient(circle at 90% 70%, rgba(30,58,138,.15) 0%, transparent 55%),

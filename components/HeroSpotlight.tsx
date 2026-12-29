@@ -5,7 +5,6 @@ import Image from 'next/image';
 import StreamingLogo from './StreamingLogo';
 import MatchInfo from './MatchInfo';
 import TrailerTheater from './TrailerTheater';
-import { useFilmGlow } from '../lib/effects/useFilmColor';
 import FriendScores from './FriendScores';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
@@ -213,9 +212,6 @@ export default function HeroSpotlight({
       isMounted = false;
     };
   }, [displayedMovie?.id]);
-
-  // Alleen bij een film die je zelf opent: bij de tips, die vanzelf wisselen, zou de kleur blijven verspringen.
-  useFilmGlow(activeMovieProp?.poster_path);
 
   if (!displayedMovie) {
     return editorialMovies === null ? (

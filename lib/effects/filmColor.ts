@@ -1,4 +1,4 @@
-// De kleur van een film, gehaald uit de poster. Gebruikt voor de gloed achter de pagina en rond de trailer.
+// De kleur van een film, gehaald uit de poster. Gebruikt voor de gloed rond de trailer.
 
 export interface FilmColor { hue: number; saturation: number }
 
@@ -32,7 +32,7 @@ export function dominantColor(pixels: ArrayLike<number>): FilmColor | null {
   return { hue: Math.round(((best + 0.5) / BUCKETS) * 360), saturation: Math.round((saturations[best] / weights[best]) * 100) };
 }
 
-// Altijd dezelfde, vrij donkere helderheid: zo blijft witte tekst op elke kleur goed leesbaar.
+// Altijd dezelfde, vrij donkere helderheid, zodat de gloed niet afleidt van de trailer.
 export function glowColor({ hue, saturation }: FilmColor, opacity: number): string {
   return `hsl(${hue} ${Math.min(75, Math.max(45, saturation))}% 42% / ${opacity})`;
 }

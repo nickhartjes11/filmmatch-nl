@@ -14,6 +14,7 @@ import Icon from './Icon';
 import { diversifyRanking } from '../lib/recommendations/diversity';
 import { buildSimilarSources, parseSimilarTurn, resolveSimilarTurn } from '../lib/recommendations/similarTurn';
 import { CHRISTMAS_MOVIE_IDS, CHRISTMAS_PAGE_SIZE, isChristmasWeek } from '../lib/christmas';
+import { fitsDayTheme, getDayTheme } from '../lib/dayTheme';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -107,7 +108,7 @@ interface MovieRailProps extends Omit<MovieCardProps, 'movie' | 'railCard'> {
 interface DynamicMovieRailRequest {
   key: string;
   title: string;
-  parameter: 'genre' | 'similarTo' | 'imdb' | 'popular' | 'short' | 'christmas';
+  parameter: 'genre' | 'similarTo' | 'imdb' | 'popular' | 'short' | 'christmas' | 'theme';
   value: string;
   excludedMovieId?: number;
   // Rij "Meer zoals …": de film waar de rij op moet lijken.
@@ -128,6 +129,8 @@ const MAX_RAIL_PAGES = 20;
 const MATCH_DISCOVERY_PAGES = 4;
 // Genoeg pagina's om de films die echt op de bronfilm lijken eruit te kunnen kiezen.
 const SIMILAR_PAGES = 5;
+// Genoeg pagina's om bij het dagthema de beste matches te kunnen kiezen.
+const THEME_PAGES = 4;
 // Minimaal aantal IMDb-stemmen voor de rij "Beste IMDb".
 const MIN_IMDB_RAIL_VOTES = 5000;
 // Knopjes in "Ontdek meer" die geen genre zijn.
@@ -711,7 +714,16 @@ export default function MovieGrid({
   const christmasRailRequest: DynamicMovieRailRequest | null = isChristmasWeek()
     ? { key: 'christmas:' + railFilterKey, title: 'Kerstfilms 🎄', parameter: 'christmas', value: '' }
     : null;
-  const requests = [...(christmasRailRequest ? [christmasRailRequest] : []), hitsRequest, ...similarRailRequests, discoverRailRequest];
+  // Elke dag een ander thema. In de kerstweek neemt de kerstrij deze plek in, zodat de pagina kort blijft.
+  const dayTheme = getDayTheme();
+  const themeRailRequests: DynamicMovieRailRequest[] = christmasRailRequest
+    ? []
+    : [{ key: 'theme:' + dayTheme.id + ':' + railFilterKey, title: dayTheme.title, parameter: 'theme', value: dayTheme.genres.join('|') }];
+  const firstRequests = [...(christmasRailRequest ? [christmasRailRequest] : []), hitsRequest];
+  // Volgorde op de pagina.
+  const requests = [...firstRequests, ...themeRailRequests, ...similarRailRequests, discoverRailRequest];
+  // Volgorde van films verdelen: "Meer zoals …" kiest vóór het dagthema, want die rij heeft minder keus.
+  const fillOrder = [...firstRequests, ...similarRailRequests, ...themeRailRequests, discoverRailRequest];
   const railByKey = new Map<string, RecommendationRail>();
   const loadingPlan: Array<{ request: DynamicMovieRailRequest; page: number }> = [];
   if (showRecommendations && hidden.key === storageKey) {
@@ -726,7 +738,7 @@ export default function MovieGrid({
     const hiddenIds = new Set(hidden.ids);
     const christmasOrder = new Map(CHRISTMAS_MOVIE_IDS.map((id, index) => [id, index]));
     const platformNames = new Set(selectedPlatforms);
-    for (const request of requests) {
+    for (const request of fillOrder) {
       const pool = railPools[request.key];
       const candidates = request.parameter === 'popular' ? [...(pool?.movies ?? []), ...synchronizedMovies] : pool?.movies ?? [];
       const candidatesById = new Map(candidates.map((movie) => [movie.id, movie]));
@@ -751,6 +763,8 @@ export default function MovieGrid({
           if (Number.isFinite(runtime) && (runtime > SHORT_RUNTIME_MINUTES || runtime < 60)) continue;
           if (movie.rating_source === 'IMDb' && Number.isFinite(imdb) && imdb < SHORT_MIN_IMDB) continue;
         }
+        // Dagthema: past bij de sfeer, en geen kerstfilms buiten de kerstweek.
+        if (request.parameter === 'theme' && (christmasOrder.has(movie.id) || !fitsDayTheme(movie, dayTheme))) continue;
         const score = baseMatchMap.get(movie.id) ?? calculateMatchScore({ ...movie, genres: movie.genres || [] }, matchPreferences);
         row.push({ ...movie, match_percentage: score });
       }
@@ -773,7 +787,7 @@ export default function MovieGrid({
       if (request === hitsRequest) selected.sort((a, b) => (b.match_percentage ?? 0) - (a.match_percentage ?? 0));
       selected.forEach((movie) => used.add(movie.id));
       const page = pool?.nextPage ?? 1;
-      const needsMore = selected.length < TARGET_RAIL_COUNT || request.parameter === 'christmas' || (request.parameter === 'popular' && page <= MATCH_DISCOVERY_PAGES) || (request.similarSource !== undefined && page <= SIMILAR_PAGES);
+      const needsMore = selected.length < TARGET_RAIL_COUNT || request.parameter === 'christmas' || (request.parameter === 'popular' && page <= MATCH_DISCOVERY_PAGES) || (request.parameter === 'theme' && page <= THEME_PAGES) || (request.similarSource !== undefined && page <= SIMILAR_PAGES);
       const canLoad = needsMore && page <= (pool?.lastPage ?? 1) && (request.parameter !== 'imdb' || platformNames.size > 0);
       const loading = canLoad && !pool?.failed && page <= pageBudget;
       if (loading) loadingPlan.push({ request, page });
@@ -799,6 +813,7 @@ export default function MovieGrid({
       const params = new URLSearchParams({ page: String(page), providers: selectedPlatformKey, rail: '1' });
       if (request.parameter === 'imdb') params.set('sortBy', request.value);
       else if (request.parameter === 'christmas') params.set('metadataIds', CHRISTMAS_MOVIE_IDS.slice((page - 1) * CHRISTMAS_PAGE_SIZE, page * CHRISTMAS_PAGE_SIZE).join(','));
+      else if (request.parameter === 'theme') params.set('genre', request.value);
       else if (request.parameter !== 'popular') params.set(request.parameter, request.value);
 
       try {

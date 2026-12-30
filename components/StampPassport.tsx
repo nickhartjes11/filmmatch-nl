@@ -2,6 +2,8 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties } from 'react';
 import FilmAvatar from './FilmAvatar';
+import Icon from './Icon';
+import { sectionTitle } from './ui';
 import { useDialog } from './useDialog';
 import styles from './Effects.module.css';
 import { STAMP_GROUPS, almostEarned, collectedStamps, countAvailable, countEarned, passportRank, type Stamp, type StampGroup } from '../lib/filmmatch/stamps';
@@ -67,7 +69,7 @@ function StampDialog({ stamp, step, onClose }: { stamp: Stamp; step: number; onC
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#071b2f]/80 p-4 backdrop-blur-sm" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section role="dialog" aria-modal="true" aria-labelledby={titleId} className="max-h-[88svh] w-full max-w-md space-y-4 overflow-y-auto rounded-3xl border border-sky-200/25 bg-[#1b3b56] p-5 text-sky-50 shadow-2xl">
+      <section role="dialog" aria-modal="true" aria-labelledby={titleId} className="max-h-[88svh] w-full max-w-md space-y-4 overflow-y-auto rounded-[1.75rem] bg-[#1d4263] p-5 text-sky-50 shadow-2xl">
         <div className="flex items-start gap-4">
           <span className="shrink-0 rounded-2xl bg-[#f4ead3] p-2"><StampMark stamp={stamp} step={step} tilt={-6} className="h-24 w-24" /></span>
           <div className="min-w-0 flex-1 pt-1">
@@ -76,7 +78,7 @@ function StampDialog({ stamp, step, onClose }: { stamp: Stamp; step: number; onC
             <p className="mt-1 text-sm font-semibold text-white">{stamp.goalFor(step)}.</p>
             {earned && <p className="mt-1 text-sm text-sky-100/85">Deze heb je! Je zit nu op {withUnit(stamp.count, stamp.unit)}.</p>}
           </div>
-          <button ref={closeRef} type="button" onClick={onClose} aria-label="Sluiten" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sky-100 transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-sky-300">✕</button>
+          <button ref={closeRef} type="button" onClick={onClose} aria-label="Sluiten" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-sky-300"><Icon name="close" className="h-4 w-4" /></button>
         </div>
         {!earned && stamp.next !== null && (
           <div className="space-y-1.5">
@@ -87,7 +89,7 @@ function StampDialog({ stamp, step, onClose }: { stamp: Stamp; step: number; onC
         <ul aria-label="Alle stempels in deze reeks" className="flex flex-wrap gap-2">
           {stamp.steps.map((step) => {
             const done = stamp.count >= step;
-            return <li key={step} className={`rounded-full px-3 py-1 text-xs font-bold tabular-nums ${done ? 'bg-emerald-400 text-emerald-950' : 'border border-sky-200/25 text-sky-100/75'}`}>{step}{done && <><span aria-hidden="true"> ✓</span><span className="sr-only"> verdiend</span></>}</li>;
+            return <li key={step} className={`rounded-full px-3 py-1 text-xs font-bold tabular-nums ${done ? 'bg-emerald-400 text-emerald-950' : 'bg-white/10 text-sky-100/85'}`}>{step}{done && <><span aria-hidden="true"> ✓</span><span className="sr-only"> verdiend</span></>}</li>;
           })}
         </ul>
       </section>
@@ -112,12 +114,12 @@ export default function StampPassport({ stamps, displayName, avatarId }: StampPa
   const almost = almostEarned(stamps);
 
   return (
-    <div className="space-y-4">
-      <section aria-labelledby="passport-title" className="flex flex-col gap-5 rounded-2xl border border-amber-200/30 bg-gradient-to-br from-[#7d1d33] to-[#4c1226] p-5 sm:flex-row sm:items-center sm:p-6">
+    <div className="space-y-8">
+      <section aria-labelledby="passport-title" className="flex flex-col gap-5 rounded-[1.75rem] bg-gradient-to-br from-[#7d1d33] to-[#4c1226] p-5 sm:flex-row sm:items-center sm:p-6">
         <div className="flex min-w-0 flex-1 items-center gap-4">
-          <FilmAvatar avatarId={avatarId} name={displayName} className="h-16 w-16 shrink-0 border-2 border-amber-200/50 text-2xl" />
+          <FilmAvatar avatarId={avatarId} name={displayName} className="h-16 w-16 shrink-0 text-2xl" />
           <div className="min-w-0">
-            <h2 id="passport-title" className="text-xs font-bold uppercase tracking-[.2em] text-amber-200">Filmpaspoort</h2>
+            <h2 id="passport-title" className="text-sm font-semibold text-amber-200">Filmpaspoort</h2>
             <p className="break-words text-xl font-black text-white">{rank.name}</p>
             <p className="text-sm text-amber-50/85">{rank.next ? `Nog ${rank.next.needed} ${rank.next.needed === 1 ? 'stempel' : 'stempels'} tot ${rank.next.name}` : 'Hoger dan dit kan niet!'}</p>
           </div>
@@ -126,13 +128,13 @@ export default function StampPassport({ stamps, displayName, avatarId }: StampPa
       </section>
 
       {almost.length > 0 && (
-        <section aria-labelledby="passport-almost" className="rounded-2xl border border-sky-200/20 bg-[#1b3b56] p-4 sm:p-5">
-          <h2 id="passport-almost" className="mb-3 text-lg font-black tracking-tight">Bijna binnen</h2>
-          <ul className="grid gap-2 md:grid-cols-3">
+        <section aria-labelledby="passport-almost">
+          <h2 id="passport-almost" className={`mb-3 ${sectionTitle}`}>Bijna binnen</h2>
+          <ul className="grid gap-x-8 gap-y-2 md:grid-cols-3">
             {almost.map((stamp) => (
               <li key={stamp.id}>
-                <button type="button" onClick={() => setSelected({ id: stamp.id, step: stamp.next! })} className="flex w-full items-center gap-3 rounded-xl bg-[#102d46] p-3 text-left transition hover:bg-[#15395a] focus-visible:outline-2 focus-visible:outline-sky-300">
-                  <span aria-hidden="true" className="text-2xl leading-none">{stamp.emoji}</span>
+                <button type="button" onClick={() => setSelected({ id: stamp.id, step: stamp.next! })} className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-xl p-2 text-left transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-sky-300">
+                  <span aria-hidden="true" className="w-9 shrink-0 text-center text-2xl">{stamp.emoji}</span>
                   <span className="min-w-0 flex-1 space-y-1.5">
                     <span className="block text-sm font-bold">{stamp.goal}</span>
                     <Progress stamp={stamp} />
@@ -145,8 +147,8 @@ export default function StampPassport({ stamps, displayName, avatarId }: StampPa
         </section>
       )}
 
-      <section aria-labelledby="passport-collected" className="rounded-2xl bg-[#f4ead3] p-4 text-[#3d3423] shadow-lg shadow-black/20 sm:p-5">
-        <h2 id="passport-collected" className="mb-3 border-b border-dashed border-[#b9a981] pb-2 text-lg font-black tracking-tight">Jouw stempels</h2>
+      <section aria-labelledby="passport-collected" className="rounded-[1.75rem] bg-[#f4ead3] p-4 text-[#3d3423] shadow-lg shadow-black/20 sm:p-5">
+        <h2 id="passport-collected" className="mb-3 text-xl font-extrabold tracking-[-0.025em] md:text-2xl">Jouw stempels</h2>
         {collected.length ? (
           <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-8 lg:gap-3">
             {(showAll ? collected : collected.slice(0, COLLECTED_PREVIEW)).map(({ stamp, step }, index) => (
@@ -165,22 +167,22 @@ export default function StampPassport({ stamps, displayName, avatarId }: StampPa
         )}
       </section>
 
-      <section aria-labelledby="passport-open" className="space-y-5 rounded-2xl border border-sky-200/20 bg-[#1b3b56] p-4 sm:p-5">
-        <h2 id="passport-open" className="text-lg font-black tracking-tight">Nog te verdienen</h2>
+      <section aria-labelledby="passport-open" className="space-y-6">
+        <h2 id="passport-open" className={sectionTitle}>Nog te verdienen</h2>
         {STAMP_GROUPS.map((group) => {
           const page = stamps.filter((stamp) => stamp.group === group.id && stamp.next !== null);
           if (!page.length) return null;
           return (
             <div key={group.id}>
               <h3 className="mb-2 text-sm font-bold text-sky-100/85">{group.title}</h3>
-              <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+              <ul className="grid grid-cols-3 gap-x-2 gap-y-4 sm:grid-cols-5 lg:grid-cols-8">
                 {page.map((stamp) => (
                   <li key={stamp.id}>
                     <button
                       type="button"
                       onClick={() => setSelected({ id: stamp.id, step: stamp.next! })}
                       aria-label={`${stamp.name}: ${stamp.goal}. Je hebt er ${stamp.count} van ${stamp.next}`}
-                      className="group flex h-full w-full flex-col items-center gap-1.5 rounded-xl bg-[#102d46] p-2.5 transition hover:bg-[#15395a] focus-visible:outline-2 focus-visible:outline-sky-300"
+                      className="group flex h-full w-full flex-col items-center gap-1.5 rounded-xl p-2 transition hover:bg-white/5 focus-visible:outline-2 focus-visible:outline-sky-300"
                     >
                       <StampMark stamp={stamp} step={stamp.next!} className="h-auto w-full max-w-24" />
                       <span className="w-full max-w-20"><Progress stamp={stamp} /></span>

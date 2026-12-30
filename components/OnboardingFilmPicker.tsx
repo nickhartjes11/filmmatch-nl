@@ -100,30 +100,30 @@ export default function OnboardingFilmPicker({ movies, savedMovies = [], likedId
         </p>
       </div>
 
-      {error && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/20 bg-amber-200/5 px-4 py-3">
+      {error && <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-200/10 px-4 py-3">
         <p className="text-sm text-amber-100">{error}</p>
-        <button type="button" onClick={() => { setBrokenImages(new Set()); setRefreshAttempt((attempt) => attempt + 1); }} className="min-h-10 rounded-full border border-sky-200/40 px-4 py-2 text-xs font-semibold text-white">Opnieuw laden</button>
+        <button type="button" onClick={() => { setBrokenImages(new Set()); setRefreshAttempt((attempt) => attempt + 1); }} className="min-h-10 rounded-full bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20">Opnieuw laden</button>
       </div>}
 
       <div className="grid grid-cols-3 gap-2 sm:gap-3 lg:grid-cols-5">
         {displayed.map((movie) => {
           const reaction: MovieReaction | null = likedIds.includes(movie.id) ? 'like' : dislikedIds.includes(movie.id) ? 'dislike' : unseenIds.includes(movie.id) ? 'unseen' : null;
           return (
-            <article key={movie.id} className={`overflow-hidden rounded-xl border-2 bg-[#173b57]/80 transition ${reaction === 'like' ? 'border-rose-400' : reaction === 'dislike' ? 'border-slate-400' : 'border-sky-200/15'}`}>
+            <article key={movie.id} className={`overflow-hidden rounded-xl bg-white/10 transition ${reaction === 'like' ? 'ring-2 ring-rose-400' : ''}`}>
               <div className="relative aspect-[2/3] overflow-hidden bg-[#133650]">
                 {movie.poster_path && !brokenImages.has(movie.id) ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`} alt={movie.title} loading="lazy" className={`h-full w-full object-cover transition ${reaction === 'unseen' || reaction === 'dislike' ? 'opacity-45 grayscale' : ''}`} onError={() => setBrokenImages((current) => new Set([...current, movie.id]))} />
                 ) : <div className="flex h-full items-center justify-center p-3 text-center text-xs font-semibold text-sky-100">{movie.title}</div>}
-                {reaction && <span className={`absolute left-1 top-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold text-white sm:left-1.5 sm:top-1.5 sm:px-2 sm:py-1 sm:text-[11px] ${reaction === 'like' ? 'bg-rose-500' : reaction === 'dislike' ? 'bg-slate-600' : 'bg-[#102f49]/95'}`}>{reaction === 'like' ? '❤️ Leuk' : reaction === 'dislike' ? '✕ Niet mijn smaak' : '👀 Niet gezien'}</span>}
+                {reaction && <span className={`absolute left-1 top-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold text-white sm:left-1.5 sm:top-1.5 sm:px-2 sm:py-1 sm:text-[11px] ${reaction === 'like' ? 'bg-rose-500' : reaction === 'dislike' ? 'bg-slate-600' : 'bg-[#102f49]/95'}`}>{reaction === 'like' ? 'Leuk' : reaction === 'dislike' ? '✕ Niet mijn smaak' : 'Niet gezien'}</span>}
               </div>
               <div className="space-y-1.5 p-1.5 sm:space-y-2 sm:p-2">
                 <h3 className="line-clamp-2 min-h-8 text-[11px] font-semibold leading-4 text-white sm:text-xs">{movie.title}</h3>
                 <div className="grid grid-cols-2 gap-1 sm:gap-1.5">
-                  <button type="button" aria-pressed={reaction === 'like'} aria-label={`Vind ${movie.title} leuk`} title="Leuk" onClick={() => onReact(movie, reaction === 'like' ? null : 'like')} className={`flex min-h-10 items-center justify-center rounded-lg text-lg transition sm:min-h-11 sm:text-xl ${reaction === 'like' ? 'bg-rose-500 text-white shadow-md shadow-rose-950/30' : 'bg-sky-100/10 text-rose-300 hover:bg-rose-500/25'}`}><span aria-hidden="true">{reaction === 'like' ? '❤️' : '♡'}</span></button>
+                  <button type="button" aria-pressed={reaction === 'like'} aria-label={`Vind ${movie.title} leuk`} title="Leuk" onClick={() => onReact(movie, reaction === 'like' ? null : 'like')} className={`flex min-h-10 items-center justify-center rounded-lg text-lg transition sm:min-h-11 sm:text-xl ${reaction === 'like' ? 'bg-rose-500 text-white shadow-md shadow-rose-950/30' : 'bg-sky-100/10 text-rose-300 hover:bg-rose-500/25'}`}><span aria-hidden="true">{reaction === 'like' ? '♥\uFE0E' : '♡'}</span></button>
                   <button type="button" aria-pressed={reaction === 'dislike'} aria-label={`${movie.title} is niet mijn smaak`} title="Niet mijn smaak" onClick={() => onReact(movie, reaction === 'dislike' ? null : 'dislike')} className={`flex min-h-10 items-center justify-center rounded-lg text-base font-black transition sm:min-h-11 sm:text-lg ${reaction === 'dislike' ? 'bg-slate-500 text-white' : 'bg-sky-100/10 text-sky-100 hover:bg-slate-500/40'}`}><span aria-hidden="true">✕</span></button>
                 </div>
-                <button type="button" aria-pressed={reaction === 'unseen'} aria-label={`${movie.title} niet gezien`} onClick={() => onReact(movie, reaction === 'unseen' ? null : 'unseen')} className={`min-h-9 w-full rounded-lg border px-0.5 text-[10px] font-semibold leading-tight transition sm:min-h-10 sm:text-xs ${reaction === 'unseen' ? 'border-sky-200 bg-sky-200/25 text-white' : 'border-sky-200/30 text-sky-100 hover:bg-white/10'}`}><span aria-hidden="true">👀 </span>Niet gezien</button>
+                <button type="button" aria-pressed={reaction === 'unseen'} aria-label={`${movie.title} niet gezien`} onClick={() => onReact(movie, reaction === 'unseen' ? null : 'unseen')} className={`min-h-9 w-full rounded-lg px-0.5 text-[10px] font-semibold leading-tight transition sm:min-h-10 sm:text-xs ${reaction === 'unseen' ? 'bg-[#f1f5f9] text-[#173553]' : 'bg-white/10 text-sky-100 hover:bg-white/20'}`}>Niet gezien</button>
               </div>
             </article>
           );
@@ -133,7 +133,7 @@ export default function OnboardingFilmPicker({ movies, savedMovies = [], likedId
       <div className="flex items-center justify-between gap-3">
         <button type="button" disabled={currentRound === 0} onClick={() => setRound(currentRound - 1)} className="min-h-10 rounded-full px-3 py-2 text-xs font-semibold text-sky-100 transition hover:bg-white/10 disabled:invisible">← Vorige 5</button>
         {currentRound + 1 < roundCount && (
-          <button type="button" disabled={!roundComplete} onClick={() => setRound(currentRound + 1)} className="min-h-10 rounded-full border border-sky-200/30 px-4 py-2 text-xs font-semibold text-sky-100 transition hover:bg-white/10 disabled:opacity-40">
+          <button type="button" disabled={!roundComplete} onClick={() => setRound(currentRound + 1)} className="min-h-10 rounded-full bg-white/10 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/20 disabled:opacity-40">
             {roundComplete ? 'Volgende 5 →' : `Nog ${displayed.filter((movie) => !reacted.has(movie.id)).length} in deze ronde`}
           </button>
         )}

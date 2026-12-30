@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { readDeviceState, turnOnNotifications, type DeviceState } from '../lib/push/device';
 import { useInstallApp, IosInstallDialog } from './InstallApp';
-import Icon from './Icon';
+import { primaryButton, sectionTitle, softButton } from './ui';
 
 // Meldingen aanzetten op dit toestel en kiezen welke soorten je wilt.
 
-export default function NotificationSettings({ className = '' }: { className?: string }) {
+export default function NotificationSettings() {
   const { standalone, ios } = useInstallApp();
   const [device, setDevice] = useState<DeviceState | 'loading'>('loading');
   const [busy, setBusy] = useState(false);
@@ -93,23 +93,20 @@ export default function NotificationSettings({ className = '' }: { className?: s
   ];
 
   return (
-    <section aria-labelledby="notifications-title" className={className}>
-      <div className="flex items-start gap-3">
-        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#102d46] text-rose-300"><Icon name="bell" className="h-5 w-5" /></span>
-        <div className="min-w-0 flex-1">
-          <h2 id="notifications-title" className="text-base font-black tracking-tight">Meldingen</h2>
-          <p className="text-sm leading-snug text-sky-100/80">{deviceText[device]}</p>
-          {device === 'off' && <button type="button" disabled={busy} onClick={() => void turnOn()} className="mt-3 rounded-full bg-rose-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-400 disabled:opacity-60">Meldingen aanzetten</button>}
-          {device === 'on' && <button type="button" disabled={busy} onClick={() => void turnOff()} className="mt-3 rounded-full border border-sky-200/25 px-4 py-2 text-xs font-bold text-sky-50 transition hover:bg-sky-200/15 disabled:opacity-60">Uitzetten</button>}
-          {device === 'needs-install' && <button type="button" onClick={() => setShowIos(true)} className="mt-3 rounded-full bg-rose-500 px-4 py-2 text-xs font-bold text-white">Zo werkt het</button>}
-        </div>
+    <section aria-labelledby="notifications-title">
+      <div>
+          <h2 id="notifications-title" className={sectionTitle}>Meldingen</h2>
+          <p className="mt-1 text-sm leading-relaxed text-sky-100/80">{deviceText[device]}</p>
+          {device === 'off' && <button type="button" disabled={busy} onClick={() => void turnOn()} className={`${primaryButton} mt-3`}>Meldingen aanzetten</button>}
+          {device === 'on' && <button type="button" disabled={busy} onClick={() => void turnOff()} className={`${softButton} mt-3`}>Uitzetten</button>}
+          {device === 'needs-install' && <button type="button" onClick={() => setShowIos(true)} className={`${primaryButton} mt-3`}>Zo werkt het</button>}
       </div>
 
       {device === 'on' && (
-        <ul className="mt-3 space-y-2">
+        <ul className="mt-3 divide-y divide-white/10">
           {options.map((option) => (
             <li key={option.key}>
-              <button type="button" role="switch" aria-checked={prefs[option.key]} onClick={() => void togglePref(option.key)} className="flex w-full items-center gap-3 rounded-xl bg-[#102d46] px-3 py-2.5 text-left">
+              <button type="button" role="switch" aria-checked={prefs[option.key]} onClick={() => void togglePref(option.key)} className="flex w-full items-center gap-3 rounded-lg py-3 text-left focus-visible:outline-2 focus-visible:outline-sky-300">
                 <span className="min-w-0 flex-1"><strong className="block text-sm">{option.label}</strong><span className="text-xs text-sky-100/75">{option.hint}</span></span>
                 <span aria-hidden="true" className={'relative h-6 w-11 shrink-0 rounded-full transition ' + (prefs[option.key] ? 'bg-rose-500' : 'bg-sky-200/25')}>
                   <span className={'absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ' + (prefs[option.key] ? 'left-[1.375rem]' : 'left-0.5')} />

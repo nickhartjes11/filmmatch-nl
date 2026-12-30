@@ -3,6 +3,7 @@
 import Image from 'next/image';
 import { useEffect, type CSSProperties } from 'react';
 import type { Movie } from './types';
+import { formatRating } from '../lib/friends/useFriendData';
 
 interface MovieRatingDialogProps {
   movie: Movie;
@@ -95,7 +96,7 @@ export default function MovieRatingDialog({
                 className="fm-rating-number block text-7xl font-black leading-none tracking-[-0.05em] tabular-nums"
                 style={{ color: verdict?.color ?? 'rgba(224, 242, 254, .35)' }}
               >
-                {rating === null ? '–' : rating.toFixed(1).replace('.', ',')}
+                {rating === null ? '–' : formatRating(rating)}
               </span>
               <span className="mt-2 block text-base font-bold text-white">{verdict?.label ?? 'Sleep of tik op de balk'}</span>
             </output>
@@ -113,7 +114,7 @@ export default function MovieRatingDialog({
               disabled={saving}
               onChange={(event) => onRatingChange(Number(event.target.value))}
               onPointerUp={(event) => { if (!saving && rating === null) onRatingChange(Number(event.currentTarget.value)); }}
-              aria-valuetext={rating === null ? 'Nog geen cijfer gekozen' : `${rating.toFixed(1).replace('.', ',')} van de 10`}
+              aria-valuetext={rating === null ? 'Nog geen cijfer gekozen' : `${formatRating(rating)} van de 10`}
               style={sliderStyle}
               className="fm-rating-slider block h-11 w-full cursor-pointer appearance-none rounded-full bg-transparent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 disabled:cursor-wait"
             />

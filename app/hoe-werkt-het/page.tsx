@@ -21,9 +21,9 @@ export default function HowItWorksPage() {
           <span>Film<span className="text-rose-400">Match</span>.nl</span>
         </Link>
       </header>
-      <main className="w-full flex-1 px-5 py-8 sm:py-12">
+      <main className="mx-auto w-full max-w-[74.5rem] flex-1 px-5 py-8 sm:py-12">
         <HowItWorksContent />
-        <p className="mx-auto mt-8 max-w-2xl text-sm text-sky-100/75">
+        <p className="mt-8 text-sm text-sky-100/75">
           Staat je vraag er niet bij? Lees ook de <Link href="/privacy" className="underline underline-offset-4 hover:text-white">privacyverklaring</Link>.
         </p>
       </main>

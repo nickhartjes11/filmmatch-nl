@@ -11,6 +11,8 @@ import type { DiscoveryMode, LibraryView, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences, type MovieTasteSignals } from '../lib/recommendations/matchScore';
 import { rankBySimilarity } from '../lib/recommendations/similarity';
 import Icon from './Icon';
+import { ratingColors, sectionTitle, softButton } from './ui';
+import { formatRating } from '../lib/friends/useFriendData';
 import { diversifyRanking } from '../lib/recommendations/diversity';
 import { isLittleKnown, obscurityPenalty } from '../lib/recommendations/popularity';
 import { buildSimilarSources, parseSimilarTurn, resolveSimilarTurn } from '../lib/recommendations/similarTurn';
@@ -163,15 +165,6 @@ function cinemaReleaseLabel(movie: Movie): { text: string; tone: 'new' | 'upcomi
   return null;
 }
 
-// Jouw cijfer als schoolcijfer: onvoldoende rood, 8+ groen, 9,5 en 10 donkergroen, daartussen geel.
-function userRatingColors(rating?: number): string {
-  if (rating === undefined) return 'bg-amber-300 text-slate-950 hover:bg-amber-200';
-  if (rating < 5.5) return 'bg-rose-500 text-white hover:bg-rose-400';
-  if (rating >= 9.5) return 'bg-emerald-700 text-white hover:bg-emerald-600';
-  if (rating >= 8) return 'bg-emerald-400 text-slate-950 hover:bg-emerald-300';
-  return 'bg-amber-300 text-slate-950 hover:bg-amber-200';
-}
-
 function RatingBadge({ rating, source }: { rating?: string | null; source?: Movie['rating_source'] }) {
   if (!rating || source !== 'IMDb') return null;
   return (
@@ -267,7 +260,7 @@ export function MovieCard({
                 <span className="inline-flex max-w-[9.5rem] items-center gap-1 whitespace-nowrap rounded-full bg-[#0b1d30]/80 py-0.5 pl-2 pr-2 text-[11px] font-bold text-white shadow-md backdrop-blur-sm">
                   <span className="truncate font-semibold text-sky-100/85">{friendRating.name}</span>
                   <span aria-hidden="true" className="text-amber-300">★</span>
-                  {friendRating.rating.toFixed(1).replace('.', ',')}
+                  {formatRating(friendRating.rating)}
                 </span>
               )}
             </div>
@@ -275,12 +268,11 @@ export function MovieCard({
             <button
               type="button"
               onClick={() => onEditRating?.(movie)}
-              aria-label={userRating === undefined ? `Geef ${movie.title} een cijfer` : `Jouw cijfer voor ${movie.title}: ${userRating.toFixed(1)}. Klik om te wijzigen`}
+              aria-label={userRating === undefined ? `Geef ${movie.title} een cijfer` : `Jouw cijfer voor ${movie.title}: ${formatRating(userRating)}. Klik om te wijzigen`}
               title={userRating === undefined ? 'Geef een cijfer' : 'Wijzig je cijfer'}
-              className={`pointer-events-auto inline-flex items-center gap-1.5 whitespace-nowrap rounded-full py-1 pl-2 pr-2.5 text-sm font-black shadow-md transition focus-visible:outline ${userRatingColors(userRating)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200`}
+              className={`pointer-events-auto inline-flex items-center min-h-8 min-w-9 justify-center whitespace-nowrap rounded-lg px-2 text-base font-black shadow-md transition hover:brightness-110 focus-visible:outline ${userRating === undefined ? 'bg-[#f1f5f9] text-[#173553]' : ratingColors(userRating)} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200`}
             >
-              <span aria-hidden="true">★</span>
-              {userRating === undefined ? 'Beoordeel' : userRating.toFixed(1).replace('.', ',')}
+              {userRating === undefined ? 'Beoordeel' : formatRating(userRating)}
             </button>
           ) : showMatchScore && <span className={`shrink-0 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-extrabold leading-none shadow-md sm:px-2.5 sm:text-xs ${matchBand === 'strong' ? 'bg-emerald-400 text-emerald-950' : matchBand === 'medium' ? 'bg-amber-300 text-amber-950' : 'bg-rose-400 text-rose-950'}`}>
             {matchScore}%<span className="max-[480px]:hidden"> match</span>
@@ -306,7 +298,7 @@ export function MovieCard({
             title={isWatchlisted ? 'Verwijder uit watchlist' : 'Bewaar voor later'}
             aria-label={isWatchlisted ? `Verwijder ${movie.title} uit watchlist` : `Bewaar ${movie.title} voor later`}
             aria-pressed={isWatchlisted}
-            className={`fm-card-action pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border text-lg font-semibold shadow-md backdrop-blur-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 ${isWatchlisted ? 'border-rose-300/50 bg-rose-500 text-white' : 'border-transparent bg-[#132c46]/65 text-white hover:bg-[#376c92]'}`}
+            className={`fm-card-action pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border text-lg font-semibold shadow-md backdrop-blur-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 ${isWatchlisted ? 'border-transparent bg-[#f1f5f9] text-[#173553]' : 'border-transparent bg-[#132c46]/65 text-white hover:bg-[#376c92]'}`}
           >
             <svg viewBox="0 0 24 24" className={`h-4 w-4 ${isWatchlisted ? 'fill-current' : 'fill-none'}`} stroke="currentColor" strokeWidth="2.2" strokeLinejoin="round" aria-hidden="true"><path d="M6 3.5h12v17l-6-4-6 4z" /></svg>
           </button>
@@ -414,7 +406,7 @@ const isSimilarRail = (id: string) => id.startsWith('similar:');
 function RailHeading({ title, action, compact = false }: { title: string; action?: ReactNode; compact?: boolean }) {
   return (
     <div className={`flex min-w-0 items-center gap-2 ${compact ? '' : 'flex-wrap'}`}>
-      <h2 className="min-w-0 text-xl font-extrabold tracking-[-0.025em] text-white md:text-2xl">{title}</h2>
+      <h2 className={`min-w-0 ${sectionTitle}`}>{title}</h2>
       {action}
     </div>
   );
@@ -507,7 +499,7 @@ function MovieRail({
         role="region"
         aria-label={`Filmrij: ${title}`}
         onClickCapture={handleClickCapture}
-        className="flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-1 pb-4 pt-2 max-sm:-mx-4 max-sm:scroll-px-4 max-sm:px-4 sm:gap-4 [overflow-anchor:none] [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin]"
+        className="flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain -mx-1 px-1 pb-4 pt-2 max-sm:-mx-4 max-sm:scroll-px-4 max-sm:px-4 sm:scroll-px-1 sm:gap-4 [overflow-anchor:none] [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin]"
       >
         {movies.map((movie) => (
           <MovieCard
@@ -882,7 +874,7 @@ export default function MovieGrid({
     });
 
     return (
-      <div className="min-w-0 space-y-10 rounded-2xl bg-transparent py-3 text-slate-100 sm:p-5 lg:space-y-12 lg:p-6">
+      <div className="min-w-0 space-y-10 py-3 text-slate-100 sm:py-5 lg:space-y-12 lg:py-6">
         {hidden.key === storageKey && hidden.last !== null && (
           <div role="status" className="flex items-center gap-3 text-xs text-sky-100/85">
             <span>Film verborgen</span>
@@ -919,7 +911,7 @@ export default function MovieGrid({
                   {[1, 2, 3, 4, 5].map((skeletonId) => (
                     <div
                       key={skeletonId}
-                      className="w-[140px] sm:w-[196px] lg:w-[212px] aspect-[2/3] shrink-0 rounded-2xl bg-[#2c5274] motion-safe:animate-pulse border border-blue-200/10"
+                      className="w-[140px] sm:w-[196px] lg:w-[212px] aspect-[2/3] shrink-0 rounded-2xl bg-white/[.07] motion-safe:animate-pulse"
                     />
                   ))}
                 </div>
@@ -946,7 +938,7 @@ export default function MovieGrid({
             <button
               type="button"
               onClick={() => setPageBudget((limit) => limit + MAX_RAIL_PAGES)}
-              className="rounded-full border border-blue-400/30 bg-blue-500/15 px-6 py-3 text-sm font-semibold text-blue-100 transition hover:bg-blue-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 disabled:cursor-wait disabled:opacity-60"
+              className={softButton}
             >
               Verder zoeken
             </button>
@@ -983,7 +975,7 @@ export default function MovieGrid({
   return (
     <section className="min-w-0 space-y-4 text-slate-100">
       {libraryView === 'watchlist' && removedFromWatchlist && (
-        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-sky-200/20 bg-[#173553]/80 px-3 py-2 text-xs text-sky-50">
+        <div role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-white/10 px-4 py-2.5 text-sm text-sky-50">
           <span><strong className="text-white">{removedFromWatchlist.title}</strong> is van je watchlist gehaald.</span>
           <button
             type="button"
@@ -996,22 +988,22 @@ export default function MovieGrid({
       )}
       {heading && (
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold tracking-tight text-slate-100">{heading}</h2>
-          <span className="text-xs text-neutral-100">{displayedMovies.length} films</span>
+          <h2 className={sectionTitle}>{heading}</h2>
+          <span className="text-sm text-sky-100/75">{displayedMovies.length} films</span>
         </div>
       )}
 
       {movieSections.map((section) => (
       <div key={section.key} className="space-y-3">
       {(section.title || (section === movieSections[0] && sectionAction)) && (
-        <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 ${section.key === 'unavailable' && movieSections.length > 1 ? 'border-t border-sky-200/15 pt-6' : ''}`}>
+        <div className={`flex flex-wrap items-center justify-between gap-x-4 gap-y-2 ${section.key === 'unavailable' && movieSections.length > 1 ? 'pt-8' : ''}`}>
           {section.title ? (
             <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-              <h2 className="text-lg font-bold tracking-tight text-slate-100">{section.title}</h2>
-              <span className="text-xs text-slate-400">{section.movies.length} {section.movies.length === 1 ? 'film' : 'films'}</span>
-              {section.hint && <span className="text-xs text-slate-400">· {section.hint}</span>}
+              <h2 className={sectionTitle}>{section.title}</h2>
+              <span className="text-sm text-sky-100/75">{section.movies.length} {section.movies.length === 1 ? 'film' : 'films'}</span>
+              {section.hint && <span className="text-sm text-sky-100/75">· {section.hint}</span>}
             </div>
-          ) : <span className="text-xs text-slate-400">{section.movies.length} {section.movies.length === 1 ? 'film' : 'films'}</span>}
+          ) : libraryView === 'watched' ? <span /> : <span className="text-sm text-sky-100/75">{section.movies.length} {section.movies.length === 1 ? 'film' : 'films'}</span>}
           {section === movieSections[0] && sectionAction}
         </div>
       )}

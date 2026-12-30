@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
+import { chosen } from './ui';
 
 interface DiscoverChipsProps {
   options: readonly string[];
@@ -27,7 +28,7 @@ export default function DiscoverChips({ options, selected, onSelect }: DiscoverC
           type="button"
           aria-pressed={option === selected}
           onClick={() => onSelect(option)}
-          className={'shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ' + (option === selected ? 'border-rose-400 bg-rose-500 text-white' : 'border-sky-200/25 bg-[#15354f] text-sky-100 hover:bg-sky-200/15')}
+          className={'shrink-0 rounded-full px-4 py-2 text-[0.8125rem] font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ' + (option === selected ? chosen : 'bg-white/10 text-sky-100 hover:bg-white/20')}
         >
           {option}
         </button>

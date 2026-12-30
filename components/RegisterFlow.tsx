@@ -4,6 +4,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import StreamingLogo from './StreamingLogo';
 import OnboardingFilmPicker from './OnboardingFilmPicker';
 import AvatarChoice from './AvatarChoice';
+import Icon from './Icon';
 import { MIN_TASTE_REACTIONS, canFinishTasteSelection, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
 import type { StreamingPlatform } from './types';
 
@@ -67,7 +68,7 @@ function RegistrationPasswordField({ label, value, onChange, hint }: {
           value={value} onChange={(event) => onChange(event.target.value)}
           aria-describedby={hint ? hintId : undefined}
           placeholder={label === 'Wachtwoord' ? 'Kies een wachtwoord' : 'Herhaal je wachtwoord'}
-          className="fm-register-input min-h-12 w-full rounded-xl border border-sky-200/35 bg-[#133650]/80 py-3 pl-4 pr-12 text-base text-white outline-none transition placeholder:text-sky-100/60 focus:border-rose-300/60 focus:ring-2 focus:ring-rose-300/25" />
+          className="fm-register-input min-h-12 w-full rounded-xl bg-[#10283e]/70 py-3 pl-4 pr-12 text-base text-white outline-none transition placeholder:text-sky-100/60 focus:ring-2 focus:ring-rose-300/60" />
         <button type="button" onClick={() => setVisible((current) => !current)}
           aria-label={`${label === 'Wachtwoord' ? 'Wachtwoord' : 'Herhaald wachtwoord'} ${visible ? 'verbergen' : 'tonen'}`}
           aria-pressed={visible} aria-controls={inputId}
@@ -160,7 +161,7 @@ export default function RegisterFlow({
           <p className="mt-2 text-xs font-medium text-sky-100 sm:text-sm">De juiste film voor vanavond</p>
           <svg viewBox="0 0 140 14" className="mx-auto mt-2 h-3 w-28 text-rose-400" fill="none" aria-hidden="true"><path d="M4 10Q70-4 136 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
         </header>
-        <section aria-labelledby="fm-register-title" className={`w-full rounded-3xl border border-sky-200/25 bg-[#244d6d]/85 p-5 shadow-[0_20px_70px_rgba(5,24,42,.3)] backdrop-blur-md sm:p-8 ${registerStep === 2 ? 'max-w-6xl' : 'max-w-xl'}`}>
+        <section aria-labelledby="fm-register-title" className={`w-full rounded-[1.75rem] bg-[#1b4163]/90 p-5 shadow-[0_20px_70px_rgba(5,24,42,.3)] backdrop-blur-md sm:p-8 ${registerStep === 2 ? 'max-w-6xl' : 'max-w-xl'}`}>
           <header className="mb-6">
             <ol className={`mx-auto mb-6 grid max-w-sm gap-2 ${isLoggedIn ? 'grid-cols-2' : 'grid-cols-3'}`} aria-label="Registratievoortgang">
               {stepLabels.map((label, index) => (
@@ -172,17 +173,17 @@ export default function RegisterFlow({
                 </li>
               ))}
             </ol>
-            <p className="text-center text-[10px] font-semibold uppercase tracking-[0.14em] text-rose-200">Stap {registerStep} van {stepLabels.length}</p>
+            <p className="text-center text-sm font-semibold text-rose-200">Stap {registerStep} van {stepLabels.length}</p>
             <h2 id="fm-register-title" className="mt-2 text-center text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl">
-              {registerStep === 1 && <><span aria-hidden="true">📺 </span>Waar kijk jij?</>}
-              {registerStep === 2 && <><span aria-hidden="true">🎬 </span>Welke films passen bij jou?</>}
-              {registerStep === 3 && (emailSent ? <><span aria-hidden="true">📬 </span>Check je mail</> : <><span aria-hidden="true">🍿 </span>Bewaar je smaak</>)}
+              {registerStep === 1 && 'Waar kijk jij?'}
+              {registerStep === 2 && 'Welke films passen bij jou?'}
+              {registerStep === 3 && (emailSent ? 'Check je mail' : 'Bewaar je smaak')}
             </h2>
           </header>
 
         <div className="min-w-0">
-          {authError && <p role="alert" className="mb-5 rounded-lg border border-rose-300/20 bg-rose-300/10 px-3 py-2 text-xs text-rose-100">{authError}</p>}
-          {authNotice && <p role="status" className="mb-5 rounded-lg border border-emerald-300/20 bg-emerald-300/10 px-3 py-2 text-xs text-emerald-100">{authNotice}</p>}
+          {authError && <p role="alert" className="mb-5 rounded-2xl bg-rose-950/60 px-4 py-2.5 text-sm text-rose-100">{authError}</p>}
+          {authNotice && <p role="status" className="mb-5 rounded-2xl bg-emerald-950/55 px-4 py-2.5 text-sm text-emerald-100">{authNotice}</p>}
 
           {registerStep === 1 && (
             <div className="space-y-4">
@@ -199,25 +200,25 @@ export default function RegisterFlow({
                       key={p.name}
                       onClick={() => toggleRegisterPlatform(p.name)}
                       aria-pressed={active}
-                      className={`min-h-16 w-full p-2.5 rounded-2xl border-2 transition flex items-center justify-between text-left sm:min-h-24 sm:p-4 ${
+                      className={`min-h-16 w-full p-2.5 rounded-2xl transition flex items-center justify-between text-left sm:min-h-24 sm:p-4 ${
                         active
-                          ? 'bg-sky-300/20 border-sky-200 text-white shadow-md shadow-sky-950/15'
-                          : 'bg-[#173b57]/70 border-sky-200/20 text-sky-100/80 hover:border-sky-200/50'
+                          ? 'bg-[#f1f5f9] text-[#173553]'
+                          : 'bg-white/10 text-sky-50 hover:bg-white/15'
                       }`}
                     >
                       <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                         <StreamingLogo name={p.name} logoPath={p.logo_path} mark={p.mark} color={p.color} className="h-9 w-9 shrink-0 rounded-lg sm:h-12 sm:w-12 sm:rounded-xl" />
                         <span className="min-w-0">
                           <span className="block text-xs font-semibold leading-tight sm:text-sm">{p.name}</span>
-                          <span className="mt-1 hidden text-xs text-sky-100/80 sm:block">{active ? 'Geselecteerd' : 'Niet geselecteerd'}</span>
+                          <span className="mt-1 hidden text-xs opacity-80 sm:block">{active ? 'Gekozen' : 'Niet gekozen'}</span>
                         </span>
                       </div>
                       <div
                         className={`ml-1 w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold sm:ml-2 sm:h-7 sm:w-7 sm:text-sm ${
-                          active ? 'bg-sky-200 text-[#173553]' : 'border border-sky-200/35 text-sky-100/60'
+                          active ? 'bg-[#173553] text-white' : 'bg-white/10'
                         }`}
                       >
-                        <span aria-hidden="true">{active ? '✓' : '−'}</span>
+                        <span aria-hidden="true">{active ? '✓' : ''}</span>
                       </div>
                     </button>
                   );
@@ -225,7 +226,7 @@ export default function RegisterFlow({
               </div>
               <div role="status" aria-live="polite" className="pt-1 text-center text-sm leading-relaxed text-sky-100">
                 {chosenPlatforms.length > 0 ? (
-                  <p>{chosenPlatforms.length} {chosenPlatforms.length === 1 ? 'dienst geselecteerd' : 'diensten geselecteerd'}</p>
+                  <p>{chosenPlatforms.length} {chosenPlatforms.length === 1 ? 'dienst gekozen' : 'diensten gekozen'}</p>
                 ) : (
                   <p>Kies minimaal één dienst om verder te gaan.</p>
                 )}
@@ -254,7 +255,7 @@ export default function RegisterFlow({
                   aria-describedby="fm-register-username-hint"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  className="fm-register-input min-h-12 w-full rounded-xl border border-sky-200/35 bg-[#133650]/80 px-4 py-3 text-base text-white outline-none transition focus:ring-2 focus:ring-rose-300/25 focus:border-rose-300/60"
+                  className="fm-register-input min-h-12 w-full rounded-xl bg-[#10283e]/70 px-4 py-3 text-base text-white outline-none transition focus:ring-2 focus:ring-rose-300/60"
                 />
                 <span id="fm-register-username-hint" className="block text-xs font-normal leading-relaxed text-sky-100/80">Hiermee vinden vrienden je. Inloggen doe je met je e-mailadres.</span>
               </label>
@@ -267,7 +268,7 @@ export default function RegisterFlow({
                   value={accountEmail}
                   onChange={(e) => setAccountEmail(e.target.value)}
                   placeholder="jij@voorbeeld.nl"
-                  className="fm-register-input min-h-12 w-full rounded-xl border border-sky-200/35 bg-[#133650]/80 px-4 py-3 text-base text-white outline-none transition focus:ring-2 focus:ring-rose-300/25 placeholder:text-sky-100/60 focus:border-rose-300/60"
+                  className="fm-register-input min-h-12 w-full rounded-xl bg-[#10283e]/70 px-4 py-3 text-base text-white outline-none transition placeholder:text-sky-100/60 focus:ring-2 focus:ring-rose-300/60"
                 />
               </label>
               <RegistrationPasswordField label="Wachtwoord" value={accountPassword} onChange={setAccountPassword} hint="Minimaal 8 tekens." />
@@ -293,13 +294,13 @@ export default function RegisterFlow({
 
           {registerStep === 3 && emailSent && (
             <div className="mx-auto max-w-md space-y-4 text-center">
-              <p className="text-5xl" aria-hidden="true">📬</p>
+              <Icon name="mail" className="mx-auto h-12 w-12 text-rose-300" />
               <p className="text-sm leading-relaxed text-sky-100">
                 We hebben een mail gestuurd naar <strong className="text-white">{accountEmail}</strong>. Klik op de link in die mail, dan staan je filmtips meteen klaar.
               </p>
-              <div className="rounded-xl border border-sky-200/25 bg-[#133650]/65 p-4 text-left text-xs leading-relaxed text-sky-100">
-                <p><span aria-hidden="true">📱 </span>Bevestig je gerust op je telefoon. Deze pagina merkt het vanzelf en gaat dan verder met je filmtips.</p>
-                <p className="mt-2"><span aria-hidden="true">🔎 </span>Geen mail gezien? Kijk ook even in je spam of ongewenste e-mail.</p>
+              <div className="rounded-2xl bg-[#10283e]/60 p-4 text-left text-sm leading-relaxed text-sky-100">
+                <p>Bevestig je gerust op je telefoon. Deze pagina merkt het vanzelf en gaat dan verder met je filmtips.</p>
+                <p className="mt-2">Geen mail gezien? Kijk ook even in je spam of ongewenste e-mail.</p>
               </div>
               {onCheckConfirmed && (
                 <button
@@ -316,7 +317,7 @@ export default function RegisterFlow({
         </div>
 
         {!(registerStep === 3 && emailSent) && (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-sky-200/20 pt-4">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 pt-2">
           {registerStep > 1 ? (
             <button onClick={previous} type="button" className="min-h-11 rounded-full px-3 py-2 text-sm font-semibold text-sky-100 transition hover:bg-white/10 hover:text-white">
               &larr; Vorige

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import LibraryBannerArt from './LibraryBannerArt';
+import { choice, choiceBar, chosen, pageTitle, panel, pillButton, primaryButton, selectPill, softButton } from './ui';
 import TrailerTheater from './TrailerTheater';
 import { MovieCard } from './MovieGrid';
 import StreamingLogo from './StreamingLogo';
@@ -44,14 +44,12 @@ type GroupMovie = Movie & { personScores?: Array<{ id: string; score: number }>;
 const MAX_FRIENDS = 3;
 // Zoveel recente cijfers per vriend gebruiken we om de smaak te bepalen.
 const RATINGS_PER_FRIEND = 60;
-const control = 'rounded-full border border-sky-200/25 bg-[#15354f] px-3 py-2 text-xs font-bold text-white focus-visible:outline-2 focus-visible:outline-sky-300';
-const button = 'rounded-full border border-sky-200/25 px-4 py-2 text-sm font-bold text-white transition hover:bg-sky-200/15 disabled:opacity-45';
 const posterGrid = 'grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 sm:gap-x-4';
 const NO_WATCHED_IDS: number[] = [];
 const matchColors = {
-  strong: 'border-emerald-300/40 bg-emerald-950 text-emerald-100',
-  medium: 'border-amber-300/40 bg-amber-950 text-amber-100',
-  low: 'border-rose-300/40 bg-rose-950 text-rose-100',
+  strong: 'bg-emerald-400 text-emerald-950',
+  medium: 'bg-amber-300 text-amber-950',
+  low: 'bg-rose-400 text-rose-950',
 };
 
 // Standard theatrical runtimes for the curated monthly tips, used only
@@ -474,10 +472,9 @@ export default function WatchTogetherPage({
   return (
     <div className="space-y-4 pb-8 text-sky-50">
       {/* Kop: met wie kijk je? */}
-      <section aria-labelledby="samen-kijken-titel" className="relative isolate overflow-hidden rounded-2xl border border-sky-200/20 bg-[#10283e] px-5 py-6 sm:px-8 sm:py-8">
-        <LibraryBannerArt src="/samen-kijken-banner.png" />
-        <h1 id="samen-kijken-titel" className="text-2xl font-black tracking-tight sm:text-4xl">Samen kijken</h1>
-        <p className="mt-1 text-sm text-sky-100/90">
+      <section aria-labelledby="samen-kijken-titel">
+        <h1 id="samen-kijken-titel" className={pageTitle}>Samen kijken</h1>
+        <p className="mt-1 text-sm text-sky-100/85 sm:text-base">
           {!friends.length
             ? 'Voeg een vriend toe via Mijn vrienden om samen films te vinden.'
             : members.length
@@ -486,12 +483,11 @@ export default function WatchTogetherPage({
         </p>
         {friends.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 py-1 pl-1 pr-3 text-sm font-bold backdrop-blur-md">
+            <span className="flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-3 text-sm font-bold">
               <FilmAvatar avatarId={myAvatarId} name={currentUserName} seed={currentUserId || undefined} className="h-8 w-8 text-sm" /> Jij
             </span>
             {members.map((member) => (
-              <span key={member.id} className="flex items-center gap-2 rounded-full border border-white/15 bg-white/10 py-1 pl-1 pr-1.5 text-sm font-bold backdrop-blur-md">
-                <span aria-hidden="true" className="-ml-0.5 text-sky-200/70">+</span>
+              <span key={member.id} className="flex items-center gap-2 rounded-full bg-white/10 py-1 pl-1 pr-1.5 text-sm font-bold">
                 <FilmAvatar avatarId={friendAvatars[member.id]} name={member.name} seed={member.id} className="h-8 w-8 text-sm" />
                 <span className="max-w-32 truncate">{member.name}</span>
                 <button
@@ -509,7 +505,7 @@ export default function WatchTogetherPage({
                 aria-label={members.length ? 'Voeg nog iemand toe' : 'Kies een vriend'}
                 value=""
                 onChange={(event) => { if (event.target.value) changeMembers([...memberIds, event.target.value]); }}
-                className={`rounded-full px-4 py-2.5 text-sm font-bold text-white focus-visible:outline-2 focus-visible:outline-sky-300 ${members.length ? 'border border-dashed border-sky-200/40 bg-[#15354f]/80' : 'bg-rose-500 hover:bg-rose-400'}`}
+                className={members.length ? `${selectPill} min-h-10` : `${primaryButton} min-h-10 [&>option]:bg-[#10283e]`}
               >
                 <option value="">{members.length ? '+ Voeg iemand toe' : '+ Kies een vriend'}</option>
                 {availableFriends.map((friend) => <option key={friend.id} value={friend.id}>{friend.display_name}</option>)}
@@ -520,7 +516,7 @@ export default function WatchTogetherPage({
                 type="button"
                 onClick={pickForUs}
                 disabled={!canPick}
-                className="rounded-full bg-rose-500 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-rose-950/30 transition hover:bg-rose-400 disabled:opacity-45 sm:ml-auto"
+                className={`${primaryButton} min-h-10 sm:ml-auto`}
               >
                 Kies er één voor ons
               </button>
@@ -531,30 +527,30 @@ export default function WatchTogetherPage({
 
       {members.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Filmselectie" className="flex flex-wrap items-center gap-0.5 rounded-full border border-sky-200/20 bg-[#15354f] p-0.5">
+          <div role="group" aria-label="Filmselectie" className={choiceBar}>
             {([
               ['all', 'Voor jullie'],
               ['shared', 'Op jullie watchlists' + (sharedMovies.length ? ' · ' + sharedMovies.length : '')],
               ['top', 'Top 3'],
             ] as const).map(([view, label]) => (
-              <button key={view} type="button" aria-pressed={collection === view} onClick={() => setCollection(view)} className="rounded-full px-3 py-1.5 text-xs font-semibold text-sky-100 transition hover:bg-sky-200/10 aria-pressed:bg-sky-200/20 aria-pressed:text-white">{label}</button>
+              <button key={view} type="button" aria-pressed={collection === view} onClick={() => setCollection(view)} className={`${choice(collection === view)} max-sm:px-3`}>{label}</button>
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
-            <select aria-label="Maximale speelduur" value={maxRuntime} onChange={(event) => setMaxRuntime(event.target.value)} className={control}>
+            <select aria-label="Maximale speelduur" value={maxRuntime} onChange={(event) => setMaxRuntime(event.target.value)} className={selectPill}>
               <option value="">Elke speelduur</option><option value="90">Max. 90 min</option><option value="120">Max. 120 min</option><option value="150">Max. 150 min</option>
             </select>
-            <select aria-label="Genre" value={genre} onChange={(event) => { setGenre(event.target.value); setPage(1); }} className={control}>
+            <select aria-label="Genre" value={genre} onChange={(event) => { setGenre(event.target.value); setPage(1); }} className={selectPill}>
               <option value="">Alle genres</option>
               {['Actie', 'Animatie', 'Avontuur', 'Drama', 'Familie', 'Horror', 'Komedie', 'Misdaad', 'Sciencefiction', 'Thriller'].map((name) => <option key={name}>{name}</option>)}
             </select>
-            {collection !== 'shared' && <button type="button" onClick={() => setPage((value) => value + 2)} disabled={!query || !options} className="rounded-full border border-sky-200/25 px-3 py-2 text-xs font-bold text-white transition hover:bg-sky-200/15 disabled:opacity-45">Andere films ↻</button>}
+            {collection !== 'shared' && <button type="button" onClick={() => setPage((value) => value + 2)} disabled={!query || !options} className={softButton}><Icon name="refresh" className="h-4 w-4" />Andere films</button>}
           </div>
         </div>
       )}
 
       {activeMovie && (
-        <section ref={spotlightRef} tabIndex={-1} aria-labelledby="samen-kijken-film-titel" className="relative isolate scroll-mt-24 overflow-hidden rounded-2xl border border-sky-200/25 bg-[#21445e] p-4 focus:outline-none sm:p-5">
+        <section ref={spotlightRef} tabIndex={-1} aria-labelledby="samen-kijken-film-titel" className={`${panel} relative isolate scroll-mt-24 overflow-hidden p-4 focus:outline-none sm:p-6`}>
           {backdrop && (
             <>
               <Image src={backdrop} alt="" fill unoptimized sizes="100vw" className="-z-20 object-cover object-center sm:object-right" />
@@ -562,7 +558,7 @@ export default function WatchTogetherPage({
             </>
           )}
           <div className="grid grid-cols-[4.75rem_minmax(0,1fr)] items-start gap-x-3 gap-y-3 sm:grid-cols-[minmax(7rem,8rem)_minmax(0,42rem)] sm:gap-x-4">
-            <div className="relative row-span-1 aspect-[2/3] w-full overflow-hidden rounded-xl border border-white/20 bg-[#10283e] sm:row-span-2">
+            <div className="relative row-span-1 aspect-[2/3] w-full overflow-hidden rounded-xl bg-[#10283e] sm:row-span-2">
               {poster && <Image src={poster} alt="" fill unoptimized sizes="(min-width: 640px) 128px, 76px" className="object-cover" />}
             </div>
             <div className="min-w-0 space-y-2">
@@ -572,8 +568,8 @@ export default function WatchTogetherPage({
                 {[activeMovie.release_date?.slice(0, 4), (details?.genres?.length ? details.genres : activeMovie.genres)?.slice(0, 2).join(', '), runtime, formatFilmLanguage(details?.original_language ?? activeMovie.original_language)].filter(Boolean).join(' · ')}
               </p>
               <div className="flex flex-wrap items-center gap-2">
-                {activeMovie.match_percentage !== undefined && <span className={'rounded-full border px-2.5 py-1 text-xs font-bold ' + matchColors[getMatchColorBand(activeMovie.match_percentage)]}>{activeMovie.match_percentage}% groepsmatch</span>}
-                {rating && <span className="rounded-lg bg-[#10283e] px-2 py-1 text-xs font-bold"><span className="rounded bg-[#f5c518] px-1 text-slate-950">IMDb</span> {rating}</span>}
+                {activeMovie.match_percentage !== undefined && <span className={'rounded-full px-2.5 py-1 text-xs font-extrabold ' + matchColors[getMatchColorBand(activeMovie.match_percentage)]}>{activeMovie.match_percentage}% groepsmatch</span>}
+                {rating && <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold"><span className="rounded bg-[#f5c518] px-1 text-slate-950">IMDb</span> {String(rating).replace('.', ',')}</span>}
                 {activeMovie.providers?.map((provider) => (
                   <StreamingLogo key={provider.provider_id} name={provider.provider_name} logoPath={provider.logo_path} className="h-6 w-6 rounded" />
                 ))}
@@ -588,9 +584,9 @@ export default function WatchTogetherPage({
                 {!!credits?.length && <span><strong>Cast</strong> {credits.slice(0, 5).join(', ')}</span>}
               </p>}
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => openCinemaTrailer(activeMovie.id)} disabled={trailerLoading} className="rounded-full bg-rose-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-rose-500 disabled:opacity-45">{trailerLoading ? 'Trailer laden…' : '▶ Bekijk trailer'}</button>
-                {pickedForUs && <button type="button" onClick={pickForUs} className={button}>Nog een keer</button>}
-                <button type="button" onClick={() => onToggleWatchlist(activeMovie)} className={button}>{myWatchlist.some((movie) => movie.id === activeMovie.id) ? '✓ In watchlist' : '+ Watchlist'}</button>
+                <button type="button" onClick={() => openCinemaTrailer(activeMovie.id)} disabled={trailerLoading} className={primaryButton}>{trailerLoading ? 'Trailer laden…' : '▶ Bekijk trailer'}</button>
+                {pickedForUs && <button type="button" onClick={pickForUs} className={softButton}>Nog een keer</button>}
+                <button type="button" onClick={() => onToggleWatchlist(activeMovie)} aria-pressed={watchlistIds.includes(activeMovie.id)} className={watchlistIds.includes(activeMovie.id) ? `${pillButton} ${chosen}` : softButton}><Icon name="bookmark" filled={watchlistIds.includes(activeMovie.id)} className="h-4 w-4" />Watchlist</button>
                 <button type="button" onClick={() => onSelectMovieSpotlight(activeMovie.id)} className="px-2 py-2 text-sm font-semibold text-sky-100 hover:underline">Open in FilmMatch</button>
                 <button type="button" onClick={closeFilm} className="px-2 py-2 text-sm font-semibold text-sky-100 hover:underline">Terug naar films</button>
               </div>
@@ -637,7 +633,7 @@ export default function WatchTogetherPage({
             ) : currentCheck?.allowedIds === null ? (
               <div className="flex flex-wrap items-center gap-2 text-sm text-sky-100/85">
                 <p role="status">{currentCheck.permissionDenied ? 'Dit werkt alleen als jullie elkaars vrienden zijn.' : 'We konden niet controleren welke films jullie al hebben gezien.'}</p>
-                {!currentCheck.permissionDenied && <button type="button" onClick={() => setCheckAttempt((value) => value + 1)} className={button}>Opnieuw proberen</button>}
+                {!currentCheck.permissionDenied && <button type="button" onClick={() => setCheckAttempt((value) => value + 1)} className={softButton}>Opnieuw proberen</button>}
               </div>
             ) : (!visibleMovies.length || (collection !== 'shared' && options?.movies === null)) && (
               <p role="status" className="text-sm text-sky-100/85">

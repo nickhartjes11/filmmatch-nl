@@ -34,10 +34,10 @@ export default function AvatarChoice({ name, value, onChange }: AvatarChoiceProp
               aria-label={avatar.label}
               title={avatar.label}
               onClick={() => onChange(active ? null : avatar.id)}
-              className={`relative snap-start rounded-full transition ${active ? 'ring-[3px] ring-rose-400' : 'hover:scale-105'}`}
+              className={`relative snap-start rounded-full transition ${active ? 'ring-[3px] ring-white' : 'hover:scale-105'}`}
             >
               <FilmAvatar avatarId={avatar.id} name={avatar.label} className="h-14 w-14 sm:h-12 sm:w-12" />
-              {active && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-rose-500 text-[11px] font-black text-white">✓</span>}
+              {active && <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-white text-[11px] font-black text-[#173553]">✓</span>}
             </button>
           );
         })}

@@ -173,7 +173,7 @@ export default function AuthPage({
             <svg viewBox="0 0 140 14" className="mx-auto mt-2 h-3 w-28 text-rose-400" fill="none" aria-hidden="true"><path d="M4 10Q70-4 136 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /></svg>
           </header>
 
-          <section aria-labelledby="fm-login-title" className="fm-auth-card w-full max-w-[440px] rounded-[24px] border border-sky-200/25 bg-[#244d6d]/75 p-5 shadow-[0_20px_70px_rgba(5,24,42,.3)] backdrop-blur-md sm:p-8">
+          <section aria-labelledby="fm-login-title" className="fm-auth-card w-full max-w-[440px] rounded-[1.75rem] bg-[#1b4163]/85 p-5 shadow-[0_20px_70px_rgba(5,24,42,.3)] backdrop-blur-md sm:p-8">
             {resetMode ? (
               <div>
                 <div className="mb-6 text-center">
@@ -181,19 +181,19 @@ export default function AuthPage({
                   <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-sky-100">Vul je e-mailadres in. Je krijgt een link om een nieuw wachtwoord in te stellen.</p>
                 </div>
                 {resetSent ? (
-                  <p role="status" className="rounded-xl border border-emerald-200/30 bg-emerald-950/45 px-3 py-3 text-sm leading-relaxed text-emerald-100">
+                  <p role="status" className="rounded-2xl bg-emerald-950/55 px-3 py-3 text-sm leading-relaxed text-emerald-100">
                     Als er een account bij <strong>{resetEmail.trim()}</strong> hoort, staat er binnen een paar minuten een e-mail in je inbox. Kijk ook even in je spam.
                   </p>
                 ) : (
                   <form onSubmit={handlePasswordReset} aria-busy={resetLoading} className="space-y-4">
-                    {resetError && <p role="alert" className="rounded-xl border border-rose-200/35 bg-rose-950/50 px-3 py-2.5 text-sm text-rose-100">{resetError}</p>}
+                    {resetError && <p role="alert" className="rounded-2xl bg-rose-950/60 px-3 py-2.5 text-sm text-rose-100">{resetError}</p>}
                     <div>
                       <label htmlFor={resetEmailId} className="sr-only">E-mailadres</label>
                       <div className="relative">
                         <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sky-100/80"><AuthFieldIcon kind="email" /></span>
                         <input id={resetEmailId} type="email" name="email" autoComplete="email" required value={resetEmail}
                           onChange={(event) => setResetEmail(event.target.value)} placeholder="E-mailadres"
-                          className="fm-auth-input min-h-12 w-full rounded-xl border border-sky-200/35 bg-[#133650]/80 py-3 pl-11 pr-4 text-base text-white shadow-inner outline-none transition placeholder:text-sky-100/70 focus:border-rose-300 focus:ring-2 focus:ring-rose-300/25" />
+                          className="fm-auth-input min-h-12 w-full rounded-xl bg-[#10283e]/70 py-3 pl-11 pr-4 text-base text-white outline-none transition placeholder:text-sky-100/70 focus:ring-2 focus:ring-rose-300/60" />
                       </div>
                     </div>
                     <button type="submit" disabled={resetLoading}
@@ -215,8 +215,8 @@ export default function AuthPage({
               <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-sky-100">Log in en ontdek welke film bij je past.</p>
             </div>
 
-            {authError && <p role="alert" className="mb-4 rounded-xl border border-rose-200/35 bg-rose-950/50 px-3 py-2.5 text-sm text-rose-100">{authError}</p>}
-            {authNotice && <p role="status" className="mb-4 rounded-xl border border-emerald-200/30 bg-emerald-950/45 px-3 py-2.5 text-sm text-emerald-100">{authNotice}</p>}
+            {authError && <p role="alert" className="mb-4 rounded-2xl bg-rose-950/60 px-3 py-2.5 text-sm text-rose-100">{authError}</p>}
+            {authNotice && <p role="status" className="mb-4 rounded-2xl bg-emerald-950/55 px-3 py-2.5 text-sm text-emerald-100">{authNotice}</p>}
 
             <form onSubmit={onSignIn} aria-busy={authLoading} className="space-y-4">
               <div>
@@ -225,7 +225,7 @@ export default function AuthPage({
                   <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sky-100/80"><AuthFieldIcon kind="email" /></span>
                   <input id={emailId} type="email" name="email" autoComplete="email" required value={loginEmail}
                     onChange={(event) => onLoginEmailChange(event.target.value)} placeholder="E-mailadres"
-                    className="fm-auth-input min-h-12 w-full rounded-xl border border-sky-200/35 bg-[#133650]/80 py-3 pl-11 pr-4 text-base text-white shadow-inner outline-none transition placeholder:text-sky-100/70 focus:border-rose-300 focus:ring-2 focus:ring-rose-300/25" />
+                    className="fm-auth-input min-h-12 w-full rounded-xl bg-[#10283e]/70 py-3 pl-11 pr-4 text-base text-white outline-none transition placeholder:text-sky-100/70 focus:ring-2 focus:ring-rose-300/60" />
                 </div>
               </div>
               <div>
@@ -234,7 +234,7 @@ export default function AuthPage({
                   <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sky-100/80"><AuthFieldIcon kind="lock" /></span>
                   <input id={passwordId} type={showLoginPassword ? 'text' : 'password'} name="password" autoComplete="current-password" required value={loginPassword}
                     onChange={(event) => onLoginPasswordChange(event.target.value)} placeholder="Wachtwoord"
-                    className="fm-auth-input min-h-12 w-full rounded-xl border border-sky-200/35 bg-[#133650]/80 py-3 pl-11 pr-12 text-base text-white shadow-inner outline-none transition placeholder:text-sky-100/70 focus:border-rose-300 focus:ring-2 focus:ring-rose-300/25" />
+                    className="fm-auth-input min-h-12 w-full rounded-xl bg-[#10283e]/70 py-3 pl-11 pr-12 text-base text-white outline-none transition placeholder:text-sky-100/70 focus:ring-2 focus:ring-rose-300/60" />
                   <button type="button" onClick={() => setShowLoginPassword((visible) => !visible)} aria-label={showLoginPassword ? 'Wachtwoord verbergen' : 'Wachtwoord tonen'} aria-pressed={showLoginPassword} aria-controls={passwordId}
                     className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-sky-100/80 transition hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-rose-300">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true">
@@ -258,17 +258,17 @@ export default function AuthPage({
 
             <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-xs sm:text-sm">
               <span className="text-sky-100">Nog geen account?</span>
-              <button type="button" onClick={onOpenRegister} className="min-h-11 rounded-full border border-sky-200/60 px-4 py-2 text-xs font-semibold text-white transition hover:border-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300">Account aanmaken</button>
+              <button type="button" onClick={onOpenRegister} className="min-h-11 rounded-full bg-white/10 px-4 py-2 text-sm font-bold text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300">Account aanmaken</button>
             </div>
 
             {!supabaseConfigured && <p role="status" className="mt-4 text-center text-xs leading-relaxed text-amber-100">Inloggen is tijdelijk niet beschikbaar. Probeer het later opnieuw.</p>}
 
             <aside className="mt-6" aria-label="Streamingdiensten">
-              <div className="mb-4 flex items-center gap-3" aria-hidden="true"><span className="h-px flex-1 bg-sky-200/25" /><span className="text-[10px] font-semibold uppercase tracking-[0.15em] text-sky-100">Werkt met</span><span className="h-px flex-1 bg-sky-200/25" /></div>
+              <p className="mb-3 text-center text-sm font-semibold text-sky-100" aria-hidden="true">Werkt met</p>
               <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
                 {platforms.map((platform) => (
                   <span key={platform.name} title={platform.name}>
-                    <StreamingLogo name={platform.name} logoPath={platform.logo_path} mark={platform.mark} color={platform.color} className="h-7 w-7 rounded-md" />
+                    <StreamingLogo name={platform.name} logoPath={platform.logo_path} mark={platform.mark} color={platform.color} className="h-8 w-8 rounded-full" />
                   </span>
                 ))}
               </div>

@@ -1,7 +1,5 @@
 'use client';
 
-import LibraryBannerArt from './LibraryBannerArt';
-
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import HeroSpotlight from './HeroSpotlight';
 import FilmAvatar from './FilmAvatar';
@@ -16,6 +14,7 @@ import {
 import { avatarGradient, formatRating, useFriendRatings, useMovieMetadata, useMovieMetadataState } from '../lib/friends/useFriendData';
 import { buildStamps, countEarned, passportRank } from '../lib/filmmatch/stamps';
 import Icon, { type IconName } from './Icon';
+import { chosen, pageTitle, panel, pillButton, primaryButton, ratingColors, sectionTitle, softButton } from './ui';
 import { MovieCard } from './MovieGrid';
 import ReactButton from './ReactButton';
 import type { FriendActivityItem, Movie } from './types';
@@ -73,11 +72,6 @@ const POST_FILMS = 10;
 const NEWS_DAYS = 7;
 const NEWS_RING = 'ring-[3px] ring-rose-400 ring-offset-[3px] ring-offset-[#1a3d5c]';
 
-const pillButton = 'inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold transition disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300';
-const softButton = `${pillButton} bg-white/10 text-white hover:bg-white/20`;
-const primaryButton = `${pillButton} bg-rose-500 text-white shadow-[0_10px_24px_-10px_rgba(244,63,94,.8)] hover:bg-rose-400`;
-const panel = 'rounded-[1.75rem] bg-[#1b4163]/70 shadow-[0_20px_40px_-24px_rgba(0,0,0,.6)]';
-
 type FriendRequest = { person_id: string; display_name: string; incoming: boolean };
 
 const STEPS: Array<{ icon: IconName; title: string; text: string }> = [
@@ -125,14 +119,6 @@ function Poster({ movie }: { movie: Movie }) {
 
 const firstName = (name: string) => name.split(/\s+/)[0];
 
-function ratingColors(rating: number) {
-  if (rating < 5.5) return 'bg-rose-500 text-white';
-  // Een 9,5 of 10 is een echte topper en valt daarom extra op.
-  if (rating >= 9.5) return 'bg-emerald-700 text-white';
-  if (rating >= 8) return 'bg-emerald-400 text-emerald-950';
-  return 'bg-amber-300 text-amber-950';
-}
-
 // Ronde meter voor de smaakmatch.
 function MatchRing({ value, size = 'md' }: { value: number | null; size?: 'md' | 'lg' }) {
   const dimension = size === 'lg' ? 'h-20 w-20' : 'h-14 w-14';
@@ -154,7 +140,7 @@ function SectionTitle({ title, subtitle, children }: { title: string; subtitle?:
   return (
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <div className="min-w-0">
-        <h2 className="text-xl font-extrabold tracking-[-0.025em] text-white md:text-2xl">{title}</h2>
+        <h2 className={sectionTitle}>{title}</h2>
         {subtitle && <p className="mt-0.5 text-sm text-sky-100/75">{subtitle}</p>}
       </div>
       {children}
@@ -739,7 +725,7 @@ export default function FriendActivityPage({
 
   const friendSidebar = (
     <aside aria-label="Jouw vrienden" className="hidden space-y-3 lg:block">
-      <h2 className="text-xl font-extrabold tracking-[-0.025em] text-white">Jouw vrienden</h2>
+      <h2 className={sectionTitle}>Jouw vrienden</h2>
       {friendSearch}
       <ul className="-mx-2 max-h-[max(16rem,calc(100vh-24rem))] space-y-1 overflow-y-auto overscroll-y-contain py-1 [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin]">
         {foundFriends.map((friend) => {
@@ -841,8 +827,8 @@ export default function FriendActivityPage({
           {otherRaters(post.friendId, movieId)}
           <div className="mt-auto flex flex-wrap gap-1.5 pt-3.5 sm:gap-2">
             {!seen && (
-              <button type="button" onClick={() => onToggleWatchlist(movie)} aria-pressed={onWatchlist} aria-label={`${movie.title} op je watchlist`} className={`${onWatchlist ? 'bg-emerald-400/20 text-emerald-100 hover:bg-emerald-400/30' : 'bg-rose-500 text-white hover:bg-rose-400'} ${pillButton} min-h-10 max-sm:px-2.5 max-sm:text-[0.8125rem]`}>
-                {onWatchlist ? '✓ Watchlist' : '+ Watchlist'}
+              <button type="button" onClick={() => onToggleWatchlist(movie)} aria-pressed={onWatchlist} aria-label={`${movie.title} op je watchlist`} className={`${onWatchlist ? chosen : 'bg-rose-500 text-white hover:bg-rose-400'} ${pillButton} min-h-10 max-sm:px-2.5 max-sm:text-[0.8125rem]`}>
+                <Icon name="bookmark" filled={onWatchlist} className="h-4 w-4" />Watchlist
               </button>
             )}
             {onOpenChat && <div>{reactButton(post.friendId, movie)}</div>}
@@ -884,7 +870,7 @@ export default function FriendActivityPage({
   const timeline = (
     <section aria-labelledby="tijdlijn-titel" className="min-w-0 space-y-3.5">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="tijdlijn-titel" className="text-xl font-extrabold tracking-[-0.025em] text-white">Laatst beoordeeld</h2>
+        <h2 id="tijdlijn-titel" className={sectionTitle}>Laatst beoordeeld</h2>
         <button
           type="button"
           onClick={() => { setOnlyUnseen((current) => !current); setFeedLimit(FEED_PAGE); }}
@@ -937,10 +923,9 @@ export default function FriendActivityPage({
       <div className="space-y-6 pb-6 text-sky-50">
         {spotlight}
         {!spotlightMovie && (
-          <header className="relative isolate flex min-h-24 flex-col justify-center overflow-hidden rounded-[2rem] bg-[#10283e] px-5 py-4 sm:min-h-28 sm:px-8">
-            <LibraryBannerArt src="/friends-cinema.png" />
-            <h1 className="text-3xl font-black tracking-[-0.035em] sm:text-4xl">Vrienden</h1>
-            <p className="mt-1 text-sm text-sky-100">Welke films je vrienden onlangs beoordeelden en welk cijfer ze gaven.</p>
+          <header>
+            <h1 className={pageTitle}>Vrienden</h1>
+            <p className="mt-1 text-sm text-sky-100/85 sm:text-base">Welke films je vrienden onlangs beoordeelden en welk cijfer ze gaven.</p>
           </header>
         )}
         {timeline}
@@ -952,7 +937,7 @@ export default function FriendActivityPage({
     <div className="space-y-6 pb-6 text-sky-50">
       {!activeFriend && (
         <header className="flex items-center justify-between gap-4">
-          <h1 className="text-[1.75rem] font-black tracking-[-0.035em] text-white sm:text-4xl">Vrienden</h1>
+          <h1 className={pageTitle}>Vrienden</h1>
           <button type="button" onClick={() => setAddOpen(true)} className={softButton}>
             <span aria-hidden="true" className="text-base leading-none">+</span> Vriend toevoegen
           </button>
@@ -964,11 +949,11 @@ export default function FriendActivityPage({
       {friends.length === 0 ? (
         <section aria-labelledby="stappen-titel" className={`${panel} space-y-5 p-6`}>
           <div id="stappen-titel"><SectionTitle title="Zo werkt FilmMatch met vrienden" /></div>
-          <ol className="grid gap-3 sm:grid-cols-3">
+          <ol className="grid gap-6 sm:grid-cols-3">
             {STEPS.map((step, index) => (
-              <li key={step.title} className="rounded-[1.5rem] bg-[#10283e]/60 p-5">
+              <li key={step.title}>
                 <Icon name={step.icon} className="h-8 w-8 text-rose-300" />
-                <p className="mt-3 text-xs font-bold uppercase tracking-[0.12em] text-rose-300">Stap {index + 1}</p>
+                <p className="mt-3 text-sm font-semibold text-rose-300">Stap {index + 1}</p>
                 <h3 className="mt-0.5 font-bold text-white">{step.title}</h3>
                 <p className="mt-1 text-sm leading-relaxed text-sky-50/85">{step.text}</p>
               </li>

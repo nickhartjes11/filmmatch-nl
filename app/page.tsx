@@ -1412,7 +1412,7 @@ function FilmMatchApp() {
       <div className="flex-1 flex flex-col min-w-0">
         <main className="dashboard-content flex-1 space-y-6 overflow-y-auto p-4 pb-24 md:p-8">
           {showWelcome && (
-            <div role="status" className="flex items-start gap-3 rounded-2xl border border-emerald-300/30 bg-gradient-to-r from-emerald-500/15 to-sky-500/10 px-4 py-3 text-sm text-sky-50">
+            <div role="status" className="flex items-start gap-3 rounded-[1.75rem] bg-white/10 px-5 py-4 text-sm text-sky-50">
               <span aria-hidden="true" className="text-2xl leading-none">🎉</span>
               <p className="flex-1 leading-relaxed">
                 <strong className="text-white">Welkom bij FilmMatch!</strong> Het percentage op elke poster is je matchscore: hoe hoger, hoe beter de film bij je past.
@@ -1563,8 +1563,8 @@ function FilmMatchApp() {
             />
           ) : (
             <>
-              {authError && <p role="alert" className="rounded-lg border border-rose-300/20 bg-rose-300/10 px-3 py-2 text-xs text-rose-100">{authError}</p>}
-              {movieLoadError && <p role="alert" className="rounded-lg border border-rose-300/20 bg-rose-300/10 px-3 py-2 text-xs text-rose-100">{movieLoadError}</p>}
+              {authError && <p role="alert" className="rounded-2xl bg-rose-500/20 px-4 py-2.5 text-sm text-rose-100">{authError}</p>}
+              {movieLoadError && <p role="alert" className="rounded-2xl bg-rose-500/20 px-4 py-2.5 text-sm text-rose-100">{movieLoadError}</p>}
 
               {selectedPerson && <PersonHeader person={selectedPerson} />}
 
@@ -1608,8 +1608,8 @@ function FilmMatchApp() {
 
                   <div className="min-w-0 space-y-4">
                   {libraryView === 'discover' && searchQuery.trim() && searchSuggestion && searchSuggestion.query === movieQuery && (
-                    <p role="status" className="rounded-xl border border-sky-200/20 bg-[#17354f] px-4 py-2.5 text-sm text-sky-100">
-                      <span aria-hidden="true">🔎 </span>Niets gevonden voor <strong className="text-white">“{searchSuggestion.query}”</strong>. Bedoelde je <strong className="text-white">{searchSuggestion.title}</strong>? Dit lijkt er het meest op:
+                    <p role="status" className="rounded-2xl bg-white/10 px-4 py-2.5 text-sm text-sky-100">
+                      Niets gevonden voor <strong className="text-white">“{searchSuggestion.query}”</strong>. Bedoelde je <strong className="text-white">{searchSuggestion.title}</strong>? Dit lijkt er het meest op:
                     </p>
                   )}
                   <MovieGrid
@@ -1663,7 +1663,7 @@ function FilmMatchApp() {
             </>
           )}
           {/* Bronvermelding (TMDB, JustWatch, IMDb) ook onderaan de site zelf. */}
-          <SiteFooter className="mt-10 border-t border-sky-200/10 pt-6" />
+          <SiteFooter className="mt-10 pt-6" />
         </main>
       </div>
 

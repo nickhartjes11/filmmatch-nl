@@ -6,6 +6,7 @@ import FilmAvatar from './FilmAvatar';
 import Icon from './Icon';
 import type { Movie } from './types';
 import { formatClock, formatDay, groupReactions, MAX_MESSAGE_LENGTH, withMyReaction, type ChatMessage, type MessageReaction, type ReactionId } from '../lib/chat/chat';
+import { chosen, ratingColors } from './ui';
 import { formatRating, useMovieMetadata } from '../lib/friends/useFriendData';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 
@@ -33,12 +34,8 @@ interface ChatDialogProps {
 
 interface PendingMessage { key: number; body: string }
 
-function ratingColors(rating: number) {
-  if (rating < 5.5) return 'bg-rose-500 text-white';
-  return rating >= 8 ? 'bg-emerald-400 text-emerald-950' : 'bg-amber-300 text-amber-950';
-}
-
-const chip = 'inline-flex min-h-10 items-center gap-1.5 rounded-full border border-sky-100/25 px-3.5 text-[0.8125rem] font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-60';
+const chip = 'inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 disabled:opacity-60';
+const softChip = `${chip} bg-white/10 text-white hover:bg-white/20`;
 const roundButton = 'flex h-10 w-10 items-center justify-center rounded-full bg-[#0b1d30]/70 text-white transition hover:bg-[#0b1d30] focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300';
 
 // Privégesprek met één vriend over één film. Op een telefoon vult het het hele scherm.
@@ -346,18 +343,18 @@ export default function ChatDialog({
           {blocked ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#10283e] px-4 py-3 text-sm">
               <span>Je hebt {friend.name} geblokkeerd.</span>
-              <button type="button" className={chip} onClick={() => void change('fm_set_blocked', { p_person: friend.id, p_blocked: false })}>Opheffen</button>
+              <button type="button" className={softChip} onClick={() => void change('fm_set_blocked', { p_person: friend.id, p_blocked: false })}>Opheffen</button>
             </div>
           ) : (
             <>
               {empty && friendRating !== null ? (
                 <div className="flex flex-wrap gap-2">
-                  {QUICK_REPLIES.map((reply) => <button key={reply} type="button" className={chip} onClick={() => void send(reply)}>{reply}</button>)}
+                  {QUICK_REPLIES.map((reply) => <button key={reply} type="button" className={softChip} onClick={() => void send(reply)}>{reply}</button>)}
                 </div>
               ) : movie && !watched && myRating === null && (
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" aria-pressed={onWatchlist} className={`${chip} ${onWatchlist ? 'border-transparent bg-amber-300/15 text-amber-200' : ''}`} onClick={() => onToggleWatchlist(movie)}><Icon name="bookmark" className="h-4 w-4" />{onWatchlist ? 'Op je watchlist' : 'Op watchlist'}</button>
-                  <button type="button" className={chip} onClick={() => onRate(movie)}><Icon name="eye" className="h-4 w-4" />Al gezien</button>
+                  <button type="button" aria-pressed={onWatchlist} className={onWatchlist ? `${chip} ${chosen}` : softChip} onClick={() => onToggleWatchlist(movie)}><Icon name="bookmark" filled={onWatchlist} className="h-4 w-4" />{onWatchlist ? 'Op je watchlist' : 'Op watchlist'}</button>
+                  <button type="button" className={softChip} onClick={() => onRate(movie)}><Icon name="eye" className="h-4 w-4" />Al gezien</button>
                 </div>
               )}
               <form onSubmit={submit} className="flex items-end gap-2 rounded-[1.6rem] bg-[#10283e] p-1.5 pl-4 focus-within:ring-2 focus-within:ring-sky-300/70">

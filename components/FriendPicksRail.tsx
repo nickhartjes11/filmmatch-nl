@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { MovieCard } from './MovieGrid';
+import { sectionTitle } from './ui';
 import type { Movie } from './types';
 import { buildFriendPicks } from '../lib/friends/friendInsights';
 import { useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
@@ -89,13 +90,13 @@ export default function FriendPicksRail({
     <section className="space-y-3" aria-label="Favorieten van je vrienden">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <h2 className="text-lg font-semibold tracking-tight text-slate-100 md:text-xl">
+          <h2 className={sectionTitle}>
             Favorieten van je vrienden
           </h2>
         </div>
         <div className="hidden shrink-0 gap-2 md:flex">
-          <button type="button" onClick={() => scrollRail(-1)} aria-label="Vorige films: Favorieten van je vrienden" className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/15 bg-[#2c5779] text-sm text-blue-100 transition hover:border-blue-400/50 hover:bg-blue-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">←</button>
-          <button type="button" onClick={() => scrollRail(1)} aria-label="Volgende films: Favorieten van je vrienden" className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-200/15 bg-[#2c5779] text-sm text-blue-100 transition hover:border-blue-400/50 hover:bg-blue-500/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">→</button>
+          <button type="button" onClick={() => scrollRail(-1)} aria-label="Vorige films: Favorieten van je vrienden" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[.07] text-sm text-sky-50 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">←</button>
+          <button type="button" onClick={() => scrollRail(1)} aria-label="Volgende films: Favorieten van je vrienden" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/[.07] text-sm text-sky-50 transition hover:bg-white/15 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">→</button>
         </div>
       </div>
       <div
@@ -106,7 +107,7 @@ export default function FriendPicksRail({
         tabIndex={0}
         role="region"
         aria-label="Filmrij: Favorieten van je vrienden"
-        className="flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain px-1 pb-4 pt-2 max-sm:-mx-4 max-sm:scroll-px-4 max-sm:px-4 sm:gap-4 [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin]"
+        className="flex snap-x snap-proximity gap-3 overflow-x-auto overscroll-x-contain -mx-1 px-1 pb-4 pt-2 max-sm:-mx-4 max-sm:scroll-px-4 max-sm:px-4 sm:scroll-px-1 sm:gap-4 [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin]"
       >
         {items.map(({ movie }) => (
           <MovieCard

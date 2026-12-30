@@ -97,19 +97,19 @@ export default function LandingView({ platforms, onOpenRegister, onOpenLogin }: 
               <a
                 href="/inloggen"
                 onClick={(event) => openInApp(event, onOpenLogin)}
-                className="flex min-h-12 w-full items-center justify-center rounded-full border border-sky-200/60 px-6 text-sm font-semibold text-white transition hover:border-white hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300 sm:w-auto"
+                className="flex min-h-12 w-full items-center justify-center rounded-full bg-white/15 px-6 text-sm font-bold text-white backdrop-blur-sm transition hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300 sm:w-auto"
               >
                 Ik heb al een account
               </a>
             </div>
 
             <div className="mt-8">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.15em] text-sky-100">Werkt met</p>
+              <p className="mb-3 text-sm font-semibold text-sky-100">Werkt met</p>
               <ul className="flex flex-wrap items-center justify-center gap-2 lg:justify-start">
                 {platforms.map((platform) => (
                   <li
                     key={platform.name}
-                    className="flex items-center gap-2 rounded-full border border-sky-200/25 bg-[#133650]/70 py-1.5 pl-1.5 pr-3 text-sm text-sky-50 backdrop-blur-sm"
+                    className="flex items-center gap-2 rounded-full bg-[#10283e]/70 py-1.5 pl-1.5 pr-3 text-sm text-sky-50 backdrop-blur-sm"
                   >
                     <StreamingLogo name={platform.name} logoPath={platform.logo_path} mark={platform.mark} color={platform.color} className="h-6 w-6 rounded-full" />
                     <span>{platform.name}</span>
@@ -121,8 +121,8 @@ export default function LandingView({ platforms, onOpenRegister, onOpenLogin }: 
 
           {/* Voorbeeld van een aanbeveling */}
           <div className="mx-auto w-full max-w-md">
-            <figure className="relative rounded-[24px] border border-sky-200/25 bg-[#244d6d]/75 p-4 shadow-[0_20px_70px_rgba(5,24,42,.35)] backdrop-blur-md sm:p-5">
-              <span className="absolute -top-3 left-5 rounded-full bg-sky-100 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#173553]">
+            <figure className="relative rounded-[1.75rem] bg-[#1b4163]/85 p-4 shadow-[0_20px_70px_rgba(5,24,42,.35)] backdrop-blur-md sm:p-5">
+              <span className="absolute -top-3 left-5 rounded-full bg-[#f1f5f9] px-3 py-1 text-xs font-bold text-[#173553]">
                 Voorbeeld
               </span>
               <div className="flex gap-4">
@@ -136,12 +136,12 @@ export default function LandingView({ platforms, onOpenRegister, onOpenLogin }: 
                   />
                 </div>
                 <div className="min-w-0 pt-1">
-                  <span className="inline-block rounded-md bg-rose-500 px-2 py-1 text-xs font-extrabold text-white">98% match</span>
+                  <span className="inline-block rounded-full bg-emerald-400 px-2.5 py-1 text-xs font-extrabold text-emerald-950">98% match</span>
                   <h2 className="mt-2 text-2xl font-black leading-tight text-white">Interstellar</h2>
                   <p className="mt-1 text-sm text-sky-100">2014 · Sciencefiction · 2u 49m</p>
                   <p className="mt-2 flex items-center gap-1.5 text-sm">
                     <span className="rounded-sm bg-[#f5c518] px-1 text-[10px] font-black text-black">IMDb</span>
-                    <span className="font-bold text-white">8.7</span>
+                    <span className="font-bold text-white">8,7</span>
                   </p>
                 </div>
               </div>
@@ -150,12 +150,12 @@ export default function LandingView({ platforms, onOpenRegister, onOpenLogin }: 
         </section>
 
         <section aria-labelledby="hoe-werkt-het" className="py-8">
-          <h2 id="hoe-werkt-het" className="text-center text-2xl font-black tracking-tight text-white sm:text-3xl">
+          <h2 id="hoe-werkt-het" className="text-center text-2xl font-black tracking-[-0.035em] text-white sm:text-3xl">
             Zo werkt het
           </h2>
           <ol className="mt-8 grid gap-4 md:grid-cols-3">
             {STEPS.map((step, index) => (
-              <li key={step.title} className="rounded-[20px] border border-sky-200/25 bg-[#244d6d]/70 p-5 backdrop-blur-md">
+              <li key={step.title} className="rounded-[1.75rem] bg-[#1b4163]/80 p-6 backdrop-blur-md">
                 <span className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-500 text-sm font-black text-white" aria-hidden="true">
                   {index + 1}
                 </span>

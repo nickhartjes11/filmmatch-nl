@@ -20,6 +20,13 @@ const PATHS = {
   dots: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth="3" />,
   lock: <><rect x="5.5" y="10.5" width="13" height="9" rx="2" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></>,
   mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4.5 7.5 7.5 5.5 7.5-5.5" /></>,
+  down: <path d="m6 9.5 6 6 6-6" />,
+  close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,
+  check: <path d="M19.5 6.5 9.5 17l-5-5" />,
+  edit: <><path d="M4.5 19.5 5.6 15 15.8 4.8a1.9 1.9 0 0 1 2.7 0l.7.7a1.9 1.9 0 0 1 0 2.7L9 18.4z" /><path d="m14 6.6 3.4 3.4" /></>,
+  star: <path d="m12 4 2.5 5.1 5.6.8-4 4 .9 5.6-5-2.6-5 2.6.9-5.6-4-4 5.6-.8z" />,
+  trend: <><path d="m4 16.5 5.5-5.5 3.5 3.5 7-7" /><path d="M15 7.5h5v5" /></>,
+  phone: <><rect x="7" y="3.5" width="10" height="17" rx="2.2" /><path d="M11 17.5h2" /></>,
 } as const;
 
 export type IconName = keyof typeof PATHS;

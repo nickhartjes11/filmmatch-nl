@@ -82,10 +82,10 @@ export default function NotificationPrompt({ request, userId, topic = 'watchlist
   return (
     <section
       aria-labelledby="notification-prompt-title"
-      className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[45] mx-auto max-w-sm rounded-3xl border border-sky-200/25 bg-[#1b3b56] p-4 text-sky-50 shadow-2xl md:inset-x-auto md:bottom-6 md:right-6"
+      className="fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[45] mx-auto max-w-sm rounded-[1.75rem] bg-[#1d4263] p-4 ring-1 ring-white/10 text-sky-50 shadow-2xl md:inset-x-auto md:bottom-6 md:right-6"
     >
       <div role="status" className="flex items-start gap-3">
-        <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#102d46] text-rose-300"><Icon name="bell" className="h-5 w-5" /></span>
+        <Icon name="bell" className="mt-0.5 h-6 w-6 text-rose-300" />
         <div className="min-w-0 flex-1">
           <h2 id="notification-prompt-title" className="text-base font-black tracking-tight text-white">{title}</h2>
           <p className="mt-0.5 text-sm leading-snug text-sky-100/85">{text[phase]}</p>
@@ -98,7 +98,7 @@ export default function NotificationPrompt({ request, userId, topic = 'watchlist
               {phase === 'needs-install' ? 'Zo werkt het' : phase === 'error' ? 'Opnieuw' : 'Ja, graag'}
             </button>
           )}
-          <button type="button" disabled={busy} onClick={dismiss} className="min-h-11 flex-1 rounded-full border border-sky-200/25 px-4 text-sm font-bold text-sky-50 transition hover:bg-sky-200/15 disabled:opacity-60">
+          <button type="button" disabled={busy} onClick={dismiss} className="min-h-11 flex-1 rounded-full bg-white/10 px-4 text-sm font-bold text-white transition hover:bg-white/20 disabled:opacity-60">
             {asking ? 'Nu niet' : 'Sluiten'}
           </button>
         </div>

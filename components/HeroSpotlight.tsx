@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import StreamingLogo from './StreamingLogo';
+import { ratingBadge } from './ui';
+import { formatRating } from '../lib/friends/useFriendData';
 import MatchInfo from './MatchInfo';
 import TrailerTheater from './TrailerTheater';
 import FriendScores from './FriendScores';
@@ -216,7 +218,7 @@ export default function HeroSpotlight({
 
   if (!displayedMovie) {
     return editorialMovies === null ? (
-      <div role="status" className="flex min-h-40 items-center rounded-3xl border border-blue-200/15 bg-[#274c6b] px-5 text-sm text-sky-100 lg:min-h-64">
+      <div role="status" className="flex min-h-40 items-center rounded-[1.75rem] bg-white/10 px-5 text-sm text-sky-100 lg:min-h-64">
         Filmtips laden…
       </div>
     ) : null;
@@ -473,7 +475,7 @@ export default function HeroSpotlight({
                 {friendActivity.rating > 0 ? (
                   <>
                     <span>{friendActivity.name} gaf</span>
-                    <strong className="rounded-lg bg-sky-200 px-2 py-0.5 text-base font-black text-[#15354f]">{friendActivity.rating.toFixed(1).replace('.', ',')}</strong>
+                    <strong className={`${ratingBadge(friendActivity.rating)} h-8 min-w-8 text-base`}>{formatRating(friendActivity.rating)}</strong>
                   </>
                 ) : <span>{friendActivity.name} heeft deze film gezien</span>}
                 {friendAction && <span className="min-w-32">{friendAction}</span>}
@@ -500,7 +502,7 @@ export default function HeroSpotlight({
                 onClick={() => { keepTipOrder(); onToggleWatchlist(displayedMovie); }}
                 className={`fm-hero-action backdrop-blur-md ${
                   isWatchlisted
-                    ? 'bg-amber-400 text-slate-950 hover:bg-amber-300'
+                    ? 'bg-[#f1f5f9] text-[#173553] hover:bg-white'
                     : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
               >

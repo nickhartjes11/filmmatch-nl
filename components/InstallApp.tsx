@@ -2,6 +2,7 @@
  
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { sectionTitle, softButton } from './ui';
  
 // Alles rond "FilmMatch als app op je beginscherm" (PWA).
  
@@ -91,7 +92,7 @@ export function IosInstallDialog({ onClose }: { onClose: () => void }) {
  
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 p-3 sm:items-center" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby="ios-install-title" className="w-full max-w-sm rounded-3xl border border-sky-200/20 bg-[#1b3b56] p-5 text-sky-50 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-labelledby="ios-install-title" className="w-full max-w-sm rounded-[1.75rem] bg-[#1d4263] p-5 text-sky-50 shadow-2xl" onClick={(event) => event.stopPropagation()}>
         <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/icons/icon-192.png" alt="" className="h-12 w-12 rounded-2xl" />
@@ -100,9 +101,9 @@ export function IosInstallDialog({ onClose }: { onClose: () => void }) {
             <p className="text-xs text-sky-100/75">Klaar in 4 tikken</p>
           </div>
         </div>
-        <ol className="mt-4 space-y-2.5">
+        <ol className="mt-3 divide-y divide-white/10">
           {steps.map((step, index) => (
-            <li key={index} className="flex items-start gap-3 rounded-2xl bg-[#102d46] px-3 py-2.5 text-sm leading-snug">
+            <li key={index} className="flex items-start gap-3 py-3 text-sm leading-snug">
               <span aria-hidden="true" className="text-xl leading-none">{step.icon}</span>
               <span><span className="mr-1 font-black text-rose-300">{index + 1}.</span>{step.text}</span>
             </li>
@@ -139,7 +140,7 @@ export function InstallAppBanner() {
  
   return (
     <>
-      <div className="flex items-center gap-3 rounded-2xl border border-sky-200/20 bg-gradient-to-r from-[#24577d] to-[#1b3b56] p-3 text-sm text-sky-50 md:hidden">
+      <div className="flex items-center gap-3 rounded-2xl bg-white/10 p-3 text-sm text-sky-50 md:hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/icons/icon-192.png" alt="" className="h-11 w-11 shrink-0 rounded-xl" />
         <p className="min-w-0 flex-1 leading-snug"><strong className="block text-white">FilmMatch als app</strong>Zet hem op je beginscherm, dan open je hem met één tik.</p>
@@ -152,7 +153,7 @@ export function InstallAppBanner() {
 }
  
 // Vast blokje in je profielinstellingen, zodat je het altijd terugvindt.
-export function InstallAppCard({ className = '' }: { className?: string }) {
+export function InstallAppCard() {
   const { ready, standalone, ios, canPrompt, install } = useInstallApp();
   const [showIos, setShowIos] = useState(false);
   const [message, setMessage] = useState('');
@@ -167,17 +168,15 @@ export function InstallAppCard({ className = '' }: { className?: string }) {
   };
  
   return (
-    <section aria-labelledby="install-app-title" className={className}>
-      <div className="flex items-start gap-3">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/icons/icon-192.png" alt="" className="h-10 w-10 shrink-0 rounded-xl" />
-        <div className="min-w-0 flex-1">
-          <h2 id="install-app-title" className="text-base font-black tracking-tight">FilmMatch als app</h2>
-          <p className="text-sm leading-snug text-sky-100/80">
+    <section aria-labelledby="install-app-title">
+      <div>
+        <div>
+          <h2 id="install-app-title" className={sectionTitle}>FilmMatch als app</h2>
+          <p className="mt-1 text-sm leading-relaxed text-sky-100/80">
             {standalone ? 'Je gebruikt FilmMatch al als app. Top!' : 'Zet FilmMatch op je beginscherm, dan open je hem met één tik.'}
           </p>
           {!standalone && (
-            <button type="button" onClick={() => void onInstall()} className="mt-3 rounded-full bg-rose-500 px-4 py-2 text-xs font-bold text-white transition hover:bg-rose-400">
+            <button type="button" onClick={() => void onInstall()} className={`${softButton} mt-3`}>
               {ios ? 'Zo werkt het' : canPrompt ? 'Installeren' : 'Hoe werkt het?'}
             </button>
           )}

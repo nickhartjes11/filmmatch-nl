@@ -2,6 +2,7 @@
 
 import FilmAvatar from './FilmAvatar';
 import Icon from './Icon';
+import { pageTitle, panel, primaryButton } from './ui';
 import type { Movie } from './types';
 import { chatKey, formatChatTime, type Chat } from '../lib/chat/chat';
 import { useMovieMetadata } from '../lib/friends/useFriendData';
@@ -19,20 +20,20 @@ export default function ChatList({ chats, allMovies, avatars, onOpen, onShowFrie
   const getMovie = useMovieMetadata(chats.map((chat) => chat.movieId), allMovies);
 
   return (
-    <section aria-labelledby="gesprekken-titel" className="mx-auto w-full max-w-2xl space-y-4 pb-6 text-sky-50">
-      <h1 id="gesprekken-titel" className="text-2xl font-black tracking-[-0.03em] text-white sm:text-3xl">Gesprekken</h1>
+    <section aria-labelledby="gesprekken-titel" className="w-full max-w-2xl space-y-4 pb-6 text-sky-50">
+      <h1 id="gesprekken-titel" className={pageTitle}>Gesprekken</h1>
       {chats.length === 0 ? (
-        <div className="space-y-4 rounded-[1.75rem] bg-[#1b4163]/70 px-6 py-8 text-center">
+        <div className={`${panel} space-y-4 px-6 py-8 text-center`}>
           <Icon name="chat" className="mx-auto h-9 w-9 text-rose-300" />
           <div>
             <p className="font-bold text-white">Nog geen gesprekken</p>
             <p className="mt-1 text-sm text-sky-100/85">Tik op &ldquo;Reageer&rdquo; onder een film die een vriend een cijfer gaf.</p>
           </div>
-          <button type="button" onClick={onShowFriends} className="rounded-full bg-rose-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-400">Bekijk wat je vrienden beoordeelden</button>
+          <button type="button" onClick={onShowFriends} className={primaryButton}>Bekijk wat je vrienden beoordeelden</button>
         </div>
       ) : (
         <>
-          <ul className="divide-y divide-white/10 rounded-[1.75rem] bg-[#1b4163]/70 px-2 sm:px-3">
+          <ul className={`${panel} divide-y divide-white/10 px-2 sm:px-3`}>
             {chats.map((chat) => {
               const movie = getMovie(chat.movieId);
               const isNew = chat.unread > 0;
@@ -65,7 +66,7 @@ export default function ChatList({ chats, allMovies, avatars, onOpen, onShowFrie
               );
             })}
           </ul>
-          <p className="px-6 text-center text-[0.8125rem] leading-relaxed text-sky-100/75">Een gesprek begin je door te reageren op het cijfer van een vriend.</p>
+          <p className="px-2 text-[0.8125rem] leading-relaxed text-sky-100/75">Een gesprek begin je door te reageren op het cijfer van een vriend.</p>
         </>
       )}
     </section>

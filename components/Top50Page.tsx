@@ -3,10 +3,11 @@
 import { useEffect, useRef, useState } from 'react';
 import HeroSpotlight from './HeroSpotlight';
 import Icon from './Icon';
+import { chosen, pageTitle, ratingBadge } from './ui';
 import StreamingLogo from './StreamingLogo';
 import type { Movie } from './types';
 import { filmRuntimeLabel } from './filmRuntime';
-import { useMovieMetadata } from '../lib/friends/useFriendData';
+import { formatRating, useMovieMetadata } from '../lib/friends/useFriendData';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
 import type { TopMovie } from '../lib/top50/useTopMovies';
 
@@ -24,7 +25,6 @@ interface Top50PageProps {
 }
 
 const LIST_SIZE = 50;
-const formatRating = (rating: number) => rating.toFixed(1).replace('.', ',');
 // De ranglijst van alle gebruikers samen: alle films onder elkaar, met een grote poster.
 export default function Top50Page({
   ranking, allMovies, watchedIds, watchlistIds, myRatings, matchPreferences, selectedPlatforms,
@@ -67,7 +67,7 @@ export default function Top50Page({
         onClick={() => onToggleWatchlist(movie)}
         aria-pressed={saved}
         aria-label={saved ? `Verwijder ${movie.title} uit watchlist` : `Zet ${movie.title} op je watchlist`}
-        className={`relative z-[2] inline-flex min-h-9 min-w-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${saved ? 'bg-rose-500 text-white' : 'bg-white/10 text-sky-50 hover:bg-white/20'}`}
+        className={`relative z-[2] inline-flex min-h-9 min-w-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-bold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300 ${saved ? chosen : 'bg-white/10 text-sky-50 hover:bg-white/20'}`}
       >
         <Icon name="bookmark" filled={saved} className="h-4 w-4" />
         <span className="max-sm:hidden">Watchlist</span>
@@ -121,9 +121,9 @@ export default function Top50Page({
           {movie?.poster_path && <img src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`} alt="" loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.03] motion-reduce:transform-none" />}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="mb-1 flex items-baseline justify-between sm:hidden">
+          <div className="mb-1 flex items-center justify-between sm:hidden">
             <span aria-hidden="true" className="text-2xl font-black tabular-nums leading-none tracking-[-0.05em] text-white">{position}</span>
-            <strong className="text-xl font-black tabular-nums leading-none text-amber-300">{formatRating(item.average)}</strong>
+            <strong className={`${ratingBadge(item.average)} h-8 min-w-9 text-base`}>{formatRating(item.average)}</strong>
           </div>
           <h2 className="line-clamp-2 text-[1.0625rem] font-extrabold leading-tight tracking-[-0.015em] text-white sm:text-2xl">{movie?.title ?? 'Laden…'}</h2>
           <p className="mt-0.5 text-xs leading-relaxed text-sky-100/75 sm:text-sm">{facts}</p>
@@ -136,7 +136,7 @@ export default function Top50Page({
             </div>
           )}
         </div>
-        <strong className="hidden w-24 shrink-0 text-center text-5xl font-black tabular-nums tracking-[-0.04em] text-amber-300 [text-shadow:0_2px_14px_rgba(0,0,0,.6)] sm:mr-4 sm:block">{formatRating(item.average)}</strong>
+        <strong className={`${ratingBadge(item.average)} h-14 min-w-16 rounded-2xl text-3xl tracking-[-0.04em] shadow-lg shadow-black/30 max-sm:hidden sm:mr-6`}>{formatRating(item.average)}</strong>
       </li>
     );
   };
@@ -160,7 +160,7 @@ export default function Top50Page({
 
       <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div>
-          <h1 className="text-3xl font-black tracking-[-0.035em] text-white sm:text-4xl">FilmMatch Top 50</h1>
+          <h1 className={pageTitle}>FilmMatch Top 50</h1>
           <p className="mt-1 text-sm text-sky-100/85 sm:text-base">De favoriete films van alle FilmMatch-gebruikers samen.</p>
         </div>
         <div className="w-full sm:w-64">

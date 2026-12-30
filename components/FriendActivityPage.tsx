@@ -806,6 +806,20 @@ export default function FriendActivityPage({
     );
   };
 
+  // Op de computer een scène uit de film die naar links wegvloeit, net als in de Top 50. Bij de eerste film loopt die door
+  // achter de naam van je vriend, en bij de laatste tot de onderrand van het vlak.
+  const filmScene = (movieId: number, isFirst: boolean, isLast: boolean) => {
+    const backdrop = getMovie(movieId)?.backdrop_path;
+    if (!backdrop) return null;
+    return (
+      <div aria-hidden="true" className={`pointer-events-none absolute -right-5 -z-10 hidden w-[68%] lg:block ${isFirst ? '-top-[4.875rem]' : 'top-0'} ${isLast ? '-bottom-5' : 'bottom-0'}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- beeld van TMDB, net als de posters */}
+        <img src={`https://image.tmdb.org/t/p/w1280${backdrop}`} alt="" loading="lazy" className="h-full w-full object-cover object-[center_25%] opacity-40 [mask-image:linear-gradient(to_right,transparent,black_65%)] xl:opacity-75" />
+        <div className="absolute inset-y-0 right-0 w-[26rem] bg-gradient-to-l from-[#0b1d30]/90 via-[#0b1d30]/55 to-transparent" />
+      </div>
+    );
+  };
+
   // Eén film in een bericht: poster met alles wat je wilt weten ernaast. Op brede schermen staan de knoppen rechts.
   const singleFilm = (post: FriendPost, movieId: number, rating: number) => {
     const movie = getMovie(movieId);
@@ -825,6 +839,7 @@ export default function FriendActivityPage({
               <button type="button" onClick={open} className="break-words rounded text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">{movie.title}</button>
             </h3>
             <p className="mt-1 text-sm text-sky-100/75">{[movie.release_date?.slice(0, 4), movie.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</p>
+            {movie.overview && <p className="mt-2 hidden max-w-[60ch] text-[0.9375rem] leading-normal text-sky-100/85 lg:line-clamp-2">{movie.overview}</p>}
             <p className="mt-3 flex items-center gap-2 text-sm text-sky-50">
               <span className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-lg px-1.5 text-base font-black ${ratingColors(rating)}`}>{formatRating(rating)}</span>
               van {name}
@@ -876,8 +891,8 @@ export default function FriendActivityPage({
               const films = filmsIn(post);
               const hidden = post.films.length - films.length;
               return (
-                <li key={post.key} className="min-w-0 rounded-[1.375rem] bg-[#1b4163]/70 p-4 sm:p-5">
-                  <button type="button" onClick={() => selectFriend(post.friendId)} aria-label={`Profiel van ${name} openen`} className="mb-3.5 flex max-w-full items-center gap-3 rounded-2xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
+                <li key={post.key} className="min-w-0 rounded-[1.375rem] bg-[#1b4163]/70 p-4 sm:p-5 lg:overflow-hidden">
+                  <button type="button" onClick={() => selectFriend(post.friendId)} aria-label={`Profiel van ${name} openen`} className="relative z-[1] mb-3.5 flex max-w-full items-center gap-3 rounded-2xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
                     <FilmAvatar avatarId={friendAvatars[post.friendId]} name={name} seed={post.friendId} className="h-11 w-11 shrink-0 text-base" />
                     <span className="min-w-0">
                       <span className="block break-words text-[0.9375rem] leading-tight text-sky-100"><strong className="font-extrabold text-white">{name}</strong> beoordeelde {post.films.length === 1 ? 'een film' : `${post.films.length} films`}</span>
@@ -885,7 +900,12 @@ export default function FriendActivityPage({
                     </span>
                   </button>
                   <ul className="divide-y divide-white/10">
-                    {films.map((film) => <li key={film.movieId} className="py-4 first:pt-0 last:pb-0">{singleFilm(post, film.movieId, film.rating)}</li>)}
+                    {films.map((film, index) => (
+                      <li key={film.movieId} className="relative isolate py-4 first:pt-0 last:pb-0">
+                        {filmScene(film.movieId, index === 0, index === films.length - 1 && hidden === 0)}
+                        {singleFilm(post, film.movieId, film.rating)}
+                      </li>
+                    ))}
                   </ul>
                   {hidden > 0 && (
                     <button type="button" onClick={() => setPostLimits((current) => ({ ...current, [post.key]: films.length + POST_FILMS_MORE }))} className={`${softButton} mt-4 w-full`}>

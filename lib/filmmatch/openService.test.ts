@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { ALL_PLATFORM_NAMES } from './catalog.ts';
+import { serviceLink } from './openService.ts';
+
+test('alle diensten uit FilmMatch zijn te openen via een veilig adres', () => {
+  assert.equal(ALL_PLATFORM_NAMES.length, 5);
+  for (const name of ALL_PLATFORM_NAMES) assert.match(serviceLink(name)?.url ?? '', /^https:\/\//);
+});
+
+test('Netflix en Prime Video zoeken meteen op de titel, ook met vreemde tekens', () => {
+  assert.deepEqual(serviceLink('Netflix', 'Fast & Furious?'), { url: 'https://www.netflix.com/search?q=Fast%20%26%20Furious%3F', needsTitle: false });
+  assert.deepEqual(serviceLink('Prime Video', 'Amélie'), { url: 'https://www.primevideo.com/search?phrase=Am%C3%A9lie', needsTitle: false });
+});
+
+test('bij de andere diensten vul je de titel zelf in', () => {
+  for (const name of ['Disney+', 'HBO Max', 'Videoland']) {
+    assert.equal(serviceLink(name, 'Whiplash')?.needsTitle, true);
+    assert.equal(serviceLink(name)?.needsTitle, false);
+  }
+});
+
+test('een onbekende dienst heeft geen adres', () => {
+  assert.equal(serviceLink('Onbekend', 'Whiplash'), null);
+  assert.equal(serviceLink('constructor'), null);
+});

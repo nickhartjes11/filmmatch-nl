@@ -194,6 +194,8 @@ body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-
   .fm-nav-button[aria-current="page"] { background: #f1f5f9; color: #173553; }
   .fm-nav-button[aria-current="page"]::after { display: none; }
   .fm-platforms { flex-shrink: 0; overflow: visible; }
+  /* Wordt het krap, dan levert het zoekveld ruimte in, zodat Uitloggen in beeld blijft. */
+  .fm-search-slot { flex-shrink: 1; min-width: 130px; }
 }
 @media (max-width: 1559px) {
   .fm-menu { background: #1d4264; border-bottom: 0; }
@@ -202,6 +204,23 @@ body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-
 }
 
 
+
+/* Openen: naar de streamingdienst zelf, naast de logo's waarmee je een dienst aan of uit zet. */
+.fm-services { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+.fm-open-services { position: relative; }
+.fm-open-toggle { display: flex; align-items: center; gap: 5px; min-height: 36px; padding: 8px 10px; border-radius: 999px; color: #dbe7f1; font-size: 13px; font-weight: 600; }
+.fm-open-toggle:hover { background: rgba(255,255,255,.08); color: #fff; }
+.fm-open-list { position: absolute; z-index: 60; top: calc(100% + 10px); right: 0; width: 220px; padding: 6px; border-radius: 16px; background: #244968; box-shadow: 0 20px 40px rgba(0,0,0,.5); }
+.fm-open-list[hidden] { display: none; }
+.fm-open-list a { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 10px; border-radius: 12px; color: #f1f5f9; font-size: 14px; font-weight: 600; }
+.fm-open-list a:hover,.fm-open-list a:focus-visible { background: #365e80; }
+@media (max-width: 1559px) {
+  .fm-services { flex-wrap: wrap; border-radius: 22px; background: rgba(12,32,52,.5); }
+  .fm-menu .fm-services .fm-platforms { flex: 1 1 0; width: auto; background: transparent; }
+  .fm-open-services { display: contents; }
+  .fm-open-toggle { min-height: 44px; padding: 8px 14px; }
+  .fm-open-list { position: static; flex: 0 0 100%; width: 100%; padding: 0 6px 6px; background: transparent; box-shadow: none; }
+}
 
 /* Menu op een telefoon: wat ook in de balk onderin staat niet herhalen, en zoeken bovenaan. */
 @media (max-width: 767px) {

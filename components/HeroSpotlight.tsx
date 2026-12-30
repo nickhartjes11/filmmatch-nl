@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Image from 'next/image';
-import StreamingLogo from './StreamingLogo';
+import FilmServiceLinks from './FilmServiceLinks';
 import { ratingBadge } from './ui';
 import { formatRating } from '../lib/friends/useFriendData';
 import MatchInfo from './MatchInfo';
@@ -450,16 +450,7 @@ export default function HeroSpotlight({
               )}
 
               {displayedMovie.providers && displayedMovie.providers.length > 0 && (
-                <div className="flex items-center gap-1.5 sm:pl-1">
-                  {displayedMovie.providers.slice(0, 4).map((provider) => (
-                    <StreamingLogo
-                      key={provider.provider_id}
-                      name={provider.provider_name}
-                      logoPath={provider.logo_path}
-                      className="h-7 w-7 rounded-lg"
-                    />
-                  ))}
-                </div>
+                <FilmServiceLinks key={displayedMovie.id} title={displayedMovie.title} providers={displayedMovie.providers.slice(0, 4)} />
               )}
             </div>
 

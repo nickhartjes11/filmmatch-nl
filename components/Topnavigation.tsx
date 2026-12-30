@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import FilmAvatar, { findFilmAvatar } from './FilmAvatar';
 import Icon, { type IconName } from './Icon';
+import OpenServices from './OpenServices';
 export interface TopNavigationProps {
   libraryView: LibraryView;
   discoveryMode: DiscoveryMode;
@@ -370,6 +371,7 @@ export default function TopNavigation({
             {children}
           </div>
 
+        <div className="fm-services">
         <div
           className="fm-platforms"
           role="group"
@@ -400,6 +402,8 @@ export default function TopNavigation({
               </button>
             );
           })}
+        </div>
+        <OpenServices platforms={platforms} />
         </div>
 
           <div className="fm-account">

@@ -105,7 +105,7 @@ export const QUESTIONS: Question[] = [
     icon: 'film',
     question: 'Waarom staat een film niet (meer) op mijn dienst?',
     answer: (
-      <p>Waar je een film kunt kijken, komt van TMDB en JustWatch en wordt elke dag bijgewerkt. Streamingdiensten halen regelmatig films weg of voegen ze toe, dus het kan een dag achterlopen. In het menu tik je op een logo om een dienst aan of uit te zetten.</p>
+      <p>Waar je een film kunt kijken, komt van TMDB en JustWatch en wordt elke dag bijgewerkt. Streamingdiensten halen regelmatig films weg of voegen ze toe, dus het kan een dag achterlopen. In het menu tik je op een logo om een dienst aan of uit te zetten. Met Openen ernaast ga je naar de dienst zelf.</p>
     ),
   },
   {

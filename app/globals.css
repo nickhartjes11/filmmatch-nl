@@ -222,6 +222,20 @@ body { background-color: #173553; color: #f1f5f9; font-family: var(--font-geist-
   .fm-open-list { position: static; flex: 0 0 100%; width: 100%; padding: 0 6px 6px; background: transparent; box-shadow: none; }
 }
 
+/* Zoekmodus: alleen het zoekveld onder de kop, de resultaten direct eronder. */
+@media (max-width: 1559px) {
+  /* Onder 16px zoomt een iPhone in op het veld. */
+  .fm-search-field input { font-size: 16px; }
+  .fm-searching .fm-navigation-row { flex-wrap: wrap; row-gap: 10px; }
+  .fm-searching .fm-menu { position: static; flex: 0 0 100%; padding: 0; background: transparent; box-shadow: none; max-height: none; overflow: visible; }
+  .fm-searching .fm-menu > :not(.fm-search-slot) { display: none; }
+  /* Acteurs en regisseurs als knopjes op één rij, zodat ze de films niet bedekken. */
+  .fm-searching .fm-suggestions { position: static; margin-top: 10px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  .fm-searching .fm-suggestions > p { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .fm-searching .fm-suggestions ul { display: flex; gap: 8px; max-height: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+  .fm-searching .fm-suggestions li { flex: 0 0 auto; max-width: 220px; min-height: 44px; padding: 5px 14px 5px 5px; border-radius: 999px; background: rgba(12,32,52,.5); }
+}
+
 /* Menu op een telefoon: wat ook in de balk onderin staat niet herhalen, en zoeken bovenaan. */
 @media (max-width: 767px) {
   .fm-nav-button.fm-nav-in-tabbar { display: none; }

@@ -14,7 +14,7 @@ import type {
   StreamingPlatform,
 } from './types';
 
-import { createPortal } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import FilmAvatar, { findFilmAvatar } from './FilmAvatar';
 import Icon, { type IconName } from './Icon';
@@ -50,6 +50,8 @@ export interface TopNavigationProps {
   onTogglePlatform: (name: string) => void;
   onMinimumImdbRatingChange: (rating: number) => void;
   onResetToHome?: () => void;
+  // Zoeken gesloten: zoekopdracht wissen en terug naar waar je was.
+  onCloseSearch?: () => void;
 
   children?: ReactNode;
 }
@@ -146,11 +148,13 @@ export default function TopNavigation({
   onLogout,
   onTogglePlatform,
   onResetToHome,
+  onCloseSearch,
   children,
 }: TopNavigationProps) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  // Menu geopend via Zoeken onderin: dan is alleen Zoeken actief (niet ook de pagina eronder).
+  // Zoekmodus (via Zoeken onderin, of door het zoekveld in het menu aan te tikken): alleen het zoekveld blijft
+  // staan en de resultaten staan er direct onder, in plaats van achter het menu.
   const [openedForSearch, setOpenedForSearch] = useState(false);
   const searching = menuOpen && openedForSearch;
   // De balk onderin kan pas na het laden op de pagina worden gezet.
@@ -164,6 +168,14 @@ export default function TopNavigation({
 
   const libraryActive =
     !friendsActive && !profileActive && !helpActive && !top50Active;
+
+  const searchInput = () => root.current?.querySelector<HTMLInputElement>('.fm-search-slot input') ?? null;
+
+  const closeSearch = () => {
+    searchInput()?.blur();
+    setMenuOpen(false);
+    onCloseSearch?.();
+  };
 
   const navigate = (action: () => void) => {
     setMenuOpen(false);
@@ -187,7 +199,8 @@ export default function TopNavigation({
   }, []);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    // In de zoekmodus tik je juist op de resultaten: dan blijft het zoekveld staan.
+    if (!menuOpen || openedForSearch) return;
 
     const closeOutside = (event: PointerEvent) => {
       if (
@@ -203,7 +216,18 @@ export default function TopNavigation({
     return () => {
       document.removeEventListener('pointerdown', closeOutside);
     };
-  }, [menuOpen]);
+  }, [menuOpen, openedForSearch]);
+
+  // Door de resultaten vegen: toetsenbord weg, zodat je er meer ziet.
+  useEffect(() => {
+    if (!searching) return;
+    const hideKeyboard = (event: TouchEvent) => {
+      const active = document.activeElement;
+      if (active instanceof HTMLInputElement && root.current?.contains(active) && event.target instanceof Node && !root.current.contains(event.target)) active.blur();
+    };
+    document.addEventListener('touchmove', hideKeyboard, { passive: true });
+    return () => document.removeEventListener('touchmove', hideKeyboard);
+  }, [searching]);
 
   const items: NavigationItem[] = [
     {
@@ -272,11 +296,11 @@ export default function TopNavigation({
   return (
     <header
       ref={root}
-      className="dashboard-top-navigation"
+      className={`dashboard-top-navigation${searching ? ' fm-searching' : ''}`}
       onKeyDown={(event) => {
         if (event.key === 'Escape' && menuOpen) {
           event.preventDefault();
-          setMenuOpen(false);
+          if (searching) closeSearch(); else setMenuOpen(false);
           menuButton.current?.focus();
         }
       }}
@@ -310,7 +334,11 @@ export default function TopNavigation({
           className="fm-menu-toggle"
           aria-controls={menuId}
           aria-expanded={menuOpen}
-          onClick={() => { setOpenedForSearch(false); setMenuOpen((open) => !open); }}
+          onClick={() => {
+            if (searching) { closeSearch(); return; }
+            setOpenedForSearch(false);
+            setMenuOpen((open) => !open);
+          }}
         >
           <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span>
           {menuOpen ? 'Sluiten' : 'Menu'}
@@ -323,6 +351,7 @@ export default function TopNavigation({
             const nextTarget = event.relatedTarget;
 
             if (
+              !openedForSearch &&
               nextTarget instanceof Node &&
               !event.currentTarget.contains(nextTarget) &&
               nextTarget !== menuButton.current
@@ -358,14 +387,18 @@ export default function TopNavigation({
             ))}
           </nav>
 
-          {/* Een acteur of regisseur gekozen, of Enter in het zoekveld: menu dicht, zodat je de resultaten ziet. */}
+          {/* Een acteur of regisseur gekozen, of Enter in het zoekveld: toetsenbord weg, zodat je de resultaten ziet. */}
           <div
             className="fm-search-slot"
+            onFocus={(event) => {
+              if (menuOpen && event.target instanceof HTMLInputElement) setOpenedForSearch(true);
+            }}
+            onInput={() => { if (menuOpen) setOpenedForSearch(true); }}
             onClick={(event) => {
-              if (event.target instanceof Element && event.target.closest('[role="option"]')) setMenuOpen(false);
+              if (menuOpen && event.target instanceof Element && event.target.closest('[role="option"]')) searchInput()?.blur();
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && event.target instanceof HTMLInputElement) setMenuOpen(false);
+              if (menuOpen && event.key === 'Enter' && event.target instanceof HTMLInputElement) event.target.blur();
             }}
           >
             {children}
@@ -440,7 +473,7 @@ export default function TopNavigation({
       </div>
 
       {/* Menu open: de pagina eronder donker maken, zodat het menu duidelijk los staat (tikken sluit het). */}
-      {portalReady && menuOpen && createPortal(
+      {portalReady && menuOpen && !openedForSearch && createPortal(
         <div aria-hidden="true" className="fm-menu-backdrop fixed inset-0 z-30 bg-[#06111c]/65" onClick={() => setMenuOpen(false)} />,
         document.body)}
 
@@ -467,13 +500,9 @@ export default function TopNavigation({
                       navigate(item.action);
                       return;
                     }
-                    // Zoeken zit in het menu: open het en zet de cursor meteen in het zoekveld.
-                    if (searching) { setMenuOpen(false); return; }
-                    setOpenedForSearch(true);
-                    setMenuOpen(true);
-                    window.setTimeout(() => {
-                      root.current?.querySelector<HTMLInputElement>('input[type="search"], input[type="text"]')?.focus();
-                    }, 60);
+                    // Meteen tekenen en de cursor erin zetten: een iPhone opent het toetsenbord alleen tijdens de tik zelf.
+                    flushSync(() => { setOpenedForSearch(true); setMenuOpen(true); });
+                    searchInput()?.focus();
                   }}
                   className={`relative flex w-full flex-col items-center gap-0.5 py-2 text-[10px] font-semibold transition ${active ? 'text-white' : 'text-sky-100/70'}`}
                 >

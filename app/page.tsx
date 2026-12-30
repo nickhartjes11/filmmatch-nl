@@ -117,6 +117,11 @@ function FilmMatchApp() {
 
   const handleSearchQueryChange = (val: string) => {
     if (val.trim() !== '') {
+      // Een geopende film dicht en naar boven, anders staan de resultaten buiten beeld.
+      setSpotlightMovieId(null);
+      setSelectedSpotlightMovie(null);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      document.querySelector('.dashboard-content')?.scrollTo({ top: 0, behavior: 'instant' });
       if (currentView !== 'dashboard') setCurrentView('dashboard');
       if (libraryView !== 'discover') {
         setPreviousLibraryView(libraryView);
@@ -1353,6 +1358,7 @@ function FilmMatchApp() {
         minimumImdbRating={minimumImdbRating}
         platforms={navigationPlatforms}
         onResetToHome={handleResetToHome}
+        onCloseSearch={() => { if (searchQuery || selectedPerson) clearSearch(); }}
         onNavigate={(view) => {
           setCurrentView('dashboard');
           setLibraryView(view);
@@ -1583,7 +1589,7 @@ function FilmMatchApp() {
               )}
 
               {loading && !showRecommendationRows && !isWatchlist && !(isCinemaRequest && selectedSpotlightMovie) ? (
-                <div className="py-32 text-center text-xs text-neutral-400">Films inladen...</div>
+                <div role="status" className={`${searchQuery.trim() ? 'py-12' : 'py-32'} text-center text-sm text-sky-100/75`}>{searchQuery.trim() ? 'Zoeken...' : 'Films inladen...'}</div>
               ) : visibleMovies.length === 0 && !showRecommendationRows && !((isCinemaRequest || isWatchlist) && selectedSpotlightMovie) ? (
                 <div className="py-24 text-center space-y-2">
                   <p className="text-sm font-bold text-white">

@@ -44,7 +44,7 @@ function isPerson(value: unknown): value is PersonSearchResult {
 
 // Search only: TopNavigation owns the single sticky header and main menu.
 export default function DashboardHeader({
-  libraryView, searchQuery, setSearchQuery, selectedPerson, setSelectedPerson,
+  searchQuery, setSearchQuery, selectedPerson, setSelectedPerson,
   selectPerson, clearSearch, setPersonSearchFocused,
 }: DashboardHeaderProps) {
   const [result, setResult] = useState<{ query: string; people: PersonSearchResult[] }>({ query: '', people: [] });
@@ -103,13 +103,12 @@ export default function DashboardHeader({
       close();
     }
   };
-  const placeholder = libraryView === 'watched' ? 'Zoek in films die je hebt gezien...'
-    : libraryView === 'watchlist' ? 'Zoek in je watchlist...' : 'Zoek film, acteur of regisseur...';
 
   return <div className="dashboard-header fm-search" role="search" aria-label="Films en personen zoeken">
     <div className="fm-search-field">
       <svg className="fm-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
-      <input type="search" role="combobox" value={searchQuery} placeholder={placeholder}
+      <input type="search" role="combobox" value={searchQuery} placeholder="Zoek film, acteur of regisseur..."
+        enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false}
         aria-label="Zoek een film, acteur of regisseur" aria-autocomplete="list" aria-expanded={open}
         aria-controls={open ? listId : undefined} aria-activedescendant={activePerson ? `${listId}-${activePerson.id}` : undefined}
         onFocus={() => { if (blurTimer.current) clearTimeout(blurTimer.current); setFocused(true); setPersonSearchFocused(true); }} onBlur={closeAfterBlur} onKeyDown={handleKeyDown}
@@ -119,7 +118,11 @@ export default function DashboardHeader({
           setSearchQuery(event.target.value);
           if (selectedPerson) setSelectedPerson(null);
         }} />
-      {(searchQuery || selectedPerson) && <button type="button" className="fm-clear-search" aria-label="Zoekopdracht wissen" onClick={() => { clearSearch(); close(); }}>×</button>}
+      {(searchQuery || selectedPerson) && <button type="button" className="fm-clear-search" aria-label="Zoekopdracht wissen" onClick={(event) => {
+        clearSearch(); close();
+        // Meteen iets anders kunnen typen.
+        event.currentTarget.parentElement?.querySelector('input')?.focus();
+      }}>×</button>}
     </div>
     {open && <div className="fm-suggestions">
       <p id={`${listId}-label`}>Acteurs &amp; regisseurs</p>

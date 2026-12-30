@@ -22,7 +22,8 @@ test('bij de andere diensten vul je de titel zelf in', () => {
 
 test('met een Netflix-nummer ga je direct naar de film', () => {
   assert.deepEqual(serviceLink('Netflix', 'Whiplash', '70299275'), { url: 'https://www.netflix.com/title/70299275', needsTitle: false, direct: true });
-  assert.equal(serviceLink('Disney+', 'Whiplash', '123')?.url, 'https://www.disneyplus.com/');
+  assert.equal(serviceLink('Disney+', 'Coco', 'entity-1')?.url, 'https://www.disneyplus.com/browse/entity-1');
+  assert.equal(serviceLink('HBO Max', 'Whiplash', '123')?.url, 'https://play.hbomax.com/');
 });
 
 test('Videoland opent op een adres waar de app naar luistert', () => {

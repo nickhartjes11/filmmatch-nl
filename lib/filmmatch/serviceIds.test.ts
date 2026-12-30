@@ -19,6 +19,13 @@ test('leest nummers en slaat vreemde of dubbele over', () => {
   assert.deepEqual([...ids], [['tt1', '70299275']]);
 });
 
+test('herkent het adres van een film op Disney+', () => {
+  const { pattern } = SERVICE_IDS['Disney+'];
+  assert.match('entity-b39aa962-be56-4b09-a536-98617031717f', pattern);
+  assert.doesNotMatch('aRbVJUb2h2Rf', pattern);
+  assert.doesNotMatch('entity-b39aa962/../login', pattern);
+});
+
 test('een leeg antwoord geeft geen nummers', () => {
   assert.equal(readServiceIds({}, SERVICE_IDS.Netflix.pattern).size, 0);
 });

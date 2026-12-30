@@ -5,6 +5,7 @@ const IMDB_ID = /^tt\d+$/;
 // Per dienst: het veld in Wikidata en hoe een geldig nummer eruitziet.
 export const SERVICE_IDS: Record<string, { property: string; pattern: RegExp }> = {
   Netflix: { property: 'P1874', pattern: /^\d{4,12}$/ },
+  'Disney+': { property: 'P13902', pattern: /^entity-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/ },
 };
 
 export interface WikidataAnswer {

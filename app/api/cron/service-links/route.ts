@@ -4,7 +4,7 @@ import { matchVideolandFilms, readVideolandTitles, VIDEOLAND_TITLES_URL } from '
 import { readServiceIds, SERVICE_IDS, serviceIdQuery, type WikidataAnswer } from '../../../../lib/filmmatch/serviceIds';
 
 // Elke nacht, na de filmcatalogus: zoek van films op een streamingdienst het nummer bij die dienst op,
-// zodat een logo direct naar de film gaat. Netflix via Wikidata, Videoland via hun eigen openbare titellijst.
+// zodat een logo direct naar de film gaat. Netflix en Disney+ via Wikidata, Videoland via hun eigen openbare titellijst.
 // Vereist supabase/service-links.sql.
 
 export const runtime = 'nodejs';
@@ -93,7 +93,7 @@ export async function GET(request: Request) {
 
   const outOfTime = () => Date.now() - startedAt > TIME_BUDGET_MS;
 
-  for (const service of ['Netflix', 'Videoland']) {
+  for (const service of ['Netflix', 'Disney+', 'Videoland']) {
     // 1. Welke films staan op deze dienst?
     const films: CatalogFilm[] = [];
     for (let from = 0; ; from += PAGE_SIZE) {

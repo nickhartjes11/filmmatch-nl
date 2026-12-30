@@ -76,7 +76,8 @@ export default function FilmServiceLinks({ movieId, title, providers }: { movieI
               className="flex h-10 items-center gap-1 rounded-xl bg-white/10 pl-1.5 pr-2 text-sky-100 transition hover:bg-white/20 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300"
             >
               {logo}
-              <Icon name="external" className="h-3.5 w-3.5" />
+              {/* Driehoekje: direct naar de film. Vergrootglas: daar nog zoeken. */}
+              <Icon name={link.direct ? 'play' : 'search'} filled={link.direct} className="h-3.5 w-3.5" />
             </a>
           );
         })}

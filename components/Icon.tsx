@@ -20,6 +20,7 @@ const PATHS = {
   dots: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth="3" />,
   lock: <><rect x="5.5" y="10.5" width="13" height="9" rx="2" /><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" /></>,
   mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="m4.5 7.5 7.5 5.5 7.5-5.5" /></>,
+  play: <path d="M8 5.5v13l10.5-6.5z" />,
   external: <><path d="M13.5 5H19v5.5" /><path d="M19 5 11 13" /><path d="M17 14v4.5H5.5V7H10" /></>,
   down: <path d="m6 9.5 6 6 6-6" />,
   close: <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />,

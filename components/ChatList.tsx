@@ -28,7 +28,7 @@ export default function ChatList({ chats, allMovies, avatars, onOpen, onShowFrie
             <p className="font-bold text-white">Nog geen gesprekken</p>
             <p className="mt-1 text-sm text-sky-100/85">Tik op &ldquo;Reageer&rdquo; onder een film die een vriend een cijfer gaf.</p>
           </div>
-          <button type="button" onClick={onShowFriends} className="rounded-full bg-rose-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-400">Bekijk wat je vrienden keken</button>
+          <button type="button" onClick={onShowFriends} className="rounded-full bg-rose-500 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-rose-400">Bekijk wat je vrienden beoordeelden</button>
         </div>
       ) : (
         <>

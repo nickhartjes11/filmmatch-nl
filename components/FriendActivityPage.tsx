@@ -65,11 +65,11 @@ const SITE_URL = 'https://www.filmmatch.nl';
 const GRID_PAGE = 24;
 // Pas bij meer vrienden dan dit verschijnt een zoekvak; tot die tijd is de rij kort genoeg.
 const SEARCH_FROM = 15;
-// Zoveel berichten per keer bij "Laatst gekeken".
+// Zoveel berichten per keer bij "Laatst beoordeeld".
 const FEED_PAGE = 10;
 // Zoveel posters in één bericht; de rest staat op de pagina van die vriend.
 const POST_FILMS = 10;
-// Een ring om je vriend: keek deze week iets, en je hebt zijn of haar pagina sindsdien niet geopend.
+// Een ring om je vriend: gaf deze week een cijfer, en je hebt zijn of haar pagina sindsdien niet geopend.
 const NEWS_DAYS = 7;
 const NEWS_RING = 'ring-[3px] ring-rose-400 ring-offset-[3px] ring-offset-[#1a3d5c]';
 
@@ -479,7 +479,7 @@ export default function FriendActivityPage({
   }, [friendRows, activeFriendId, picks, onlyUnseen, watchedSet, myRatings, sortOrder]);
   const visibleGridRows = friendGridRows.slice(0, gridLimit);
 
-  // Laatst gekeken: één bericht per vriend per dag.
+  // Laatst beoordeeld: één bericht per vriend per dag.
   const [feedLimit, setFeedLimit] = useState(FEED_PAGE);
   const feed = useMemo(() => buildFriendPosts(allFriendRows.filter((row) =>
     !onlyUnseen || (!watchedSet.has(row.movie_id) && myRatings[row.movie_id] === undefined))),
@@ -718,7 +718,7 @@ export default function FriendActivityPage({
     />
   );
   const noFriendFound = foundFriends.length === 0 && <p role="status" className="text-sm text-sky-100/80">Geen vriend gevonden met die naam.</p>;
-  const friendLabel = (id: string, name: string) => `Profiel van ${name} openen${hasNews(id) ? ', keek iets nieuws' : ''}`;
+  const friendLabel = (id: string, name: string) => `Profiel van ${name} openen${hasNews(id) ? ', beoordeelde iets nieuws' : ''}`;
 
   const friendFaces = (
     <section aria-label="Jouw vrienden" className="min-w-0 space-y-3 lg:hidden">
@@ -884,7 +884,7 @@ export default function FriendActivityPage({
   const timeline = (
     <section aria-labelledby="tijdlijn-titel" className="min-w-0 space-y-3.5">
       <div className="flex items-center justify-between gap-3">
-        <h2 id="tijdlijn-titel" className="text-xl font-extrabold tracking-[-0.025em] text-white">Laatst gekeken</h2>
+        <h2 id="tijdlijn-titel" className="text-xl font-extrabold tracking-[-0.025em] text-white">Laatst beoordeeld</h2>
         <button
           type="button"
           onClick={() => { setOnlyUnseen((current) => !current); setFeedLimit(FEED_PAGE); }}
@@ -913,7 +913,7 @@ export default function FriendActivityPage({
                   <button type="button" onClick={() => selectFriend(post.friendId)} aria-label={`Profiel van ${name} openen`} className="mb-3.5 flex max-w-full items-center gap-3 rounded-2xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
                     <FilmAvatar avatarId={friendAvatars[post.friendId]} name={name} seed={post.friendId} className="h-11 w-11 shrink-0 text-base" />
                     <span className="min-w-0">
-                      <span className="block break-words text-[0.9375rem] leading-tight text-sky-100"><strong className="font-extrabold text-white">{name}</strong> keek {post.films.length === 1 ? 'een film' : `${post.films.length} films`}</span>
+                      <span className="block break-words text-[0.9375rem] leading-tight text-sky-100"><strong className="font-extrabold text-white">{name}</strong> beoordeelde {post.films.length === 1 ? 'een film' : `${post.films.length} films`}</span>
                       {minutes !== null && <span className="mt-1 block text-[0.8125rem] text-sky-100/75">{formatElapsedTime(minutes)}</span>}
                     </span>
                   </button>
@@ -940,7 +940,7 @@ export default function FriendActivityPage({
           <header className="relative isolate flex min-h-24 flex-col justify-center overflow-hidden rounded-[2rem] bg-[#10283e] px-5 py-4 sm:min-h-28 sm:px-8">
             <LibraryBannerArt src="/friends-cinema.png" />
             <h1 className="text-3xl font-black tracking-[-0.035em] sm:text-4xl">Vrienden</h1>
-            <p className="mt-1 text-sm text-sky-100">Wat je vrienden onlangs keken en welk cijfer ze gaven.</p>
+            <p className="mt-1 text-sm text-sky-100">Welke films je vrienden onlangs beoordeelden en welk cijfer ze gaven.</p>
           </header>
         )}
         {timeline}

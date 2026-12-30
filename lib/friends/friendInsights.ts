@@ -160,7 +160,7 @@ export interface FriendPost {
   films: Array<{ movieId: number; rating: number }>;
 }
 
-// "Laatst gekeken": één bericht per vriend per dag, zodat iemand die tien cijfers achter elkaar geeft
+// "Laatst beoordeeld": één bericht per vriend per dag, zodat iemand die tien cijfers achter elkaar geeft
 // niet het hele overzicht vult. Nieuwste bericht eerst.
 export function buildFriendPosts(rows: readonly FriendRatingRow[]): FriendPost[] {
   const time = (row: FriendRatingRow) => Date.parse(row.created_at || '') || 0;

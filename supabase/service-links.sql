@@ -5,7 +5,7 @@
 create table if not exists public.movie_service_links (
   movie_id bigint not null,            -- TMDB-id
   service text not null,               -- naam van de dienst, zoals in FilmMatch ('Netflix')
-  external_id text not null,           -- het nummer van de film bij die dienst
+  external_id text not null,           -- het nummer (of adres) van de film bij die dienst
   updated_at timestamptz not null default now(),
   primary key (movie_id, service)
 );

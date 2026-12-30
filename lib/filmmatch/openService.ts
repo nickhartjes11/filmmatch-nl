@@ -4,7 +4,7 @@ interface ServiceAddress {
   home: string;
   // Alleen bij diensten met een vast adres om op een titel te zoeken.
   search?: (title: string) => string;
-  // Alleen bij diensten waarvan we het nummer van een film kennen: direct naar de film (zie serviceIds.ts).
+  // Alleen bij diensten waarvan we het nummer van een film kennen: direct naar de film (zie serviceIds.ts en videolandLinks.ts).
   film?: (id: string) => string;
 }
 
@@ -13,7 +13,8 @@ const SERVICES: Record<string, ServiceAddress> = {
   'Prime Video': { home: 'https://www.primevideo.com/', search: (title) => `https://www.primevideo.com/search?phrase=${encodeURIComponent(title)}` },
   'Disney+': { home: 'https://www.disneyplus.com/' },
   'HBO Max': { home: 'https://play.hbomax.com/' },
-  Videoland: { home: 'https://www.videoland.com/' },
+  // De app luistert alleen naar v2.videoland.com, niet naar www. (zie videolandLinks.ts).
+  Videoland: { home: 'https://v2.videoland.com/', film: (id) => `https://v2.videoland.com/${encodeURIComponent(id)}` },
 };
 
 export interface ServiceLink {

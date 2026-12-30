@@ -22,7 +22,12 @@ test('bij de andere diensten vul je de titel zelf in', () => {
 
 test('met een Netflix-nummer ga je direct naar de film', () => {
   assert.deepEqual(serviceLink('Netflix', 'Whiplash', '70299275'), { url: 'https://www.netflix.com/title/70299275', needsTitle: false, direct: true });
-  assert.equal(serviceLink('Videoland', 'Whiplash', '123')?.url, 'https://www.videoland.com/');
+  assert.equal(serviceLink('Disney+', 'Whiplash', '123')?.url, 'https://www.disneyplus.com/');
+});
+
+test('Videoland opent op een adres waar de app naar luistert', () => {
+  assert.deepEqual(serviceLink('Videoland', 'The Holiday', 'the-holiday-p_1047'), { url: 'https://v2.videoland.com/the-holiday-p_1047', needsTitle: false, direct: true });
+  assert.equal(serviceLink('Videoland', 'Parasite')?.url, 'https://v2.videoland.com/');
 });
 
 test('een onbekende dienst heeft geen adres', () => {

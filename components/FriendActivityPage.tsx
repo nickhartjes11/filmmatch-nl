@@ -825,13 +825,14 @@ export default function FriendActivityPage({
           </p>
           {seen && <p className="mt-2 text-sm text-sky-100/75">{myRatings[movieId] !== undefined ? `Jij gaf een ${formatRating(myRatings[movieId])}` : 'Jij hebt deze film gezien'}</p>}
           {otherRaters(post.friendId, movieId)}
-          <div className="mt-auto flex flex-wrap gap-1.5 pt-3.5 sm:gap-2">
+          {/* Op een telefoon altijd naast elkaar, ook met "12 berichten"; op heel smalle schermen zonder icoontjes. */}
+          <div className="mt-auto flex flex-wrap gap-1.5 pt-3.5 sm:gap-2 max-sm:[&_button]:gap-1 max-sm:[&_button]:whitespace-nowrap max-sm:[&_button]:px-2 max-sm:[&_button]:text-xs max-sm:[&_svg]:h-3.5 max-sm:[&_svg]:w-3.5 max-[379px]:[&_svg]:hidden">
             {!seen && (
-              <button type="button" onClick={() => onToggleWatchlist(movie)} aria-pressed={onWatchlist} aria-label={`${movie.title} op je watchlist`} className={`${onWatchlist ? chosen : 'bg-rose-500 text-white hover:bg-rose-400'} ${pillButton} min-h-10 max-sm:px-2.5 max-sm:text-[0.8125rem]`}>
+              <button type="button" onClick={() => onToggleWatchlist(movie)} aria-pressed={onWatchlist} aria-label={`${movie.title} op je watchlist`} className={`${onWatchlist ? chosen : 'bg-rose-500 text-white hover:bg-rose-400'} ${pillButton} min-h-10 max-sm:flex-1`}>
                 <Icon name="bookmark" filled={onWatchlist} className="h-4 w-4" />Watchlist
               </button>
             )}
-            {onOpenChat && <div>{reactButton(post.friendId, movie)}</div>}
+            {onOpenChat && <div className="max-sm:flex-1">{reactButton(post.friendId, movie)}</div>}
           </div>
         </div>
       </div>

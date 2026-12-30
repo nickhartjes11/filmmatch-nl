@@ -10,6 +10,10 @@
       "schedule": "30 3 * * *"
     },
     {
+      "path": "/api/cron/service-links",
+      "schedule": "0 4 * * *"
+    },
+    {
       "path": "/api/cron/imdb",
       "schedule": "0 5 * * *"
     },

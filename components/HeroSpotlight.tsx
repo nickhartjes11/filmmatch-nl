@@ -450,7 +450,7 @@ export default function HeroSpotlight({
               )}
 
               {displayedMovie.providers && displayedMovie.providers.length > 0 && (
-                <FilmServiceLinks key={displayedMovie.id} title={displayedMovie.title} providers={displayedMovie.providers.slice(0, 4)} />
+                <FilmServiceLinks key={displayedMovie.id} movieId={displayedMovie.id} title={displayedMovie.title} providers={displayedMovie.providers.slice(0, 4)} />
               )}
             </div>
 

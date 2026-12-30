@@ -54,7 +54,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // api/movies hangt niet af van wie er is ingelogd: geen logincontrole, zodat Vercel de antwoorden kan bewaren.
-    '/((?!api/movies|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // api/movies en api/service-links hangen niet af van wie er is ingelogd: geen logincontrole, zodat Vercel de antwoorden kan bewaren.
+    '/((?!api/movies|api/service-links|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 };

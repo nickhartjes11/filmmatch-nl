@@ -6,10 +6,33 @@ import Icon from './Icon';
 import StreamingLogo from './StreamingLogo';
 import type { Provider } from './types';
 
+// Per film één keer vragen, ook als je hem vaker opent. Mislukt het, dan mag het later opnieuw.
+const knownLinks = new Map<number, Promise<Record<string, string>>>();
+function loadLinks(movieId: number) {
+  let links = knownLinks.get(movieId);
+  if (!links) {
+    links = fetch(`/api/service-links?movieId=${movieId}`).then(async (response) => {
+      if (!response.ok) throw new Error('Geen filmnummers');
+      const data: { links?: Record<string, string> } = await response.json();
+      return data.links ?? {};
+    }).catch(() => { knownLinks.delete(movieId); return {}; });
+    knownLinks.set(movieId, links);
+  }
+  return links;
+}
+
 // De streaminglogo's bij een geopende film. Tik erop en de dienst gaat open, waar het kan meteen bij deze film.
 // Zet dit in een rij met flex-wrap: de melding krijgt een eigen regel.
-export default function FilmServiceLinks({ title, providers }: { title: string; providers: readonly Provider[] }) {
+export default function FilmServiceLinks({ movieId, title, providers }: { movieId: number; title: string; providers: readonly Provider[] }) {
   const [copiedFor, setCopiedFor] = useState<string | null>(null);
+
+  // Nummers van de film bij de diensten. Tot die er zijn (of als ze ontbreken) zoekt de link op de titel.
+  const [filmIds, setFilmIds] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let active = true;
+    void loadLinks(movieId).then((links) => { if (active) setFilmIds(links); });
+    return () => { active = false; };
+  }, [movieId]);
 
   // De melding blijft staan tot je terug bent in FilmMatch, en verdwijnt daarna vanzelf.
   useEffect(() => {
@@ -37,10 +60,10 @@ export default function FilmServiceLinks({ title, providers }: { title: string; 
     <>
       <div className="flex flex-wrap items-center gap-1.5">
         {providers.map((provider) => {
-          const link = serviceLink(provider.provider_name, title);
+          const link = serviceLink(provider.provider_name, title, filmIds[provider.provider_name]);
           const logo = <StreamingLogo name={provider.provider_name} logoPath={provider.logo_path} className="h-7 w-7 rounded-lg" />;
           if (!link) return <span key={provider.provider_id} className="flex">{logo}</span>;
-          const label = link.needsTitle ? `${provider.provider_name} openen en de titel kopiëren` : `${title} zoeken op ${provider.provider_name}`;
+          const label = link.direct ? `${title} openen op ${provider.provider_name}` : link.needsTitle ? `${provider.provider_name} openen en de titel kopiëren` : `${title} zoeken op ${provider.provider_name}`;
           return (
             <a
               key={provider.provider_id}

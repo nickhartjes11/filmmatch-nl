@@ -570,7 +570,7 @@ export default function WatchTogetherPage({
               <div className="flex flex-wrap items-center gap-2">
                 {activeMovie.match_percentage !== undefined && <span className={'rounded-full px-2.5 py-1 text-xs font-extrabold ' + matchColors[getMatchColorBand(activeMovie.match_percentage)]}>{activeMovie.match_percentage}% groepsmatch</span>}
                 {rating && <span className="rounded-full bg-white/10 px-2.5 py-1 text-xs font-bold"><span className="rounded bg-[#f5c518] px-1 text-slate-950">IMDb</span> {String(rating).replace('.', ',')}</span>}
-                {!!activeMovie.providers?.length && <FilmServiceLinks key={activeMovie.id} title={activeMovie.title} providers={activeMovie.providers} />}
+                {!!activeMovie.providers?.length && <FilmServiceLinks key={activeMovie.id} movieId={activeMovie.id} title={activeMovie.title} providers={activeMovie.providers} />}
                 {activeVia && <span className="text-xs font-semibold text-sky-100/85">{activeVia}</span>}
               </div>
               {personScoreLine(activeMovie, true)}

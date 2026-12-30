@@ -9,8 +9,8 @@ test('alle diensten uit FilmMatch zijn te openen via een veilig adres', () => {
 });
 
 test('Netflix en Prime Video zoeken meteen op de titel, ook met vreemde tekens', () => {
-  assert.deepEqual(serviceLink('Netflix', 'Fast & Furious?'), { url: 'https://www.netflix.com/search?q=Fast%20%26%20Furious%3F', needsTitle: false });
-  assert.deepEqual(serviceLink('Prime Video', 'Amélie'), { url: 'https://www.primevideo.com/search?phrase=Am%C3%A9lie', needsTitle: false });
+  assert.deepEqual(serviceLink('Netflix', 'Fast & Furious?'), { url: 'https://www.netflix.com/search?q=Fast%20%26%20Furious%3F', needsTitle: false, direct: false });
+  assert.deepEqual(serviceLink('Prime Video', 'Amélie'), { url: 'https://www.primevideo.com/search?phrase=Am%C3%A9lie', needsTitle: false, direct: false });
 });
 
 test('bij de andere diensten vul je de titel zelf in', () => {
@@ -18,6 +18,11 @@ test('bij de andere diensten vul je de titel zelf in', () => {
     assert.equal(serviceLink(name, 'Whiplash')?.needsTitle, true);
     assert.equal(serviceLink(name)?.needsTitle, false);
   }
+});
+
+test('met een Netflix-nummer ga je direct naar de film', () => {
+  assert.deepEqual(serviceLink('Netflix', 'Whiplash', '70299275'), { url: 'https://www.netflix.com/title/70299275', needsTitle: false, direct: true });
+  assert.equal(serviceLink('Videoland', 'Whiplash', '123')?.url, 'https://www.videoland.com/');
 });
 
 test('een onbekende dienst heeft geen adres', () => {

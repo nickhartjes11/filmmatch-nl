@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFriendFeed, buildFriendInsights, buildFriendPicks, tasteMatch, type FriendRatingRow } from './friendInsights.ts';
+import { buildFriendInsights, buildFriendPicks, buildFriendPosts, tasteMatch, type FriendRatingRow } from './friendInsights.ts';
 
 const row = (user_id: string, movie_id: number, rating: number, created_at: string | null = null): FriendRatingRow => ({ user_id, movie_id, rating, created_at });
 
@@ -48,23 +48,24 @@ describe('buildFriendPicks', () => {
   });
 });
 
-describe('buildFriendFeed', () => {
-  const rows = [
-    row('a', 1, 7, '2026-01-01'),
-    row('b', 1, 9, '2026-01-05'),
-    row('a', 2, 9, '2026-01-03'),
-    row('c', 3, 10, '2025-12-01'),
-    row('a', 4, 5, '2026-01-06'),
-  ];
-
-  test('nieuwste eerst, elke film één keer met de laatste kijker voorop', () => {
-    const feed = buildFriendFeed(rows, 'recent');
-    assert.deepEqual(feed.map((item) => item.movieId), [4, 1, 2, 3]);
-    assert.deepEqual(feed[1].raters.map((item) => item.user_id), ['b', 'a']);
+describe('buildFriendPosts', () => {
+  test('bundelt films per vriend per dag, nieuwste eerst', () => {
+    const posts = buildFriendPosts([
+      row('a', 1, 7, '2026-01-05T10:00:00'),
+      row('b', 1, 9, '2026-01-05T11:00:00'),
+      row('a', 2, 9, '2026-01-05T12:00:00'),
+      row('a', 3, 5, '2026-01-04T12:00:00'),
+    ]);
+    assert.deepEqual(posts.map((post) => [post.friendId, post.films.map((film) => film.movieId)]), [['a', [2, 1]], ['b', [1]], ['a', [3]]]);
+    assert.equal(posts[0].createdAt, '2026-01-05T12:00:00');
   });
 
-  test('hoogste cijfer eerst, bij gelijk cijfer de film die de meesten zagen', () => {
-    const feed = buildFriendFeed(rows, 'rating');
-    assert.deepEqual(feed.map((item) => item.movieId), [3, 1, 2, 4]);
+  test('dezelfde film telt één keer en films zonder datum staan achteraan', () => {
+    const posts = buildFriendPosts([
+      row('a', 9, 6),
+      row('a', 1, 8, '2026-01-05T12:00:00'),
+      row('a', 1, 7, '2026-01-05T10:00:00'),
+    ]);
+    assert.deepEqual(posts.map((post) => post.films), [[{ movieId: 1, rating: 8 }], [{ movieId: 9, rating: 6 }]]);
   });
 });

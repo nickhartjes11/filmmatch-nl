@@ -741,7 +741,7 @@ export default function FriendActivityPage({
     <aside aria-label="Jouw vrienden" className="hidden space-y-3 lg:block">
       <h2 className="text-xl font-extrabold tracking-[-0.025em] text-white">Jouw vrienden</h2>
       {friendSearch}
-      <ul className="-mx-2 max-h-[60vh] space-y-1 overflow-y-auto overscroll-y-contain py-1 [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin]">
+      <ul className="-mx-2 max-h-[max(16rem,calc(100vh-24rem))] space-y-1 overflow-y-auto overscroll-y-contain py-1 [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin]">
         {foundFriends.map((friend) => {
           const insight = insights.get(friend.id);
           const match = insight?.tasteMatch ?? null;
@@ -904,12 +904,12 @@ export default function FriendActivityPage({
         </div>
       ) : (
         <>
-          <ul className="space-y-3.5">
+          <ul className="grid grid-cols-[minmax(0,1fr)] gap-3.5 min-[1400px]:grid-cols-2 min-[1400px]:gap-4 min-[2200px]:grid-cols-3">
             {visibleFeed.map((post) => {
               const name = nameOf(post.friendId);
               const minutes = minutesSince(post.createdAt);
               return (
-                <li key={post.key} className="rounded-[1.375rem] bg-[#1b4163]/70 p-4 sm:p-5">
+                <li key={post.key} className="min-w-0 rounded-[1.375rem] bg-[#1b4163]/70 p-4 sm:p-5">
                   <button type="button" onClick={() => selectFriend(post.friendId)} aria-label={`Profiel van ${name} openen`} className="mb-3.5 flex max-w-full items-center gap-3 rounded-2xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
                     <FilmAvatar avatarId={friendAvatars[post.friendId]} name={name} seed={post.friendId} className="h-11 w-11 shrink-0 text-base" />
                     <span className="min-w-0">
@@ -951,7 +951,7 @@ export default function FriendActivityPage({
   return (
     <div className="space-y-6 pb-6 text-sky-50">
       {!activeFriend && (
-        <header className="mx-auto flex w-full max-w-5xl items-center justify-between gap-4">
+        <header className="flex items-center justify-between gap-4">
           <h1 className="text-[1.75rem] font-black tracking-[-0.035em] text-white sm:text-4xl">Vrienden</h1>
           <button type="button" onClick={() => setAddOpen(true)} className={softButton}>
             <span aria-hidden="true" className="text-base leading-none">+</span> Vriend toevoegen
@@ -986,7 +986,7 @@ export default function FriendActivityPage({
               {friendGrid}
             </>
           ) : (
-            <div className="mx-auto grid w-full max-w-5xl grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-8 gap-y-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
               {friendFaces}
               {timeline}
               {friendSidebar}

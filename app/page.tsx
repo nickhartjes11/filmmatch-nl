@@ -1601,7 +1601,7 @@ function FilmMatchApp() {
                   {(selectedSpotlightMovie || (libraryView === 'discover' && discoveryMode === 'recommended' && !searchQuery.trim())) && (
                     <HeroSpotlight
                       movie={selectedSpotlightMovie}
-                      backLabel={isWatchlist ? 'Terug naar je watchlist' : isCinemaRequest ? 'Terug naar de bioscoop' : undefined}
+                      backLabel={isWatchlist ? 'Terug naar je watchlist' : isWatched ? 'Terug naar Gezien' : isCinemaRequest ? 'Terug naar de bioscoop' : selectedPerson ? `Terug naar films van ${selectedPerson.name}` : searchQuery.trim() ? 'Terug naar de resultaten' : undefined}
                       allMovies={visibleMovies}
                       watchlistIds={library.watchlist.map((m) => m.id)}
                       watchedIds={library.watched.map((m) => m.id)}

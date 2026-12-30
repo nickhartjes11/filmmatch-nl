@@ -12,6 +12,14 @@ export interface MovieApiResult extends Partial<Movie> {
   vote_average?: number;
   imdb_rating?: string | number;
   imdbRating?: string | number;
+  // false: de diensten konden niet worden opgevraagd.
+  providers_checked?: boolean;
+}
+
+// Een film in je lijsten bewaart de diensten van het moment van opslaan. Dit geeft de diensten van nu,
+// of null als we die niet zeker weten (dan blijft staan wat er stond).
+export function currentProviders(film: MovieApiResult): Movie['providers'] | null {
+  return film.providers_checked !== false && Array.isArray(film.providers) ? film.providers : null;
 }
 
 export interface PersonSearchResult {

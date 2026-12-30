@@ -2,6 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Movie } from '../../components/types';
 import {
+  currentProviders,
   buildWatchedStats, calculateAge, chooseRecommendationSeedIds, computePreferredGenres, curateCinemaMovies,
   filterLibraryMovies, mapMovieResults, matchesDiscoveryFilters, platformsWithProviderLogos,
   FIVE_PLATFORMS, type LibraryFilterOptions,
@@ -148,4 +149,12 @@ describe('filterLibraryMovies', () => {
     filterLibraryMovies({ ...base, movies, librarySort: 'rating' });
     assert.deepEqual(movies.map((m) => m.id), [1, 2]);
   });
+});
+
+test('diensten van nu: leeg telt ook, maar een mislukte vraag niet', () => {
+  const netflix = [{ provider_id: 8, provider_name: 'Netflix', logo_path: '/n.png' }];
+  assert.deepEqual(currentProviders({ id: 1, title: 'A', providers: netflix }), netflix);
+  assert.deepEqual(currentProviders({ id: 1, title: 'A', providers: [], providers_checked: true }), []);
+  assert.equal(currentProviders({ id: 1, title: 'A', providers: [], providers_checked: false }), null);
+  assert.equal(currentProviders({ id: 1, title: 'A' }), null);
 });

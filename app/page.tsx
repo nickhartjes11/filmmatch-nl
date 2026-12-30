@@ -39,7 +39,7 @@ import { calculateMatchScore, type MatchPreferences, type MovieTasteSignals, typ
 import {
   ALL_PLATFORM_NAMES, FIVE_PLATFORMS, TARGET_DISCOVERY_COUNT, buildWatchedStats, chooseRecommendationSeedIds, computePreferredGenres,
   filterLibraryMovies, platformsWithProviderLogos,
-  type AppView, type MovieApiResult, type MovieTasteMetadata, type PersonSearchResult,
+  type AppView, currentProviders, type MovieApiResult, type MovieTasteMetadata, type PersonSearchResult,
 } from '../lib/filmmatch/catalog';
 import { clearOnboardingDraft, readOnboardingDraft, storeOnboardingDraft, type OnboardingDraft } from '../lib/filmmatch/onboardingDraft';
 import { useLibrarySort } from '../lib/filmmatch/useLibrarySort';
@@ -356,6 +356,8 @@ function FilmMatchApp() {
       // Speelduur en taal: oudere films in je lijsten zijn opgeslagen zonder deze gegevens.
       // Titel en poster: daar staat soms nog de vertaalde versie ("De Leeuwenkoning").
       const movieFacts = new Map<number, { title?: string; poster_path?: string; runtime_minutes: number | null; original_language: string | null }>();
+      // Diensten: een film kan intussen ergens af zijn, of er juist bij zijn gekomen.
+      const providersNow = new Map<number, Movie['providers']>();
       try {
         for (let offset = 0; offset < ids.length; offset += 25) {
           const response = await fetch(`/api/movies?metadataIds=${ids.slice(offset, offset + 25).join(',')}`, { signal: controller.signal });
@@ -364,6 +366,8 @@ function FilmMatchApp() {
           if (controller.signal.aborted) return;
           const films: MovieApiResult[] = Array.isArray(data.movies) ? data.movies : [];
           for (const film of films) {
+            const providers = currentProviders(film);
+            if (providers) providersNow.set(film.id, providers);
             if (film.rating_source === 'IMDb' && film.rating) imdbRatings.set(film.id, { rating: String(film.rating), votes: typeof film.imdb_votes === 'number' ? film.imdb_votes : null });
             if (film.runtime_minutes || film.original_language) movieFacts.set(film.id, { title: film.title, poster_path: film.poster_path, runtime_minutes: film.runtime_minutes ?? null, original_language: film.original_language ?? null });
           }
@@ -373,8 +377,9 @@ function FilmMatchApp() {
       } catch { /* Existing catalog and saved metadata remain usable. */ }
       if (controller.signal.aborted) return;
       if (metadata.length) rememberOnboardingMovies(metadata);
-      if (imdbRatings.size || movieFacts.size) {
-        const updateRatings = (movie: Movie): Movie => {
+      if (imdbRatings.size || movieFacts.size || providersNow.size) {
+        const updateRatings = (saved: Movie): Movie => {
+          const movie = { ...saved, providers: providersNow.get(saved.id) ?? saved.providers };
           const facts = movieFacts.get(movie.id);
           const withFacts = facts ? {
             ...movie,

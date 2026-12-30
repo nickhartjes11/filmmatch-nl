@@ -842,6 +842,8 @@ async function handleGet(request: Request) {
               rating,
               rating_source: rating ? 'IMDb' : null,
               providers,
+              // Mislukte vraag: een lege lijst betekent dan niet dat de film nergens staat.
+              providers_checked: Boolean(providerResponse?.ok),
             };
 
 

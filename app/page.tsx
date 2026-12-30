@@ -1577,7 +1577,8 @@ function FilmMatchApp() {
               {authError && <p role="alert" className="rounded-2xl bg-rose-500/20 px-4 py-2.5 text-sm text-rose-100">{authError}</p>}
               {movieLoadError && <p role="alert" className="rounded-2xl bg-rose-500/20 px-4 py-2.5 text-sm text-rose-100">{movieLoadError}</p>}
 
-              {selectedPerson && <PersonHeader person={selectedPerson} />}
+              {/* Film geopend: dan gaat het om de film. Via de terugknop zie je de acteur of regisseur weer. */}
+              {selectedPerson && !selectedSpotlightMovie && <PersonHeader person={selectedPerson} />}
 
               {showLibraryBanner && (
                 <LibraryBanner

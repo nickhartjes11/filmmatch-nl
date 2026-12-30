@@ -66,8 +66,10 @@ const GRID_PAGE = 24;
 const SEARCH_FROM = 15;
 // Zoveel berichten per keer bij "Laatst beoordeeld".
 const FEED_PAGE = 10;
-// Zoveel posters in één bericht; de rest staat op de pagina van die vriend.
-const POST_FILMS = 10;
+// Zoveel films onder elkaar in één bericht, zodat één vriend niet het hele overzicht vult.
+const POST_FILMS = 3;
+// Zoveel films komen erbij na een tik op "Toon nog … films".
+const POST_FILMS_MORE = 10;
 // Een ring om je vriend: gaf deze week een cijfer, en je hebt zijn of haar pagina sindsdien niet geopend.
 const NEWS_DAYS = 7;
 const NEWS_RING = 'ring-[3px] ring-rose-400 ring-offset-[3px] ring-offset-[#1a3d5c]';
@@ -471,6 +473,9 @@ export default function FriendActivityPage({
     !onlyUnseen || (!watchedSet.has(row.movie_id) && myRatings[row.movie_id] === undefined))),
   [allFriendRows, onlyUnseen, watchedSet, myRatings]);
   const visibleFeed = activeFriendId ? [] : feed.slice(0, feedLimit);
+  // Per bericht hoeveel films je ziet, als je er meer opende.
+  const [postLimits, setPostLimits] = useState<Record<string, number>>({});
+  const filmsIn = (post: FriendPost) => post.films.slice(0, postLimits[post.key] ?? POST_FILMS);
 
   const [visits, setVisits] = useState<Record<string, number>>(() => readVisits(currentUserId));
   const [openedAt] = useState(() => Date.now());
@@ -485,7 +490,7 @@ export default function FriendActivityPage({
   const getMovie = useMovieMetadata(
     [
       ...picks.map((pick) => pick.movieId),
-      ...visibleFeed.flatMap((post) => post.films.slice(0, POST_FILMS).map((film) => film.movieId)),
+      ...visibleFeed.flatMap((post) => filmsIn(post).map((film) => film.movieId)),
       ...visibleGridRows.map((row) => row.movie_id),
     ],
     allMovies,
@@ -801,7 +806,7 @@ export default function FriendActivityPage({
     );
   };
 
-  // Eén film in een bericht: poster met alles wat je wilt weten ernaast.
+  // Eén film in een bericht: poster met alles wat je wilt weten ernaast. Op brede schermen staan de knoppen rechts.
   const singleFilm = (post: FriendPost, movieId: number, rating: number) => {
     const movie = getMovie(movieId);
     if (!movie) return <div aria-hidden="true" className="aspect-[2/3] w-24 animate-pulse rounded-2xl bg-[#244967]/70 sm:w-32" />;
@@ -814,19 +819,21 @@ export default function FriendActivityPage({
         <button type="button" onClick={open} aria-label={`${movie.title} openen`} className="relative aspect-[2/3] w-24 shrink-0 self-start overflow-hidden rounded-2xl bg-[#10283e] transition hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300 sm:w-32">
           <Poster movie={movie} />
         </button>
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h3 className="text-lg font-extrabold leading-tight tracking-[-0.02em] text-white sm:text-xl">
-            <button type="button" onClick={open} className="break-words rounded text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">{movie.title}</button>
-          </h3>
-          <p className="mt-1 text-sm text-sky-100/75">{[movie.release_date?.slice(0, 4), movie.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</p>
-          <p className="mt-3 flex items-center gap-2 text-sm text-sky-50">
-            <span className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-lg px-1.5 text-base font-black ${ratingColors(rating)}`}>{formatRating(rating)}</span>
-            van {name}
-          </p>
-          {seen && <p className="mt-2 text-sm text-sky-100/75">{myRatings[movieId] !== undefined ? `Jij gaf een ${formatRating(myRatings[movieId])}` : 'Jij hebt deze film gezien'}</p>}
-          {otherRaters(post.friendId, movieId)}
+        <div className="flex min-w-0 flex-1 flex-col xl:flex-row xl:items-center xl:gap-6">
+          <div className="min-w-0 xl:flex-1">
+            <h3 className="text-lg font-extrabold leading-tight tracking-[-0.02em] text-white sm:text-xl">
+              <button type="button" onClick={open} className="break-words rounded text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">{movie.title}</button>
+            </h3>
+            <p className="mt-1 text-sm text-sky-100/75">{[movie.release_date?.slice(0, 4), movie.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</p>
+            <p className="mt-3 flex items-center gap-2 text-sm text-sky-50">
+              <span className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-lg px-1.5 text-base font-black ${ratingColors(rating)}`}>{formatRating(rating)}</span>
+              van {name}
+            </p>
+            {seen && <p className="mt-2 text-sm text-sky-100/75">{myRatings[movieId] !== undefined ? `Jij gaf een ${formatRating(myRatings[movieId])}` : 'Jij hebt deze film gezien'}</p>}
+            {otherRaters(post.friendId, movieId)}
+          </div>
           {/* Op een telefoon altijd naast elkaar, ook met "12 berichten"; op heel smalle schermen zonder icoontjes. */}
-          <div className="mt-auto flex flex-wrap gap-1.5 pt-3.5 sm:gap-2 max-sm:[&_button]:gap-1 max-sm:[&_button]:whitespace-nowrap max-sm:[&_button]:px-2 max-sm:[&_button]:text-xs max-sm:[&_svg]:h-3.5 max-sm:[&_svg]:w-3.5 max-[379px]:[&_svg]:hidden">
+          <div className="mt-auto flex flex-wrap gap-1.5 pt-3.5 sm:gap-2 xl:mt-0 xl:shrink-0 xl:pt-0 max-sm:[&_button]:gap-1 max-sm:[&_button]:whitespace-nowrap max-sm:[&_button]:px-2 max-sm:[&_button]:text-xs max-sm:[&_svg]:h-3.5 max-sm:[&_svg]:w-3.5 max-[379px]:[&_svg]:hidden">
             {!seen && (
               <button type="button" onClick={() => onToggleWatchlist(movie)} aria-pressed={onWatchlist} aria-label={`${movie.title} op je watchlist`} className={`${onWatchlist ? chosen : 'bg-rose-500 text-white hover:bg-rose-400'} ${pillButton} min-h-10 max-sm:flex-1`}>
                 <Icon name="bookmark" filled={onWatchlist} className="h-4 w-4" />Watchlist
@@ -838,35 +845,6 @@ export default function FriendActivityPage({
       </div>
     );
   };
-
-  // Meer films op één dag: een rij posters met alleen het cijfer. Tik op een film voor de rest.
-  const filmRow = (post: FriendPost) => (
-    <ul className="-mx-4 flex gap-3 overflow-x-auto overscroll-x-contain px-4 pb-1 pt-1 sm:-mx-5 sm:px-5 [scrollbar-color:rgba(96,165,250,0.3)_transparent] [scrollbar-width:thin] max-sm:[scrollbar-width:none]">
-      {post.films.slice(0, POST_FILMS).map(({ movieId, rating }) => {
-        const movie = getMovie(movieId);
-        return (
-          <li key={movieId} className="w-28 shrink-0">
-            {movie ? (
-              <button type="button" onClick={() => openFromRow(post.friendId, movieId, rating, movie, post.createdAt)} aria-label={`${movie.title}, ${nameOf(post.friendId)} gaf een ${formatRating(rating)}`} className="group w-full rounded-xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
-                <span className="relative block aspect-[2/3] overflow-hidden rounded-xl bg-[#10283e] transition group-hover:brightness-110">
-                  <Poster movie={movie} />
-                  <span className={`absolute right-1.5 top-1.5 flex h-8 min-w-8 items-center justify-center rounded-lg px-1.5 text-sm font-black ${ratingColors(rating)}`}>{formatRating(rating)}</span>
-                </span>
-                <span className="mt-1.5 line-clamp-2 text-[0.8125rem] font-semibold leading-tight text-white">{movie.title}</span>
-              </button>
-            ) : <div aria-hidden="true" className="aspect-[2/3] animate-pulse rounded-xl bg-[#244967]/70" />}
-          </li>
-        );
-      })}
-      {post.films.length > POST_FILMS && (
-        <li className="w-28 shrink-0">
-          <button type="button" onClick={() => selectFriend(post.friendId)} className="flex aspect-[2/3] w-full items-center justify-center rounded-xl bg-white/10 px-2 text-center text-sm font-bold text-white transition hover:bg-white/20 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">
-            Nog {post.films.length - POST_FILMS} {post.films.length - POST_FILMS === 1 ? 'film' : 'films'}
-          </button>
-        </li>
-      )}
-    </ul>
-  );
 
   const timeline = (
     <section aria-labelledby="tijdlijn-titel" className="min-w-0 space-y-3.5">
@@ -891,10 +869,12 @@ export default function FriendActivityPage({
         </div>
       ) : (
         <>
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-3.5 min-[1400px]:grid-cols-2 min-[1400px]:gap-4 min-[2200px]:grid-cols-3">
+          <ul className="space-y-3.5">
             {visibleFeed.map((post) => {
               const name = nameOf(post.friendId);
               const minutes = minutesSince(post.createdAt);
+              const films = filmsIn(post);
+              const hidden = post.films.length - films.length;
               return (
                 <li key={post.key} className="min-w-0 rounded-[1.375rem] bg-[#1b4163]/70 p-4 sm:p-5">
                   <button type="button" onClick={() => selectFriend(post.friendId)} aria-label={`Profiel van ${name} openen`} className="mb-3.5 flex max-w-full items-center gap-3 rounded-2xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-300">
@@ -904,7 +884,14 @@ export default function FriendActivityPage({
                       {minutes !== null && <span className="mt-1 block text-[0.8125rem] text-sky-100/75">{formatElapsedTime(minutes)}</span>}
                     </span>
                   </button>
-                  {post.films.length === 1 ? singleFilm(post, post.films[0].movieId, post.films[0].rating) : filmRow(post)}
+                  <ul className="divide-y divide-white/10">
+                    {films.map((film) => <li key={film.movieId} className="py-4 first:pt-0 last:pb-0">{singleFilm(post, film.movieId, film.rating)}</li>)}
+                  </ul>
+                  {hidden > 0 && (
+                    <button type="button" onClick={() => setPostLimits((current) => ({ ...current, [post.key]: films.length + POST_FILMS_MORE }))} className={`${softButton} mt-4 w-full`}>
+                      Toon nog {Math.min(hidden, POST_FILMS_MORE)} {hidden === 1 ? 'film' : 'films'} van {name}
+                    </button>
+                  )}
                 </li>
               );
             })}

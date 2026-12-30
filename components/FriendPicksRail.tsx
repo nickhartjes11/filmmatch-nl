@@ -8,6 +8,7 @@ import { buildFriendPicks } from '../lib/friends/friendInsights';
 import { useFriendRatings, useMovieMetadata } from '../lib/friends/useFriendData';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { isFeatureFilm } from '../lib/featureFilms';
+import { ALL_PLATFORM_NAMES } from '../lib/filmmatch/catalog';
 
 // "Favorieten van je vrienden" op Aanbevolen: films die vrienden een 8 of hoger gaven en die jij nog niet zag.
 interface FriendPicksRailProps {
@@ -54,12 +55,14 @@ export default function FriendPicksRail({
   }, [rows, myRatings, watchedIds, matchPreferences]);
   const getMovie = useMovieMetadata(picks.map((pick) => pick.movieId), allMovies);
 
+  // Geen dienst gekozen: dan tellen ze alle vijf, net als bij de andere rijen. Nooit films die nergens te streamen zijn.
+  const platforms = selectedPlatforms.length ? selectedPlatforms : ALL_PLATFORM_NAMES;
   const items = picks
     .map((pick) => {
       const known = getMovie(pick.movieId);
       if (!known?.poster_path || !isFeatureFilm(known)) return null;
       // Net als de andere rijen op Aanbevolen: alleen wat je op jouw diensten kunt kijken. Op Vrienden zie je alles.
-      if (selectedPlatforms.length && !known.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name))) return null;
+      if (!known.providers?.some((provider) => platforms.includes(provider.provider_name))) return null;
       const movie: Movie = matchPreferences && known.genres?.length
         ? { ...known, match_percentage: calculateMatchScore({ ...known, genres: known.genres }, matchPreferences) }
         : known;

@@ -468,7 +468,7 @@ export default function HeroSpotlight({
             )}
 
             {friendActivity && (
-              <div className="flex flex-wrap items-center gap-2 pt-1 text-sm text-sky-100">
+              <div className="relative flex flex-wrap items-center gap-2 pt-1 text-sm text-sky-100">
                 <span aria-hidden="true" className={`flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-tr text-xs font-black text-white ${friendActivity.avatarGradient || 'from-sky-500 to-indigo-600'}`}>
                   {friendActivity.initial}
                 </span>
@@ -478,7 +478,7 @@ export default function HeroSpotlight({
                     <strong className={`${ratingBadge(friendActivity.rating)} h-8 min-w-8 text-base`}>{formatRating(friendActivity.rating)}</strong>
                   </>
                 ) : <span>{friendActivity.name} heeft deze film gezien</span>}
-                {friendAction && <span className="min-w-32">{friendAction}</span>}
+                {friendAction && <span className="flex min-w-32 items-center gap-2">{friendAction}</span>}
               </div>
             )}
 

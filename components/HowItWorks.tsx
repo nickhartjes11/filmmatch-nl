@@ -80,7 +80,6 @@ export const QUESTIONS: Question[] = [
     answer: (
       <>
         <p>Tik bij <strong>Vrienden</strong> op <strong>Reageer</strong> onder een film die een vriend een cijfer gaf. Jullie krijgen dan een gesprek over die film. Alle gesprekken vind je terug bij het tabje <strong>Gesprekken</strong>.</p>
-        <p>Liever geen gesprek? Tik op het gezichtje naast het cijfer en geef een emoji. Die is te zien voor je vriend en voor vrienden die jullie allebei hebben.</p>
         <p>Houd een bericht ingedrukt om met een emoji te reageren, of tik er twee keer op voor een ❤️. Op de computer staat er een knopje naast het bericht.</p>
         <p>Andere gebruikers kunnen niet meelezen. Met de drie puntjes in een gesprek zet je de meldingen uit, verwijder je het gesprek of blokkeer je iemand.</p>
       </>
@@ -122,7 +121,7 @@ export const QUESTIONS: Question[] = [
     icon: 'bell',
     question: 'Hoe zet ik meldingen aan?',
     answer: (
-      <p>Ga naar Profiel → Instellingen → Meldingen en tik op Meldingen aanzetten. Je kiest zelf welke meldingen je wilt: vriendverzoeken, berichten en emoji’s, en als een film van je watchlist op jouw dienst komt. Op een iPhone werken meldingen alleen als FilmMatch op je beginscherm staat.</p>
+      <p>Ga naar Profiel → Instellingen → Meldingen en tik op Meldingen aanzetten. Je kiest zelf welke meldingen je wilt: vriendverzoeken en berichten, en als een film van je watchlist op jouw dienst komt. Op een iPhone werken meldingen alleen als FilmMatch op je beginscherm staat.</p>
     ),
   },
   {

@@ -88,7 +88,7 @@ export default function NotificationSettings() {
   };
 
   const options: Array<{ key: 'notify_friends' | 'notify_watchlist'; label: string; hint: string }> = [
-    { key: 'notify_friends', label: 'Vrienden', hint: 'Vriendverzoeken, berichten en emoji’s van vrienden' },
+    { key: 'notify_friends', label: 'Vrienden', hint: 'Vriendverzoeken en berichten van vrienden' },
     { key: 'notify_watchlist', label: 'Watchlist', hint: 'Een film van je watchlist staat nu op jouw dienst' },
   ];
 

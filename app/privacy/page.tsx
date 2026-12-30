@@ -41,7 +41,6 @@ export default function PrivacyPage() {
               <li>Je beoordelingen tellen zonder je naam mee in het gemiddelde van de FilmMatch Top 50, die alle gebruikers kunnen zien.</li>
               <li>Je vrienden op FilmMatch en wat je met hen deelt, zoals je beoordelingen.</li>
               <li>De berichten en emoji&rsquo;s die je met vrienden uitwisselt over films, en wie je hebt geblokkeerd.</li>
-              <li>De emoji&rsquo;s die je bij het cijfer van een vriend zet. Die vriend ziet ze, en ook vrienden die jullie allebei hebben.</li>
               <li>Als je meldingen aanzet: het adres van je toestel waar we de melding naartoe sturen.</li>
               <li>Technische gegevens zoals je IP-adres, die nodig zijn om de website te laten werken en te beveiligen.</li>
             </ul>

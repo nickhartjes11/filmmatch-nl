@@ -16,14 +16,11 @@ import { buildStamps, countEarned, passportRank } from '../lib/filmmatch/stamps'
 import Icon, { type IconName } from './Icon';
 import { chosen, pageTitle, panel, pillButton, primaryButton, ratingColors, sectionTitle, softButton } from './ui';
 import { MovieCard } from './MovieGrid';
-import RatingReactions, { ReactionLabel, type NamedReaction } from './RatingReactions';
 import ReactButton from './ReactButton';
 import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
-import { chatKey, reactionFor, type Chat } from '../lib/chat/chat';
-import { joinNames, reactionsOn, recentlyReceived } from '../lib/friends/ratingReactions';
-import { useRatingReactions } from '../lib/friends/useRatingReactions';
+import { chatKey, type Chat } from '../lib/chat/chat';
 
 export interface FriendProfile {
   id: string;
@@ -73,8 +70,6 @@ const FEED_PAGE = 10;
 const POST_FILMS = 10;
 // Een ring om je vriend: gaf deze week een cijfer, en je hebt zijn of haar pagina sindsdien niet geopend.
 const NEWS_DAYS = 7;
-// Emoji's op jouw cijfers: hooguit zoveel regels bovenaan.
-const RECEIVED_LINES = 3;
 const NEWS_RING = 'ring-[3px] ring-rose-400 ring-offset-[3px] ring-offset-[#1a3d5c]';
 
 type FriendRequest = { person_id: string; display_name: string; incoming: boolean };
@@ -487,13 +482,8 @@ export default function FriendActivityPage({
   // Vriendenrij: eventueel gefilterd op naam.
   const [friendQuery, setFriendQuery] = useState('');
 
-  // Emoji's bij cijfers; null zolang de database dit nog niet kent.
-  const { reactions, error: reactionError, react } = useRatingReactions(currentUserId);
-  const received = useMemo(() => reactions && currentUserId ? recentlyReceived(reactions, currentUserId, NEWS_DAYS, RECEIVED_LINES) : [], [reactions, currentUserId]);
-
   const getMovie = useMovieMetadata(
     [
-      ...received.map((item) => item.movieId),
       ...picks.map((pick) => pick.movieId),
       ...visibleFeed.flatMap((post) => post.films.slice(0, POST_FILMS).map((film) => film.movieId)),
       ...visibleGridRows.map((row) => row.movie_id),
@@ -566,17 +556,11 @@ export default function FriendActivityPage({
     <ReactButton chat={chats?.get(chatKey(friendId, movie.id))} friendName={nameOf(friendId)} movieTitle={movie.title} onClick={() => onOpenChat(friendId, movie.id)} />
   );
 
-  const namedReactions = (friendId: string, movieId: number): NamedReaction[] => reactionsOn(reactions ?? [], friendId, movieId)
-    .map((reaction) => ({ name: nameOf(reaction.userId), emoji: reaction.emoji, mine: reaction.userId === currentUserId }));
-  const emojiButton = (friendId: string, movie: Movie) => reactions && (
-    <RatingReactions reactions={namedReactions(friendId, movie.id)} friendName={nameOf(friendId)} movieTitle={movie.title} onReact={(emoji) => void react(friendId, movie.id, emoji, movie.title)} />
-  );
-
   const spotlight = spotlightMovie && spotlightActivity && (
     <HeroSpotlight
       movie={spotlightMovie}
       friendActivity={spotlightActivity}
-      friendAction={spotlightActivity.friendId ? <>{emojiButton(String(spotlightActivity.friendId), spotlightMovie)}{reactButton(String(spotlightActivity.friendId), spotlightMovie)}</> : undefined}
+      friendAction={spotlightActivity.friendId ? reactButton(String(spotlightActivity.friendId), spotlightMovie) : undefined}
       watchlistIds={myWatchlistIds}
       watchedIds={myWatchedIds}
       onToggleWatchlist={onToggleWatchlist}
@@ -835,11 +819,10 @@ export default function FriendActivityPage({
             <button type="button" onClick={open} className="break-words rounded text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">{movie.title}</button>
           </h3>
           <p className="mt-1 text-sm text-sky-100/75">{[movie.release_date?.slice(0, 4), movie.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ')}</p>
-          <div className="relative mt-3 flex items-center gap-2 text-sm text-sky-50">
+          <p className="mt-3 flex items-center gap-2 text-sm text-sky-50">
             <span className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-lg px-1.5 text-base font-black ${ratingColors(rating)}`}>{formatRating(rating)}</span>
-            <span className="min-w-0 break-words max-sm:mr-auto sm:mr-1">van {name}</span>
-            {emojiButton(post.friendId, movie)}
-          </div>
+            van {name}
+          </p>
           {seen && <p className="mt-2 text-sm text-sky-100/75">{myRatings[movieId] !== undefined ? `Jij gaf een ${formatRating(myRatings[movieId])}` : 'Jij hebt deze film gezien'}</p>}
           {otherRaters(post.friendId, movieId)}
           <div className="mt-auto flex flex-wrap gap-1.5 pt-3.5 sm:gap-2">
@@ -867,7 +850,6 @@ export default function FriendActivityPage({
                 <span className="relative block aspect-[2/3] overflow-hidden rounded-xl bg-[#10283e] transition group-hover:brightness-110">
                   <Poster movie={movie} />
                   <span className={`absolute right-1.5 top-1.5 flex h-8 min-w-8 items-center justify-center rounded-lg px-1.5 text-sm font-black ${ratingColors(rating)}`}>{formatRating(rating)}</span>
-                  <ReactionLabel reactions={namedReactions(post.friendId, movieId)} />
                 </span>
                 <span className="mt-1.5 line-clamp-2 text-[0.8125rem] font-semibold leading-tight text-white">{movie.title}</span>
               </button>
@@ -936,23 +918,6 @@ export default function FriendActivityPage({
     </section>
   );
 
-  // Wat vrienden van jouw cijfers vonden: een paar rustige regels, na een week vanzelf weg.
-  const receivedLines = received.flatMap(({ movieId, reactions: given }) => {
-    const title = getMovie(movieId)?.title;
-    if (!title) return [];
-    const symbols = [...new Set(given.map((reaction) => reactionFor(reaction.emoji)?.symbol))].join('');
-    const rating = myRatings[movieId];
-    const text = <><strong className="font-bold text-white">{joinNames(given.map((reaction) => nameOf(reaction.userId)))}</strong> {given.length === 1 ? 'reageerde' : 'reageerden'} op {rating === undefined ? 'jouw cijfer' : `jouw ${formatRating(rating)}`} voor {title}</>;
-    return [
-      <li key={movieId} className="flex items-start gap-2.5 text-[0.9375rem] leading-snug text-sky-100">
-        <span className="shrink-0">{symbols}</span>
-        {onOpenChat
-          ? <button type="button" onClick={() => onOpenChat(given[0].userId, movieId)} className="min-w-0 rounded text-left hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-300">{text}</button>
-          : <span className="min-w-0">{text}</span>}
-      </li>,
-    ];
-  });
-
   if (!currentUserId) {
     return (
       <div className="space-y-6 pb-6 text-sky-50">
@@ -980,9 +945,6 @@ export default function FriendActivityPage({
       )}
 
       <RequestsBanner state={requestsState} />
-
-      {!activeFriend && receivedLines.length > 0 && <ul aria-label="Emoji's op jouw cijfers" className="space-y-2">{receivedLines}</ul>}
-      {reactionError && <p role="alert" className="text-sm text-rose-200">{reactionError}</p>}
 
       {friends.length === 0 ? (
         <section aria-labelledby="stappen-titel" className={`${panel} space-y-5 p-6`}>

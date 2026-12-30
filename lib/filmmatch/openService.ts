@@ -14,7 +14,8 @@ const SERVICES: Record<string, ServiceAddress> = {
   Netflix: { home: 'https://www.netflix.com/browse', search: (title) => `https://www.netflix.com/search?q=${encodeURIComponent(title)}`, film: (id) => `https://www.netflix.com/title/${encodeURIComponent(id)}` },
   'Prime Video': { home: 'https://www.primevideo.com/', search: (title) => `https://www.primevideo.com/search?phrase=${encodeURIComponent(title)}` },
   'Disney+': { home: 'https://www.disneyplus.com/', film: (id) => `https://www.disneyplus.com/browse/${encodeURIComponent(id)}` },
-  'HBO Max': { home: 'https://play.hbomax.com/' },
+  // De app opent wel bij /movies, maar niet bij de voorpagina. /home en /search doen het zonder app niet.
+  'HBO Max': { home: 'https://play.hbomax.com/movies' },
   // De app luistert alleen naar v2.videoland.com, niet naar www. (zie videolandLinks.ts).
   Videoland: { home: 'https://v2.videoland.com/', film: (id) => `https://v2.videoland.com/${encodeURIComponent(id)}` },
 };

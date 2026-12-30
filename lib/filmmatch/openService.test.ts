@@ -23,7 +23,7 @@ test('bij de andere diensten vul je de titel zelf in', () => {
 test('met een Netflix-nummer ga je direct naar de film', () => {
   assert.deepEqual(serviceLink('Netflix', 'Whiplash', '70299275'), { url: 'https://www.netflix.com/title/70299275', needsTitle: false, direct: true });
   assert.equal(serviceLink('Disney+', 'Coco', 'entity-1')?.url, 'https://www.disneyplus.com/browse/entity-1');
-  assert.equal(serviceLink('HBO Max', 'Whiplash', '123')?.url, 'https://play.hbomax.com/');
+  assert.equal(serviceLink('HBO Max', 'Whiplash', '123')?.url, 'https://play.hbomax.com/movies');
 });
 
 test('Videoland opent op een adres waar de app naar luistert', () => {
@@ -33,7 +33,7 @@ test('Videoland opent op een adres waar de app naar luistert', () => {
 
 test('een complete link werkt ook, maar alleen naar de dienst zelf', () => {
   assert.deepEqual(serviceLink('HBO Max', 'Dune', 'https://play.hbomax.com/movie/abc'), { url: 'https://play.hbomax.com/movie/abc', needsTitle: false, direct: true });
-  assert.deepEqual(serviceLink('HBO Max', 'Dune', 'https://elders.nl/movie/abc'), { url: 'https://play.hbomax.com/', needsTitle: true, direct: false });
+  assert.deepEqual(serviceLink('HBO Max', 'Dune', 'https://elders.nl/movie/abc'), { url: 'https://play.hbomax.com/movies', needsTitle: true, direct: false });
 });
 
 test('een onbekende dienst heeft geen adres', () => {

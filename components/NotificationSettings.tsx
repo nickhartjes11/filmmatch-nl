@@ -8,13 +8,15 @@ import { primaryButton, sectionTitle, softButton } from './ui';
 
 // Meldingen aanzetten op dit toestel en kiezen welke soorten je wilt.
 
+type PrefKey = 'notify_friends' | 'notify_watchlist' | 'notify_friday';
+
 export default function NotificationSettings() {
   const { standalone, ios } = useInstallApp();
   const [device, setDevice] = useState<DeviceState | 'loading'>('loading');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [showIos, setShowIos] = useState(false);
-  const [prefs, setPrefs] = useState({ notify_friends: true, notify_watchlist: true });
+  const [prefs, setPrefs] = useState<Record<PrefKey, boolean>>({ notify_friends: true, notify_watchlist: true, notify_friday: true });
 
   // Wat is de status op dit toestel?
   useEffect(() => {
@@ -32,8 +34,8 @@ export default function NotificationSettings() {
       const supabase = createSupabaseBrowserClient();
       const { data: userData } = await supabase?.auth.getUser() ?? { data: { user: null } };
       if (!supabase || !userData.user) return;
-      const { data } = await supabase.from('profiles').select('notify_friends, notify_watchlist').eq('id', userData.user.id).maybeSingle();
-      if (data) setPrefs({ notify_friends: data.notify_friends !== false, notify_watchlist: data.notify_watchlist !== false });
+      const { data } = await supabase.from('profiles').select('notify_friends, notify_watchlist, notify_friday').eq('id', userData.user.id).maybeSingle();
+      if (data) setPrefs({ notify_friends: data.notify_friends !== false, notify_watchlist: data.notify_watchlist !== false, notify_friday: data.notify_friday !== false });
     })();
   }, []);
 
@@ -67,7 +69,7 @@ export default function NotificationSettings() {
     }
   };
 
-  const togglePref = async (key: 'notify_friends' | 'notify_watchlist') => {
+  const togglePref = async (key: PrefKey) => {
     const next = { ...prefs, [key]: !prefs[key] };
     setPrefs(next);
     const supabase = createSupabaseBrowserClient();
@@ -82,14 +84,15 @@ export default function NotificationSettings() {
   const deviceText: Record<DeviceState, string> = {
     'unsupported': 'Deze browser ondersteunt geen meldingen. Gebruik FilmMatch als app op je telefoon.',
     'needs-install': 'Op iPhone werken meldingen alleen als FilmMatch op je beginscherm staat.',
-    'off': 'Seintje bij vriendverzoeken, berichten en als een watchlist-film op jouw dienst komt.',
+    'off': 'Seintje bij vriendverzoeken, berichten en als een watchlist-film op jouw dienst komt. En elke vrijdag één filmtip.',
     'on': 'Meldingen staan aan op dit toestel.',
     'blocked': 'Je hebt meldingen voor FilmMatch geblokkeerd. Zet ze weer aan in de instellingen van je telefoon of browser.',
   };
 
-  const options: Array<{ key: 'notify_friends' | 'notify_watchlist'; label: string; hint: string }> = [
+  const options: Array<{ key: PrefKey; label: string; hint: string }> = [
     { key: 'notify_friends', label: 'Vrienden', hint: 'Vriendverzoeken en berichten van vrienden' },
     { key: 'notify_watchlist', label: 'Watchlist', hint: 'Een film van je watchlist staat nu op jouw dienst' },
+    { key: 'notify_friday', label: 'Vrijdagtip', hint: 'Elke vrijdag één film voor die avond' },
   ];
 
   return (

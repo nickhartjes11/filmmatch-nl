@@ -51,7 +51,8 @@ export async function releaseNotification(admin: SupabaseClient, recipient: stri
 }
 
 // Stuurt een melding naar alle toestellen van één gebruiker. Verlopen toestellen worden opgeruimd.
-export async function sendPushToUser(admin: SupabaseClient, userId: string, payload: PushPayload): Promise<number> {
+// ttlSeconds: hoelang de melding nog bezorgd mag worden als het toestel uit staat (standaard een dag).
+export async function sendPushToUser(admin: SupabaseClient, userId: string, payload: PushPayload, ttlSeconds = 60 * 60 * 24): Promise<number> {
   if (!pushIsConfigured()) return 0;
   const { data } = await admin.from('push_subscriptions').select('endpoint, p256dh, auth').eq('user_id', userId);
   const subscriptions: Array<{ endpoint: string; p256dh: string; auth: string }> = data ?? [];
@@ -61,7 +62,7 @@ export async function sendPushToUser(admin: SupabaseClient, userId: string, payl
       await webpush.sendNotification(
         { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
         JSON.stringify(payload),
-        { TTL: 60 * 60 * 24 }
+        { TTL: ttlSeconds }
       );
       sent += 1;
     } catch (error) {

@@ -24,7 +24,8 @@ alter table public.profiles
   add column if not exists disliked_movie_ids bigint[] not null default '{}',
   add column if not exists unseen_movie_ids bigint[] not null default '{}',
   add column if not exists notify_friends boolean not null default true,
-  add column if not exists notify_watchlist boolean not null default true;
+  add column if not exists notify_watchlist boolean not null default true,
+  add column if not exists notify_friday boolean not null default true;
 
 -- ---------------------------------------------------------------------------
 -- Watchlist en gezien

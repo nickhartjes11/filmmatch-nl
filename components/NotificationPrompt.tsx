@@ -70,7 +70,7 @@ export default function NotificationPrompt({ request, userId, topic = 'watchlist
 
   const asking = phase === 'ask' || phase === 'needs-install' || phase === 'error';
   const title = phase === 'done' ? 'Gelukt!' : phase === 'blocked' ? 'Meldingen staan uit' : 'Zullen we je een seintje geven?';
-  const about = topic === 'chat' ? 'Je hoort het als een vriend je antwoordt.' : 'Je hoort het als een film van je watchlist op jouw streamingdienst komt.';
+  const about = topic === 'chat' ? 'Je hoort het als een vriend je antwoordt.' : 'Je hoort het als een film van je watchlist op jouw streamingdienst komt. En elke vrijdag krijg je één filmtip.';
   const text: Record<Exclude<Phase, 'hidden'>, string> = {
     'ask': about,
     'needs-install': `${about} Op iPhone zet je FilmMatch daarvoor eerst op je beginscherm.`,

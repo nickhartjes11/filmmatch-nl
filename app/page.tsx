@@ -37,7 +37,7 @@ import { groupFriendRatingsByMovie } from '../lib/friends/friendInsights';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { calculateMatchScore, type MatchPreferences, type MovieTasteSignals, type RatedMovieTasteSignals } from '@/lib/recommendations/matchScore';
 import {
-  ALL_PLATFORM_NAMES, FIVE_PLATFORMS, TARGET_DISCOVERY_COUNT, buildWatchedStats, chooseRecommendationSeedIds, computePreferredGenres,
+  ALL_PLATFORM_NAMES, FIVE_PLATFORMS, TARGET_DISCOVERY_COUNT, buildWatchedStats, chooseRecommendationSeedIds, computePreferredGenres, mapMovieResults,
   filterLibraryMovies, platformsWithProviderLogos,
   type AppView, currentProviders, type MovieApiResult, type MovieTasteMetadata, type PersonSearchResult,
 } from '../lib/filmmatch/catalog';
@@ -60,7 +60,7 @@ function FilmMatchApp() {
     setCurrentView(view);
   };
   // Pagina die geopend moet worden na het tikken op een pushmelding.
-  const pendingOpenRef = useRef<'friends' | 'watchlist' | 'help' | 'chat' | null>(null);
+  const pendingOpenRef = useRef<'friends' | 'watchlist' | 'help' | 'chat' | { film: number } | null>(null);
   // Vragenpagina binnen de app: welke vraag openklappen.
   const [helpQuestion, setHelpQuestion] = useState<string | null>(null);
   const openHelp = (question: string | null = null) => {
@@ -565,23 +565,6 @@ function FilmMatchApp() {
     return () => window.removeEventListener('filmmatch:open-help', onOpenHelp);
   }, []);
 
-  // Geopend via een pushmelding: ga na het inloggen meteen naar de juiste pagina.
-  useEffect(() => {
-    if (currentView !== 'dashboard' || !authUserId || !pendingOpenRef.current) return;
-    const target = pendingOpenRef.current;
-    pendingOpenRef.current = null;
-    if (target === 'friends' || target === 'chat') {
-      navigateToView(target === 'chat' ? 'chats' : 'friends');
-      void loadFriendsActivity(authUserId);
-    } else if (target === 'help') {
-      navigateToView('help');
-    } else {
-      setLibraryView('watchlist');
-      setPreviousLibraryView('watchlist');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentView, authUserId]);
-
   const loadAuthenticatedUser = async (user: User) => {
     if (authUserRef.current !== user.id) return;
     try {
@@ -882,6 +865,8 @@ function FilmMatchApp() {
       if (open === 'help') setHelpQuestion(url.searchParams.get('vraag'));
       const chat = open === 'chat' ? readChatTarget(url.searchParams) : null;
       if (chat) { pendingOpenRef.current = 'chat'; setChatTarget(chat); }
+      const film = open === 'film' ? Number(url.searchParams.get('film')) : 0;
+      if (Number.isSafeInteger(film) && film > 0) pendingOpenRef.current = { film };
       // Geopend via /aanmelden of /inloggen: meteen het juiste scherm tonen.
       // Wie al ingelogd is, wordt hieronder in verifySession alsnog doorgestuurd.
       if (open === 'register' || open === 'login') {
@@ -1188,6 +1173,35 @@ function FilmMatchApp() {
     });
     return () => cancelAnimationFrame(frame);
   }, [spotlightScrollRequest]);
+
+  // Een film openen waarvan we alleen het nummer weten (vanuit de vrijdagtip).
+  const openFilmById = async (id: number) => {
+    try {
+      const response = await fetch(`/api/movies?metadataIds=${id}`);
+      const data = response.ok ? await response.json() : null;
+      const [movie] = mapMovieResults(Array.isArray(data?.movies) ? data.movies : []);
+      if (movie) selectSpotlightMovie(movie);
+    } catch { /* geen verbinding: dan blijft gewoon Aanbevolen staan */ }
+  };
+
+  // Geopend via een pushmelding: ga na het inloggen meteen naar de juiste pagina.
+  useEffect(() => {
+    if (currentView !== 'dashboard' || !authUserId || !pendingOpenRef.current) return;
+    const target = pendingOpenRef.current;
+    pendingOpenRef.current = null;
+    if (typeof target === 'object') {
+      void openFilmById(target.film);
+    } else if (target === 'friends' || target === 'chat') {
+      navigateToView(target === 'chat' ? 'chats' : 'friends');
+      void loadFriendsActivity(authUserId);
+    } else if (target === 'help') {
+      navigateToView('help');
+    } else {
+      setLibraryView('watchlist');
+      setPreviousLibraryView('watchlist');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentView, authUserId]);
 
   const clearSearch = () => {
     setSearchQuery('');

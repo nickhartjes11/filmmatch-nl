@@ -121,7 +121,7 @@ export const QUESTIONS: Question[] = [
     icon: 'bell',
     question: 'Hoe zet ik meldingen aan?',
     answer: (
-      <p>Ga naar Profiel → Instellingen → Meldingen en tik op Meldingen aanzetten. Je kiest zelf welke meldingen je wilt: vriendverzoeken en berichten, en als een film van je watchlist op jouw dienst komt. Op een iPhone werken meldingen alleen als FilmMatch op je beginscherm staat.</p>
+      <p>Ga naar Profiel → Instellingen → Meldingen en tik op Meldingen aanzetten. Je kiest zelf welke meldingen je wilt: vriendverzoeken en berichten, als een film van je watchlist op jouw dienst komt, en elke vrijdag één filmtip voor die avond. Op een iPhone werken meldingen alleen als FilmMatch op je beginscherm staat.</p>
     ),
   },
   {

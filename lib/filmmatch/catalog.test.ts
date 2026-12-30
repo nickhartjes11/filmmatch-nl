@@ -99,9 +99,9 @@ describe('computePreferredGenres', () => {
 });
 
 describe('buildWatchedStats', () => {
-  test('aantal, gemiddeld cijfer en vaakst gekeken genre', () => {
+  test('aantal en gemiddeld cijfer', () => {
     const watched = [film(1, { genres: ['Drama'] }), film(2, { genres: ['Drama', 'Oorlog'] })];
-    assert.equal(buildWatchedStats(watched, { 1: 8, 2: 7 }), '2 films · gemiddeld cijfer 7,5 · vaakst gekeken: drama');
+    assert.equal(buildWatchedStats(watched, { 1: 8, 2: 7 }), '2 films · gemiddeld cijfer 7,5');
     assert.equal(buildWatchedStats([film(1)], {}), '1 film');
   });
 });

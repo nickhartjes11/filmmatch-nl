@@ -175,17 +175,13 @@ export function computePreferredGenres(
   return Array.from(genreWeights.values()).sort((a, b) => b.weight - a.weight).map((g) => g.name).slice(0, 2);
 }
 
-// Eén regel voor de Gezien-banner, bijvoorbeeld "12 films · gemiddeld cijfer 7,5 · vaakst gekeken: drama".
+// Eén regel voor de Gezien-banner, bijvoorbeeld "12 films · gemiddeld cijfer 7,5".
 export function buildWatchedStats(watched: readonly Movie[], ratingsByMovieId: Readonly<Record<number, number>>): string {
   const ratings = watched.map((movie) => ratingsByMovieId[movie.id]).filter((value): value is number => typeof value === 'number');
   const average = ratings.length ? ratings.reduce((sum, value) => sum + value, 0) / ratings.length : null;
-  const genreCounts = new Map<string, number>();
-  watched.forEach((movie) => (movie.genres || []).forEach((genre) => genreCounts.set(genre, (genreCounts.get(genre) || 0) + 1)));
-  const favoriteGenre = [...genreCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
   return [
     `${watched.length} ${watched.length === 1 ? 'film' : 'films'}`,
     average !== null ? `gemiddeld cijfer ${average.toFixed(1).replace('.', ',')}` : null,
-    favoriteGenre ? `vaakst gekeken: ${favoriteGenre.toLocaleLowerCase()}` : null,
   ].filter(Boolean).join(' · ');
 }
 

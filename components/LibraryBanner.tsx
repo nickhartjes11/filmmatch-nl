@@ -37,9 +37,9 @@ export function LibrarySortControls({ libraryView, cinemaMode, librarySort, onCh
 }) {
   const options: Array<[LibrarySort, string]> = [
     ['default', libraryView === 'cinema' ? (cinemaMode === 'upcoming' ? 'Releasedatum' : 'Populair') : 'Recent'],
-    ['rating', libraryView === 'watched' ? 'Mijn hoogste cijfer' : 'Hoogste cijfer'],
+    // Hoogste cijfer alleen bij Gezien (je eigen cijfers); films in de bioscoop hebben nog te weinig stemmen.
+    libraryView === 'watched' ? ['rating', 'Mijn hoogste cijfer'] : ['match', 'Beste match'],
   ];
-  if (libraryView !== 'watched') options.push(['match', 'Beste match']);
   return (
     <div className={choiceBar} role="group" aria-label="Films sorteren">
       {options.map(([sort, label]) => (

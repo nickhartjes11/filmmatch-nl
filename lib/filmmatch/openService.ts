@@ -1,5 +1,7 @@
 // Een streamingdienst openen vanuit FilmMatch. Staat de app op je telefoon, dan neemt die het adres meestal over.
 
+import { safeServiceUrl } from './streamingLinks.ts';
+
 interface ServiceAddress {
   home: string;
   // Alleen bij diensten met een vast adres om op een titel te zoeken.
@@ -29,7 +31,11 @@ export interface ServiceLink {
 export function serviceLink(name: string, title?: string, filmId?: string): ServiceLink | null {
   const service = Object.hasOwn(SERVICES, name) ? SERVICES[name] : null;
   if (!service) return null;
-  if (filmId && service.film) return { url: service.film(filmId), needsTitle: false, direct: true };
+  // Een complete link in plaats van een nummer.
+  if (filmId?.startsWith('https:')) {
+    const url = safeServiceUrl(name, filmId);
+    if (url) return { url, needsTitle: false, direct: true };
+  } else if (filmId && service.film) return { url: service.film(filmId), needsTitle: false, direct: true };
   const query = title?.trim();
   if (query && service.search) return { url: service.search(query), needsTitle: false, direct: false };
   return { url: service.home, needsTitle: Boolean(query), direct: false };

@@ -27,6 +27,8 @@ export default function SiteFooter({ className = '' }: SiteFooterProps) {
         <p>
           Streaminggegevens (waar je een film kunt kijken) via{' '}
           <a href="https://www.justwatch.com/nl" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">JustWatch</a>.
+          Directe links naar films mede via de{' '}
+          <a href="https://www.movieofthenight.com/about/api" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-white">Streaming Availability API by Movie of the Night</a>.
         </p>
         <p>
           IMDb-cijfers: informatie met dank aan{' '}

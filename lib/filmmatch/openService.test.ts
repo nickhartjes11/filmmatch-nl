@@ -31,6 +31,11 @@ test('Videoland opent op een adres waar de app naar luistert', () => {
   assert.equal(serviceLink('Videoland', 'Parasite')?.url, 'https://v2.videoland.com/');
 });
 
+test('een complete link werkt ook, maar alleen naar de dienst zelf', () => {
+  assert.deepEqual(serviceLink('HBO Max', 'Dune', 'https://play.hbomax.com/movie/abc'), { url: 'https://play.hbomax.com/movie/abc', needsTitle: false, direct: true });
+  assert.deepEqual(serviceLink('HBO Max', 'Dune', 'https://elders.nl/movie/abc'), { url: 'https://play.hbomax.com/', needsTitle: true, direct: false });
+});
+
 test('een onbekende dienst heeft geen adres', () => {
   assert.equal(serviceLink('Onbekend', 'Whiplash'), null);
   assert.equal(serviceLink('constructor'), null);

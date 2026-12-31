@@ -6,6 +6,7 @@ import OnboardingFilmPicker from './OnboardingFilmPicker';
 import AvatarChoice from './AvatarChoice';
 import Icon from './Icon';
 import { MIN_TASTE_REACTIONS, canFinishTasteSelection, type OnboardingMovie, type MovieReaction } from '../lib/recommendations/onboardingCatalog';
+import { readInvite } from '../lib/friends/invite';
 import type { StreamingPlatform } from './types';
 
 interface RegisterFlowProps {
@@ -122,6 +123,8 @@ export default function RegisterFlow({
   onCheckConfirmed,
 }: RegisterFlowProps) {
   const [checking, setChecking] = useState(false);
+  // Via de link van een vriend? Laat dan zien van wie, ook als je onderweg even weg was.
+  const [invite] = useState(() => readInvite());
   // Elke nieuwe stap begint bovenaan (op telefoons stond je anders halverwege de pagina).
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
@@ -182,6 +185,11 @@ export default function RegisterFlow({
           </header>
 
         <div className="min-w-0">
+          {invite && registerStep !== 2 && (
+            <p className="mb-5 rounded-2xl bg-white/10 px-4 py-2.5 text-center text-sm text-sky-50">
+              Uitgenodigd door <strong className="text-white">{invite.name || 'een vriend'}</strong>. Na het aanmelden gaat je vriendverzoek vanzelf mee.
+            </p>
+          )}
           {authError && <p role="alert" className="mb-5 rounded-2xl bg-rose-950/60 px-4 py-2.5 text-sm text-rose-100">{authError}</p>}
           {authNotice && <p role="status" className="mb-5 rounded-2xl bg-emerald-950/55 px-4 py-2.5 text-sm text-emerald-100">{authNotice}</p>}
 

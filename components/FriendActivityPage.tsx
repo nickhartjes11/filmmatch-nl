@@ -21,6 +21,7 @@ import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { createSupabaseBrowserClient } from '../lib/supabase/client';
 import { chatKey, type Chat } from '../lib/chat/chat';
+import { inviteMessage, inviteUrl, whatsAppUrl } from '../lib/friends/invite';
 
 export interface FriendProfile {
   id: string;
@@ -59,7 +60,6 @@ const EMPTY_FRIENDS: FriendProfile[] = [];
 const EMPTY_MOVIE_IDS: number[] = [];
 const EMPTY_RATINGS: Record<number, number> = {};
 const AVATAR_COLORS = 'from-sky-500 to-indigo-600';
-const SITE_URL = 'https://www.filmmatch.nl';
 // Zoveel films per keer in het overzicht van één vriend.
 const GRID_PAGE = 24;
 // Pas bij meer vrienden dan dit verschijnt een zoekvak; tot die tijd is de rij kort genoeg.
@@ -248,21 +248,23 @@ function RequestsBanner({ state }: { state: RequestsState }) {
 }
 
 // Venster "Vriend toevoegen": uitnodigen, je naam delen of iemand zoeken.
-function AddFriendDialog({ open, onClose, state, friends, currentUserName }: {
+function AddFriendDialog({ open, onClose, state, friends, currentUserId, currentUserName }: {
   open: boolean;
   onClose: () => void;
   state: RequestsState;
   friends: FriendProfile[];
+  currentUserId: string;
   currentUserName?: string;
 }) {
   const [query, setQuery] = useState('');
   const [matches, setMatches] = useState<FriendProfile[] | null>(null);
   const [inviteStatus, setInviteStatus] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inviteRef = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
     if (!open) return;
-    inputRef.current?.focus();
+    // Niet het zoekveld: dan schuift op een telefoon het toetsenbord over de knoppen.
+    inviteRef.current?.focus();
     const closeOnEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); };
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
@@ -270,7 +272,7 @@ function AddFriendDialog({ open, onClose, state, friends, currentUserName }: {
 
   if (!open) return null;
 
-  const inviteText = `Ik gebruik FilmMatch om te kiezen welke film we kijken. Maak ook een account en voeg me toe, mijn gebruikersnaam is ${currentUserName || ''}.`;
+  const message = inviteMessage(currentUserId);
   const outgoing = state.requests.filter((request) => !request.incoming);
 
   const search = () => state.run(async () => {
@@ -281,21 +283,12 @@ function AddFriendDialog({ open, onClose, state, friends, currentUserName }: {
     setMatches(data ?? []);
   });
 
-  const share = async () => {
-    setInviteStatus('');
-    if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-      try { await navigator.share({ title: 'FilmMatch.nl', text: inviteText, url: SITE_URL }); } catch { /* geannuleerd */ }
-      return;
-    }
-    window.open(`https://wa.me/?text=${encodeURIComponent(`${inviteText} ${SITE_URL}`)}`, '_blank', 'noopener,noreferrer');
-  };
-
-  const copy = async (text: string, done: string) => {
+  const copy = async (text: string, done: string, failed: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setInviteStatus(done);
     } catch {
-      setInviteStatus(`Je gebruikersnaam is ${currentUserName}.`);
+      setInviteStatus(failed);
     }
   };
 
@@ -305,26 +298,27 @@ function AddFriendDialog({ open, onClose, state, friends, currentUserName }: {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="vriend-toevoegen-titel" className="text-2xl font-extrabold tracking-[-0.025em] text-white">Vriend toevoegen</h2>
-            <p className="mt-1 text-sm text-sky-100/80">Nodig iemand uit of zoek op gebruikersnaam.</p>
+            <p className="mt-1 text-sm text-sky-100/80">Stuur je eigen link. Maakt iemand daarmee een account, dan krijg jij vanzelf een vriendverzoek.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Sluiten" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-lg text-white hover:bg-white/20">×</button>
         </div>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          <button type="button" onClick={() => void share()} className={primaryButton}>Uitnodiging delen</button>
-          <button type="button" onClick={() => void copy(`${inviteText} ${SITE_URL}`, 'Uitnodiging gekopieerd. Plak hem in een bericht.')} className={softButton}>Link kopiëren</button>
+          <a ref={inviteRef} href={whatsAppUrl(message)} target="_blank" rel="noopener noreferrer" className={`${pillButton} min-h-12 bg-[#25d366] text-[#06301a] hover:bg-[#4be083]`}>
+            <Icon name="chat" className="h-5 w-5" /> Uitnodigen via WhatsApp
+          </a>
+          <button type="button" onClick={() => void copy(inviteUrl(currentUserId), 'Link gekopieerd. Plak hem in een bericht.', `Jouw link: ${inviteUrl(currentUserId)}`)} className={`${softButton} min-h-12`}>Link kopiëren</button>
         </div>
-        <button type="button" onClick={() => void copy(currentUserName || '', 'Gebruikersnaam gekopieerd.')} className="w-full rounded-2xl bg-white/5 px-4 py-3 text-left text-sm text-sky-100 transition hover:bg-white/10">
+        <button type="button" onClick={() => void copy(currentUserName || '', 'Gebruikersnaam gekopieerd.', `Je gebruikersnaam is ${currentUserName}.`)} className="w-full rounded-2xl bg-white/5 px-4 py-3 text-left text-sm text-sky-100 transition hover:bg-white/10">
           Jouw gebruikersnaam: <strong className="text-white">{currentUserName}</strong>
           <span className="float-right text-xs font-semibold text-rose-300">Kopieer</span>
         </button>
-        {inviteStatus && <p role="status" className="text-sm text-emerald-200">{inviteStatus}</p>}
+        {inviteStatus && <p role="status" className="break-words text-sm text-emerald-200">{inviteStatus}</p>}
 
         <form className="space-y-3" onSubmit={(event) => { event.preventDefault(); void search(); }}>
           <label htmlFor="vriend-zoeken" className="text-sm font-semibold text-white">Zoek op gebruikersnaam</label>
           <div className="flex gap-2">
             <input
-              ref={inputRef}
               id="vriend-zoeken"
               type="search"
               placeholder="Bijvoorbeeld sanne"
@@ -988,7 +982,7 @@ export default function FriendActivityPage({
         </>
       )}
 
-      <AddFriendDialog open={addOpen} onClose={closeAdd} state={requestsState} friends={friends} currentUserName={currentUserName} />
+      <AddFriendDialog open={addOpen} onClose={closeAdd} state={requestsState} friends={friends} currentUserId={currentUserId} currentUserName={currentUserName} />
     </div>
   );
 }

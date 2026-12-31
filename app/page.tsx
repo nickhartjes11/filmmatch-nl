@@ -23,7 +23,10 @@ import { useChats } from '../lib/chat/useChats';
 import HeroSpotlight from '../components/HeroSpotlight';
 import DismissedToast from '../components/DismissedToast';
 import DismissedMovies from '../components/DismissedMovies';
+import Icon from '../components/Icon';
 import QuickLinks from '../components/QuickLinks';
+import { ACCOUNT_INVITE_KEY, readInvite } from '../lib/friends/invite';
+import { useInvite } from '../lib/friends/useInvite';
 import AuthPage from '../components/AuthPage';
 import MovieGrid from '../components/MovieGrid';
 import MovieRatingDialog from '../components/MovieRatingDialog';
@@ -511,6 +514,8 @@ function FilmMatchApp() {
     return Array.from(posters.values()).slice(0, 5);
   }, [library.watched, selectedFavorites, onboardingChoices, savedTasteMovies]);
 
+  const inviteNotice = useInvite(authUserId, authReady && currentView === 'dashboard');
+
   const loadFriendRequestCount = async (userId: string) => {
     try {
       const supabase = createSupabaseBrowserClient();
@@ -683,11 +688,12 @@ function FilmMatchApp() {
     if (!supabase) return;
     const draft = buildOnboardingDraft();
     storeOnboardingDraft(draft);
+    const invite = readInvite();
     setAuthLoading(true);
     const { data, error } = await supabase.auth.signUp({
       email: accountEmail.trim(),
       password: accountPassword,
-      options: { data: { display_name: displayName.trim(), [ACCOUNT_DRAFT_KEY]: packAccountDraft(draft) }, emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { data: { display_name: displayName.trim(), [ACCOUNT_DRAFT_KEY]: packAccountDraft(draft), ...(invite ? { [ACCOUNT_INVITE_KEY]: invite } : {}) }, emailRedirectTo: `${window.location.origin}/auth/callback` },
     });
     if (error) {
       setAuthLoading(false);
@@ -1478,6 +1484,13 @@ function FilmMatchApp() {
                 Geef films die je gezien hebt een cijfer, dan worden je tips steeds beter.
               </p>
               <button type="button" onClick={() => setShowWelcome(false)} aria-label="Welkomstbericht sluiten" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sky-100 transition hover:bg-white/10">✕</button>
+            </div>
+          )}
+          {inviteNotice.message && (
+            <div role="status" className="flex items-center gap-3 rounded-[1.75rem] bg-white/10 px-5 py-3 text-sm text-sky-50">
+              <Icon name="friends" className="h-5 w-5 shrink-0 text-rose-300" />
+              <p className="flex-1 leading-relaxed">{inviteNotice.message}</p>
+              <button type="button" onClick={inviteNotice.dismiss} aria-label="Bericht sluiten" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sky-100 transition hover:bg-white/10">✕</button>
             </div>
           )}
           {showDailyFiveBanner && (

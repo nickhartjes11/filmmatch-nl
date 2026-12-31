@@ -21,6 +21,8 @@ import ChatList from '../components/ChatList';
 import { chatKey, readChatTarget, type ChatTarget } from '../lib/chat/chat';
 import { useChats } from '../lib/chat/useChats';
 import HeroSpotlight from '../components/HeroSpotlight';
+import DismissedToast from '../components/DismissedToast';
+import QuickLinks from '../components/QuickLinks';
 import AuthPage from '../components/AuthPage';
 import MovieGrid from '../components/MovieGrid';
 import MovieRatingDialog from '../components/MovieRatingDialog';
@@ -41,7 +43,7 @@ import {
   filterLibraryMovies, platformsWithProviderLogos,
   type AppView, currentProviders, type MovieApiResult, type MovieTasteMetadata, type PersonSearchResult,
 } from '../lib/filmmatch/catalog';
-import { clearOnboardingDraft, readOnboardingDraft, storeOnboardingDraft, type OnboardingDraft } from '../lib/filmmatch/onboardingDraft';
+import { ACCOUNT_DRAFT_KEY, clearOnboardingDraft, packAccountDraft, readAccountDraft, readOnboardingDraft, storeOnboardingDraft, type OnboardingDraft } from '../lib/filmmatch/onboardingDraft';
 import { useLibrarySort } from '../lib/filmmatch/useLibrarySort';
 import { useDailyFive } from '../lib/filmmatch/useDailyFive';
 import { countJudgedGenres, DAILY_FIVE_ENABLED, type DailyFiveAction } from '../lib/filmmatch/dailyFive';
@@ -653,14 +655,22 @@ function FilmMatchApp() {
     return !error;
   };
 
+  // Staat je smaak in je profiel, dan is de kopie bij je login niet meer nodig.
+  const clearAccountDraft = async () => {
+    try { await createSupabaseBrowserClient()?.auth.updateUser({ data: { [ACCOUNT_DRAFT_KEY]: null } }); } catch { /* blijft staan, kan geen kwaad */ }
+  };
+
   // Ingelogd maar nog niet klaar met registreren? Gebruik dan de bewaarde smaak als die er is.
   // Geeft true terug als het profiel daarmee compleet is.
   const finishFromStoredDraft = async (user: User): Promise<boolean> => {
-    const draft = readOnboardingDraft();
+    // Eerst je account: dat werkt ook als je de bevestigingsmail in een andere browser of op je telefoon opent.
+    const accountDraft = readAccountDraft(user.user_metadata);
+    const draft = accountDraft || readOnboardingDraft();
     if (!draft || !(await saveOnboardingDraft(user.id, draft))) return false;
     clearOnboardingDraft();
     await loadAuthenticatedUser(user);
     setShowWelcome(true);
+    if (accountDraft) void clearAccountDraft();
     return true;
   };
 
@@ -676,7 +686,7 @@ function FilmMatchApp() {
     const { data, error } = await supabase.auth.signUp({
       email: accountEmail.trim(),
       password: accountPassword,
-      options: { data: { display_name: displayName.trim() }, emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: { data: { display_name: displayName.trim(), [ACCOUNT_DRAFT_KEY]: packAccountDraft(draft) }, emailRedirectTo: `${window.location.origin}/auth/callback` },
     });
     if (error) {
       setAuthLoading(false);
@@ -690,6 +700,7 @@ function FilmMatchApp() {
       const saved = await saveOnboardingDraft(data.user.id, draft);
       if (saved) clearOnboardingDraft();
       await loadAuthenticatedUser(data.user);
+      if (saved) void clearAccountDraft();
       setAuthLoading(false);
       if (authUserRef.current !== data.user.id) return;
       setAuthReady(true);
@@ -1056,6 +1067,8 @@ function FilmMatchApp() {
 
   const toggleWatchlist = async (movie: Movie) => {
     const isSaved = library.watchlist.some((m) => m.id === movie.id);
+    // Toch op je watchlist? Dan is hij niet langer "niks voor mij".
+    if (!isSaved && dislikedMovieIds.includes(movie.id)) void saveDislikedMovies(dislikedMovieIds.filter((id) => id !== movie.id));
     setLibrary((prev) => ({
       ...prev,
       watchlist: isSaved ? prev.watchlist.filter((m) => m.id !== movie.id) : [movie, ...prev.watchlist],
@@ -1126,13 +1139,27 @@ function FilmMatchApp() {
   };
 
   // "Niks voor mij": telt mee in je smaak, net als een 💔 bij het registreren.
-  const saveDislikedMovies = async (ids: number[], added?: Movie) => {
+  const saveDislikedMovies = async (ids: number[], added?: Movie): Promise<boolean> => {
     setDislikedMovieIds(ids);
     if (added) setTasteMovieMetadata((current) => ({ ...current, [added.id]: { ...added, genres: added.genres ?? [], runtime_minutes: added.runtime_minutes ?? null } }));
     const supabase = createSupabaseBrowserClient();
-    if (!supabase || !authUserId) return;
+    if (!supabase || !authUserId) return false;
     const { error } = await supabase.from('profiles').update({ disliked_movie_ids: ids }).eq('id', authUserId);
     if (error) console.warn('Keuze kon niet worden opgeslagen:', error.message);
+    return !error;
+  };
+
+  // De knop "Niks voor mij" bij een film: hij verdwijnt uit je tips, met de kans om dat terug te draaien.
+  const [dismissedMovie, setDismissedMovie] = useState<{ movie: Movie; failed: boolean } | null>(null);
+  const setMovieDismissed = async (movie: Movie, dismissed: boolean) => {
+    const others = dislikedMovieIds.filter((id) => id !== movie.id);
+    setDismissedMovie(dismissed ? { movie, failed: false } : null);
+    if (dismissed && selectedSpotlightMovie?.id === movie.id) selectSpotlightMovie(null);
+    const saved = await saveDislikedMovies(dismissed ? [...others, movie.id] : others, dismissed ? movie : undefined);
+    if (saved) return;
+    // Niet bewaard: zet de film terug, anders lijkt het alsof het gelukt is.
+    setDislikedMovieIds((ids) => dismissed ? ids.filter((id) => id !== movie.id) : [...ids.filter((id) => id !== movie.id), movie.id]);
+    setDismissedMovie({ movie, failed: true });
   };
 
   const undoDailyFiveReject = (movie: Movie) => {
@@ -1351,6 +1378,18 @@ function FilmMatchApp() {
     );
   }
 
+  const openTop50 = () => { navigateToView('top50'); void top50.refresh(); };
+  const openLibraryView = (view: LibraryView) => {
+    setCurrentView('dashboard');
+    setLibraryView(view);
+    setSelectedPerson(null);
+    setVisibleMovieLimit(TARGET_DISCOVERY_COUNT);
+    setPreviousLibraryView(view);
+    setSpotlightMovieId(null);
+    setSelectedSpotlightMovie(null);
+    setSearchQuery('');
+  };
+
   const navigationPlatforms = platformsWithProviderLogos(FIVE_PLATFORMS, [...library.watched, ...library.watchlist, ...movies]);
 
   return (
@@ -1362,7 +1401,7 @@ function FilmMatchApp() {
         profileActive={currentView === 'profile'}
         helpActive={currentView === 'help'}
         top50Active={currentView === 'top50'}
-        onOpenTop50={top50.available ? () => { navigateToView('top50'); void top50.refresh(); } : undefined}
+        onOpenTop50={top50.available ? openTop50 : undefined}
         onOpenHelp={() => openHelp()}
         displayName={displayName}
         avatarId={avatarId}
@@ -1373,16 +1412,7 @@ function FilmMatchApp() {
         platforms={navigationPlatforms}
         onResetToHome={handleResetToHome}
         onCloseSearch={() => { if (searchQuery || selectedPerson) clearSearch(); }}
-        onNavigate={(view) => {
-          setCurrentView('dashboard');
-          setLibraryView(view);
-          setSelectedPerson(null);
-          setVisibleMovieLimit(TARGET_DISCOVERY_COUNT);
-          setPreviousLibraryView(view);
-          setSpotlightMovieId(null);
-          setSelectedSpotlightMovie(null);
-          setSearchQuery('');
-        }}
+        onNavigate={openLibraryView}
         onSelectDiscoveryMode={(mode) => {
           setCurrentView('dashboard');
           setLibraryView('discover');
@@ -1613,6 +1643,9 @@ function FilmMatchApp() {
                 </div>
               ) : (
                 <>
+                  {showRecommendationRows && discoveryMode === 'recommended' && !selectedSpotlightMovie && (
+                    <QuickLinks onOpenCinema={() => openLibraryView('cinema')} onOpenTop50={top50.available ? openTop50 : undefined} />
+                  )}
                   {(selectedSpotlightMovie || (libraryView === 'discover' && discoveryMode === 'recommended' && !searchQuery.trim())) && (
                     <HeroSpotlight
                       movie={selectedSpotlightMovie}
@@ -1625,6 +1658,7 @@ function FilmMatchApp() {
                       friendRatingsByMovie={friendRatingsByMovie}
                       onToggleWatchlist={toggleWatchlist}
                       onToggleWatched={openMovieRating}
+                      onToggleDismissed={setMovieDismissed}
                       onSelectPerson={handleSelectPerson}
                       onSelectMovie={(movie) => {
                         selectSpotlightMovie(movie ?? null);
@@ -1681,6 +1715,7 @@ function FilmMatchApp() {
                     onEditRating={openMovieRating}
                     onToggleWatchlist={toggleWatchlist}
                     onToggleWatched={openMovieRating}
+                    onDismissMovie={(movie) => { void setMovieDismissed(movie, true); }}
                     onSelectPerson={handleSelectPerson}
                   />
                   </div>
@@ -1728,6 +1763,15 @@ function FilmMatchApp() {
           onUndoReject={undoDailyFiveReject}
           onOpenMovie={(movie) => { setDailyFiveOpen(false); selectSpotlightMovie(movie); }}
           onClose={() => setDailyFiveOpen(false)}
+        />
+      )}
+      {dismissedMovie && (
+        <DismissedToast
+          key={dismissedMovie.movie.id}
+          title={dismissedMovie.movie.title}
+          failed={dismissedMovie.failed}
+          onUndo={() => { void setMovieDismissed(dismissedMovie.movie, false); }}
+          onDone={() => setDismissedMovie(null)}
         />
       )}
       {ratingMoment && !ratingMovie && <RatingMoment title={ratingMoment.title} rating={ratingMoment.rating} onDone={() => setRatingMoment(null)} />}

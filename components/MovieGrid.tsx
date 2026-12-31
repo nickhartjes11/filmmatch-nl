@@ -76,6 +76,8 @@ interface MovieGridProps {
   onEditRating: (movie: Movie) => void;
   onToggleWatchlist: (movie: Movie) => void;
   onToggleWatched: (movie: Movie) => void;
+  // "Niks voor mij": wordt bij je account bewaard, dus geldt op al je apparaten.
+  onDismissMovie?: (movie: Movie) => void;
   onSelectPerson?: (name: string, department: 'Acting' | 'Directing') => void;
 }
 
@@ -86,7 +88,7 @@ interface MovieCardProps extends Pick<MovieGridProps, 'watchlistIds' | 'watchedI
   compactPoster?: boolean;
   showWatchedBadge?: boolean;
   showMatchScore?: boolean;
-  onDismissRecommendation?: (id: number) => void;
+  onDismissRecommendation?: (movie: Movie) => void;
   // 'watchlist': duidelijke × om te verwijderen en een zichtbare knop "Gezien".
   // 'watched': jouw eigen cijfer linksboven (klikbaar) in plaats van de matchscore.
   // 'friend': het cijfer van een vriend linksboven, met jouw cijfer (of de matchscore) eronder.
@@ -305,20 +307,21 @@ export function MovieCard({
           {onToggleWatched && variant !== 'friend' && <button
             type="button"
             onClick={() => onToggleWatched(movie)}
-            title={isWatched ? 'Verwijder markering gezien' : 'Markeer als gezien'}
+            title={isWatched ? 'Verwijder markering gezien' : 'Al gezien?'}
             aria-label={isWatched ? `Verwijder markering gezien voor ${movie.title}` : `Markeer ${movie.title} als gezien`}
             aria-pressed={isWatched}
             className={`fm-card-action fm-card-secondary pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border text-sm font-bold shadow-md backdrop-blur-md transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 ${isWatched ? 'border-emerald-200/50 bg-emerald-400 text-slate-950' : 'border-transparent bg-[#132c46]/65 text-white hover:bg-[#376c92]'}`}
           >
-            <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+            {/* Pas een vinkje als je hem echt gezien hebt; daarvoor een oog. */}
+            <Icon name={isWatched ? 'check' : 'eye'} className="h-[18px] w-[18px]" />
           </button>}
           </>)}
           {onDismissRecommendation && (
             <button
               type="button"
-              onClick={() => onDismissRecommendation(movie.id)}
-              title="Verberg uit Aanbevolen"
-              aria-label={`Verberg ${movie.title} uit Aanbevolen`}
+              onClick={() => onDismissRecommendation(movie)}
+              title="Niks voor mij"
+              aria-label={`${movie.title} is niks voor mij`}
               aria-pressed={false}
               className="fm-card-action fm-card-secondary pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-transparent bg-[#132c46]/65 text-lg font-bold text-white shadow-md backdrop-blur-md transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-sky-200"
             >
@@ -371,8 +374,8 @@ export function MovieCard({
             aria-label={`Markeer ${movie.title} als gezien`}
             className="pointer-events-auto relative z-[2] mt-1 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-emerald-400 hover:text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
           >
-            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 fill-none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-            Gezien
+            <Icon name="eye" className="h-4 w-4" />
+            Al gezien?
           </button>
         )}
         {variant !== 'watched' && highlightUserRating && onEditRating && (isWatched || userRating !== undefined) && (
@@ -548,13 +551,16 @@ export default function MovieGrid({
   maxRuntimeMinutes,
   matchPreferences,
   recommendationUserId,
+  onDismissMovie,
 }: MovieGridProps) {
   const [railPools, setRailPools] = useState<Record<string, RailPool>>({});
   // Laatst van de watchlist verwijderde film, zodat je dat ongedaan kunt maken.
   const [removedFromWatchlist, setRemovedFromWatchlist] = useState<Movie | null>(null);
   useEffect(() => setRemovedFromWatchlist(null), [libraryView]);
   const storageKey = recommendationUserId ? 'filmmatch:hidden-recommendations:' + recommendationUserId : '';
-  const [hidden, setHidden] = useState<{ key: string; ids: number[]; last: number | null }>({ key: '', ids: [], last: null });
+  // Films die je vroeger met het kruisje verborg, stonden alleen op dit apparaat. Die blijven hier verborgen;
+  // nieuwe keuzes ("Niks voor mij") staan bij je account.
+  const [hidden, setHidden] = useState<{ key: string; ids: number[] }>({ key: '', ids: [] });
   useEffect(() => {
     let ids: number[] = [];
     if (storageKey) {
@@ -563,17 +569,8 @@ export default function MovieGrid({
         if (Array.isArray(stored)) ids = stored.filter((id) => Number.isSafeInteger(id) && id > 0);
       } catch { /* The list can still be used for this visit. */ }
     }
-    setHidden({ key: storageKey, ids, last: null });
+    setHidden({ key: storageKey, ids });
   }, [storageKey]);
-  useEffect(() => {
-    if (!storageKey || hidden.key !== storageKey) return;
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(hidden.ids));
-    } catch { /* Keep the selection in memory if storage is unavailable. */ }
-  }, [hidden, storageKey]);
-  const dismissRecommendation = (id: number) => {
-    setHidden((current) => current.ids.includes(id) ? current : { ...current, ids: [...current.ids, id], last: id });
-  };
   const defaultGenre = preferredGenres.find((genre) => isFeatureFilm({ genres: [genre, 'Drama'] })) || 'Drama';
   // Wat er in de rij "Ontdek meer" staat: topfilms, korte films of een genre.
   const [discoverChoice, setDiscoverChoice] = useState<string>(TOP_CHOICE);
@@ -729,7 +726,7 @@ export default function MovieGrid({
       ...(matchPreferences.dislikedMovies ?? []).map((movie) => movie.id),
     ]);
     const used = new Set(excluded);
-    const hiddenIds = new Set(hidden.ids);
+    const hiddenIds = new Set([...hidden.ids, ...(matchPreferences.dislikedMovies ?? []).map((movie) => movie.id)]);
     const christmasOrder = new Map(CHRISTMAS_MOVIE_IDS.map((id, index) => [id, index]));
     const platformNames = new Set(selectedPlatforms);
     for (const request of fillOrder) {
@@ -875,12 +872,6 @@ export default function MovieGrid({
 
     return (
       <div className="min-w-0 space-y-10 py-3 text-slate-100 sm:py-5 lg:space-y-12 lg:py-6">
-        {hidden.key === storageKey && hidden.last !== null && (
-          <div role="status" className="flex items-center gap-3 text-xs text-sky-100/85">
-            <span>Film verborgen</span>
-            <button type="button" className="font-bold underline underline-offset-2" onClick={() => setHidden((current) => ({ ...current, ids: current.ids.filter((id) => id !== current.last), last: null }))}>Ongedaan maken</button>
-          </div>
-        )}
         {visibleRails.length === 0 && insertAfterFirstRail}
         {visibleRails.map((rail, railIndex) => (
           <Fragment key={rail.id}>
@@ -899,7 +890,7 @@ export default function MovieGrid({
                 onToggleWatchlist={onToggleWatchlist}
                 onToggleWatched={onToggleWatched}
                 onSelectPerson={onSelectPerson}
-                onDismissRecommendation={dismissRecommendation}
+                onDismissRecommendation={onDismissMovie}
                 showMatchScore={rail.id !== christmasRailRequest?.key}
                 showWatchedBadge={rail.id === christmasRailRequest?.key}
                 hideProviders={selectedPlatforms.length > 0}

@@ -5,6 +5,7 @@ import Image from 'next/image';
 import FilmServiceLinks from './FilmServiceLinks';
 import { ratingBadge } from './ui';
 import { formatRating } from '../lib/friends/useFriendData';
+import Icon from './Icon';
 import MatchInfo from './MatchInfo';
 import TrailerTheater from './TrailerTheater';
 import FriendScores from './FriendScores';
@@ -77,6 +78,8 @@ interface HeroSpotlightProps {
   friendAction?: ReactNode;
   onToggleWatchlist: (movie: Movie) => void;
   onToggleWatched: (movie: Movie) => void;
+  // "Niks voor mij" aan- of uitzetten; zonder deze functie staat de knop er niet.
+  onToggleDismissed?: (movie: Movie, dismissed: boolean) => void;
   onSelectMovie?: (movie: Movie | undefined) => void;
   backLabel?: string;
   onSelectPerson?: (name: string, department: 'Acting' | 'Directing') => void;
@@ -93,6 +96,7 @@ export default function HeroSpotlight({
   friendAction,
   onToggleWatchlist,
   onToggleWatched,
+  onToggleDismissed,
 
   onSelectMovie,
   backLabel,
@@ -135,6 +139,7 @@ export default function HeroSpotlight({
   const availableTips = (() => {
     // Ook films die je bij het registreren (of later) een ❤️ of 💔 gaf, ken je al.
     const knownIds = new Set([...watchedIds, ...[matchPreferences?.favoriteMovies, matchPreferences?.dislikedMovies, matchPreferences?.ratedMovies].flatMap((movies) => (movies ?? []).map((movie) => movie.id))]);
+    const dismissedIds = new Set((matchPreferences?.dislikedMovies ?? []).map((movie) => movie.id));
     const spare = new Set(spareTips(week).map((tip) => tip.tmdbId));
     const choose = (tips: EditorialTip[], count: number, skipSeen = true) => pickTips(tips.flatMap((tip) => {
       const movie = editorialMovies?.[tip.tmdbId];
@@ -164,8 +169,8 @@ export default function HeroSpotlight({
     if (fixedTips) return fixedTips.some((tip) => CINEMA_TIPS.includes(tip)) ? fixedTips : [...fixedTips, ...cinema];
     const streamingTips = isChristmasWeek() ? CHRISTMAS_TIPS : [...weekTips(week), ...spareTips(week)];
     const tips = [...choose(streamingTips, STREAMING_TIP_COUNT), ...cinema];
-    // Alles al gezien? Dan liever een bekende film dan een leeg vak.
-    return tips.length ? tips : choose(streamingTips, STREAMING_TIP_COUNT, false);
+    // Alles al gezien? Dan liever een bekende film dan een leeg vak, maar nooit een film die niks voor je is.
+    return tips.length ? tips : choose(streamingTips.filter((tip) => !dismissedIds.has(tip.tmdbId)), STREAMING_TIP_COUNT, false);
   })();
   const tipCount = availableTips.length;
   const currentTipConfig = tipCount ? availableTips[tipIndex % tipCount] : undefined;
@@ -240,6 +245,12 @@ export default function HeroSpotlight({
   const isWatchlisted = Boolean(watchlistIds?.includes(displayedMovie.id));
   const isWatched = Boolean(watchedIds?.includes(displayedMovie.id));
 
+  const isDismissed = Boolean(matchPreferences?.dislikedMovies?.some((movie) => movie.id === displayedMovie.id));
+
+  // Een film met een ❤️ of een cijfer kan niet ook "niks voor mij" zijn.
+  const isJudged = [matchPreferences?.favoriteMovies, matchPreferences?.ratedMovies].some((movies) => movies?.some((movie) => movie.id === displayedMovie.id));
+  const canDismiss = isDismissed || (!isWatched && !isWatchlisted && !isJudged);
+
   const matchScore = matchPreferences
     ? calculateMatchScore(
         {
@@ -262,6 +273,18 @@ export default function HeroSpotlight({
   const keepTipOrder = () => {
     setFixedTips(availableTips);
     setUserPausedTips(true);
+  };
+
+  // Een tip die niks voor je is, verdwijnt meteen; de andere tips blijven staan waar ze stonden.
+  const toggleDismissed = () => {
+    if (!isDismissed && showingTip) {
+      const left = availableTips.filter((tip) => tip.tmdbId !== displayedMovie.id);
+      setFixedTips(left.length ? left : null);
+      setTipIndex(left.length ? (tipIndex % tipCount) % left.length : 0);
+      setUserPausedTips(true);
+      setShowFullOverview(false);
+    }
+    onToggleDismissed?.(displayedMovie, !isDismissed);
   };
 
   const handlePrevTip = () => {
@@ -477,8 +500,9 @@ export default function HeroSpotlight({
               <button type="button" onClick={() => onSelectMovie(undefined)} className="justify-self-start text-xs font-semibold text-sky-200 hover:text-white">← {backLabel ?? (friendActivity ? 'Terug naar Recent gekeken' : 'Terug naar de weektips')}</button>
             )}
 
-            {/* Knoppen */}
-            <div className="flex items-center gap-2 pt-1 sm:gap-2.5 sm:pt-2">
+            {/* Knoppen. "Niks voor mij" staat op een telefoon op een eigen regel. */}
+            <div className="pt-1 sm:flex sm:flex-wrap sm:items-center sm:gap-2.5 sm:pt-2">
+            <div className="flex items-center gap-1.5 sm:gap-2.5">
               <button
                 onClick={() => trailerKey && setShowTrailerModal(true)}
                 disabled={!trailerKey || loadingTrailer}
@@ -510,9 +534,23 @@ export default function HeroSpotlight({
                     : 'bg-white/10 text-white hover:bg-white/20'
                 }`}
               >
-                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-                <span>{isWatched ? 'Gezien' : 'Al gezien'}</span>
+                {/* Pas een vinkje als je hem echt gezien hebt; anders lijkt het alsof dat al zo is. */}
+                <Icon name={isWatched ? 'check' : 'eye'} className="h-[18px] w-[18px]" />
+                <span>{isWatched ? 'Gezien' : <><span className="max-sm:hidden">Al gezien?</span><span className="sm:hidden">Gezien?</span></>}</span>
               </button>
+            </div>
+            {onToggleDismissed && canDismiss && (
+              <div className="mt-2.5 flex sm:mt-0">
+                <button
+                  type="button" aria-pressed={isDismissed}
+                  onClick={toggleDismissed}
+                  className={`fm-hero-action backdrop-blur-md ${isDismissed ? 'bg-[#f1f5f9] text-[#173553] hover:bg-white' : 'bg-white/10 text-white hover:bg-white/20'}`}
+                >
+                  <Icon name="close" className="h-4 w-4" />
+                  <span>Niks voor mij</span>
+                </button>
+              </div>
+            )}
             </div>
           </div>
 
@@ -523,7 +561,7 @@ export default function HeroSpotlight({
         /* Drie rustige knoppen op één rij; het tikvlak is hoger dan je ziet. */
         .fm-hero-action { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 16px; border-radius: 999px; font-size: .875rem; font-weight: 700; white-space: nowrap; transition: background-color 150ms ease-out, color 150ms ease-out; }
         .fm-hero-action::before { content: ''; position: absolute; inset: -4px 0; }
-        @media (max-width: 639px) { .fm-hero-action { flex: 1 1 auto; padding: 0 10px; font-size: .8125rem; } }
+        @media (max-width: 639px) { .fm-hero-action { flex: 1 1 auto; gap: 5px; padding: 0 8px; font-size: .8125rem; } }
         @media (max-width: 359px) { .fm-hero-action { padding: 0 6px; } .fm-hero-action :global(svg) { display: none; } }
         .fm-hero-layout { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 16px; }
         .fm-hero-layout[data-poster="true"] { grid-template-columns: 80px minmax(0, 1fr); }

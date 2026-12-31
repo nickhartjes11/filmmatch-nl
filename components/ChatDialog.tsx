@@ -354,7 +354,7 @@ export default function ChatDialog({
               ) : movie && !watched && myRating === null && (
                 <div className="flex flex-wrap gap-2">
                   <button type="button" aria-pressed={onWatchlist} className={onWatchlist ? `${chip} ${chosen}` : softChip} onClick={() => onToggleWatchlist(movie)}><Icon name="bookmark" filled={onWatchlist} className="h-4 w-4" />{onWatchlist ? 'Op je watchlist' : 'Op watchlist'}</button>
-                  <button type="button" className={softChip} onClick={() => onRate(movie)}><Icon name="eye" className="h-4 w-4" />Al gezien?</button>
+                  <button type="button" className={softChip} onClick={() => onRate(movie)}>Al gezien?</button>
                 </div>
               )}
               <form onSubmit={submit} className="flex items-end gap-2 rounded-[1.6rem] bg-[#10283e] p-1.5 pl-4 focus-within:ring-2 focus-within:ring-sky-300/70">

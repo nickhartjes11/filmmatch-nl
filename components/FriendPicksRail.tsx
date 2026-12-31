@@ -23,6 +23,7 @@ interface FriendPicksRailProps {
   onToggleWatchlist: (movie: Movie) => void;
   onToggleWatched: (movie: Movie) => void;
   onEditRating?: (movie: Movie) => void;
+  onDismissMovie?: (movie: Movie) => void;
 }
 
 const MIN_PICKS = 3;
@@ -40,6 +41,7 @@ export default function FriendPicksRail({
   onToggleWatchlist,
   onToggleWatched,
   onEditRating,
+  onDismissMovie,
 }: FriendPicksRailProps) {
   const railRef = useRef<HTMLDivElement>(null);
   const friendIds = useMemo(() => friends.map((friend) => friend.id), [friends]);
@@ -125,6 +127,7 @@ export default function FriendPicksRail({
             onEditRating={onEditRating}
             onToggleWatchlist={onToggleWatchlist}
             onToggleWatched={onToggleWatched}
+            onDismissRecommendation={onDismissMovie}
             showMatchScore={typeof movie.match_percentage === 'number'}
           />
         ))}

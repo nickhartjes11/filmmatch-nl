@@ -1687,6 +1687,7 @@ function FilmMatchApp() {
                         onEditRating={openMovieRating}
                         onToggleWatchlist={toggleWatchlist}
                         onToggleWatched={openMovieRating}
+                        onDismissMovie={(movie) => { void setMovieDismissed(movie, true); }}
                       />
                     ) : undefined}
                     recommendationUserId={authUserId ?? undefined}

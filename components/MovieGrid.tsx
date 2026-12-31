@@ -316,14 +316,15 @@ export function MovieCard({
             <Icon name={isWatched ? 'check' : 'eye'} className="h-[18px] w-[18px]" />
           </button>}
           </>)}
-          {onDismissRecommendation && (
+          {/* Ook op een telefoon op de poster: wegklikken moet in één tik kunnen. */}
+          {onDismissRecommendation && !isWatchlisted && !isWatched && (
             <button
               type="button"
               onClick={() => onDismissRecommendation(movie)}
               title="Niks voor mij"
               aria-label={`${movie.title} is niks voor mij`}
               aria-pressed={false}
-              className="fm-card-action fm-card-secondary pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-transparent bg-[#132c46]/65 text-lg font-bold text-white shadow-md backdrop-blur-md transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-sky-200"
+              className="fm-card-action pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-transparent bg-[#132c46]/65 text-lg font-bold text-white shadow-md backdrop-blur-md transition hover:bg-rose-700 focus-visible:outline-2 focus-visible:outline-sky-200"
             >
               <span aria-hidden="true">×</span>
             </button>
@@ -374,7 +375,6 @@ export function MovieCard({
             aria-label={`Markeer ${movie.title} als gezien`}
             className="pointer-events-auto relative z-[2] mt-1 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-bold text-white transition hover:bg-emerald-400 hover:text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200"
           >
-            <Icon name="eye" className="h-4 w-4" />
             Al gezien?
           </button>
         )}
@@ -390,7 +390,7 @@ export function MovieCard({
           .fm-movie-card:hover .fm-card-action,
           .fm-movie-card:focus-within .fm-card-action { opacity: 1; pointer-events: auto; transform: translateY(0); }
         }
-        /* Telefoon en tablet: alleen de knop "bewaren" op de poster, zodat die niet vol knoppen staat. */
+        /* Telefoon en tablet: alleen "bewaren" en "niks voor mij" op de poster, zodat die niet vol knoppen staat. */
         @media (hover: none) {
           .fm-card-secondary[aria-pressed="false"] { display: none; }
           .fm-card-action { height: 2rem; width: 2rem; }

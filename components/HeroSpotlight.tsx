@@ -535,8 +535,8 @@ export default function HeroSpotlight({
                 }`}
               >
                 {/* Pas een vinkje als je hem echt gezien hebt; anders lijkt het alsof dat al zo is. */}
-                <Icon name={isWatched ? 'check' : 'eye'} className="h-[18px] w-[18px]" />
-                <span>{isWatched ? 'Gezien' : <><span className="max-sm:hidden">Al gezien?</span><span className="sm:hidden">Gezien?</span></>}</span>
+                {isWatched && <Icon name="check" className="h-[18px] w-[18px]" />}
+                <span>{isWatched ? 'Gezien' : 'Al gezien?'}</span>
               </button>
             </div>
             {onToggleDismissed && canDismiss && (

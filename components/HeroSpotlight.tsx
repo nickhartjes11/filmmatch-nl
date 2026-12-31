@@ -13,7 +13,7 @@ import type { FriendActivityItem, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences } from '../lib/recommendations/matchScore';
 import { formatFilmLanguage } from './filmRuntime';
 import { isChristmasWeek } from '../lib/christmas';
-import { CHRISTMAS_TIPS, CINEMA_TIPS, STREAMING_TIP_COUNT, cinemaTips, pickTips, spareTips, tipWeek, weekTips, type EditorialTip } from '../lib/filmTips';
+import { CHRISTMAS_TIPS, CINEMA_TIPS, MIN_TIP_COUNT, MIN_TIP_SCORE, STREAMING_TIP_COUNT, cinemaTips, extraSpareTips, isGoodTip, pickTips, spareTips, tipWeek, weekTips, type EditorialTip } from '../lib/filmTips';
 
 // Standard theatrical runtimes for the curated monthly tips, used only
 // when the movie metadata does not include a usable runtime.
@@ -61,7 +61,14 @@ function formatVotes(votes: number): string {
 }
 
 // Apart ophalen: bioscoopfilms laden soms traag en mogen de andere tips niet ophouden.
-const tipIdGroups = (week: number) => [isChristmasWeek() ? CHRISTMAS_TIPS : [...weekTips(week), ...spareTips(week)], CINEMA_TIPS].map((tips) => tips.map((tip) => tip.tmdbId));
+const fetchTipMovies = (tips: readonly EditorialTip[]) => fetch(`/api/movies?metadataIds=${tips.map((tip) => tip.tmdbId).join(',')}`)
+  .then((res) => (res.ok ? res.json() : { movies: [] }))
+  .then((data): Movie[] => data.movies || [])
+  .catch((err): Movie[] => {
+    console.warn('Kon tips niet laden:', err);
+    return [];
+  });
+const tipGroups = (week: number) => [isChristmasWeek() ? CHRISTMAS_TIPS : [...weekTips(week), ...spareTips(week)], CINEMA_TIPS];
 
 interface HeroSpotlightProps {
   movie?: Movie | null;
@@ -109,6 +116,8 @@ export default function HeroSpotlight({
   // en zonder vaste volgorde zou er dan ineens een andere film staan.
   const [fixedTips, setFixedTips] = useState<EditorialTip[] | null>(null);
   const [editorialMovies, setEditorialMovies] = useState<Record<number, Movie> | null>(null);
+  // De extra reservelijsten zijn opgehaald (alleen nodig als je deze week al veel zag of weinig goed past).
+  const [extraLoaded, setExtraLoaded] = useState(false);
   const [trailerKey, setTrailerKey] = useState<string | null>(null);
   const [loadingTrailer, setLoadingTrailer] = useState(false);
   const [showTrailerModal, setShowTrailerModal] = useState(false);
@@ -122,13 +131,7 @@ export default function HeroSpotlight({
     };
 
     // Eerst de gewone tips tonen; de bioscooptips sluiten achteraan aan zodra ze er zijn.
-    const [regular, cinema] = tipIdGroups(week).map((ids) => fetch(`/api/movies?metadataIds=${ids.join(',')}`)
-      .then((res) => (res.ok ? res.json() : { movies: [] }))
-      .then((data): Movie[] => data.movies || [])
-      .catch((err): Movie[] => {
-        if (isMounted) console.warn('Kon tips niet laden:', err);
-        return [];
-      }));
+    const [regular, cinema] = tipGroups(week).map(fetchTipMovies);
     void regular.then(addMovies).then(() => cinema).then(addMovies);
 
     return () => {
@@ -136,18 +139,20 @@ export default function HeroSpotlight({
     };
   }, [week]);
 
-  const availableTips = (() => {
+  const { availableTips, needsExtra } = (() => {
     // Ook films die je bij het registreren (of later) een ❤️ of 💔 gaf, ken je al.
     const knownIds = new Set([...watchedIds, ...[matchPreferences?.favoriteMovies, matchPreferences?.dislikedMovies, matchPreferences?.ratedMovies].flatMap((movies) => (movies ?? []).map((movie) => movie.id))]);
     const dismissedIds = new Set((matchPreferences?.dislikedMovies ?? []).map((movie) => movie.id));
-    const spare = new Set(spareTips(week).map((tip) => tip.tmdbId));
-    const choose = (tips: EditorialTip[], count: number, skipSeen = true) => pickTips(tips.flatMap((tip) => {
+    const christmas = isChristmasWeek();
+    const spareLists = [spareTips(week), ...extraSpareTips(week)];
+    const spareRank = new Map(spareLists.flatMap((list, index) => list.map((tip) => [tip.tmdbId, index + 1] as const)));
+    const toCandidates = (tips: readonly EditorialTip[], skipSeen = true) => tips.flatMap((tip) => {
       const movie = editorialMovies?.[tip.tmdbId];
       return movie ? [{
         tip,
         onMyServices: Boolean(movie.providers?.some((provider) => selectedPlatforms.includes(provider.provider_name))),
         seen: skipSeen && knownIds.has(movie.id),
-        spare: spare.has(movie.id),
+        spare: christmas ? 0 : spareRank.get(movie.id) ?? 0,
         recent: Number(movie.release_date?.slice(0, 4)) >= new Date().getFullYear() - 2,
         score: matchPreferences
           ? calculateMatchScore({
@@ -160,18 +165,43 @@ export default function HeroSpotlight({
               imdb_votes: movie.imdb_votes,
               collection_movie_ids: movie.collection_movie_ids,
             }, matchPreferences)
-          : 0,
+          : MIN_TIP_SCORE,
       }] : [];
-    }), count);
+    });
+    const streamingTips = christmas ? CHRISTMAS_TIPS : [...weekTips(week), ...spareLists.flat()];
+    const candidates = toCandidates(streamingTips);
+    const needsExtra = !christmas && editorialMovies !== null && !extraLoaded && candidates.filter(isGoodTip).length < STREAMING_TIP_COUNT;
+    // Zolang de extra reserve nog onderweg is, liever even wachten dan een zwakke tip tonen.
+    const chosen = pickTips(candidates, STREAMING_TIP_COUNT, needsExtra ? 0 : MIN_TIP_COUNT);
     // De bioscoopfilm van deze week, of de volgende als je die al zag.
     const cinemaTip = cinemaTips(week).find((tip) => editorialMovies?.[tip.tmdbId] && !knownIds.has(tip.tmdbId));
     const cinema = cinemaTip ? [cinemaTip] : [];
-    if (fixedTips) return fixedTips.some((tip) => CINEMA_TIPS.includes(tip)) ? fixedTips : [...fixedTips, ...cinema];
-    const streamingTips = isChristmasWeek() ? CHRISTMAS_TIPS : [...weekTips(week), ...spareTips(week)];
-    const tips = [...choose(streamingTips, STREAMING_TIP_COUNT), ...cinema];
+    if (fixedTips) {
+      // Tips weggeklikt? Dan achteraan aanvullen, zodat er minstens twee overblijven.
+      const missing = MIN_TIP_COUNT - fixedTips.filter((tip) => !CINEMA_TIPS.includes(tip)).length;
+      const refill = missing > 0 ? chosen.filter((tip) => !fixedTips.includes(tip)).slice(0, missing) : [];
+      return { needsExtra, availableTips: [...fixedTips, ...refill, ...(fixedTips.some((tip) => CINEMA_TIPS.includes(tip)) ? [] : cinema)] };
+    }
+    const tips = [...chosen, ...cinema];
     // Alles al gezien? Dan liever een bekende film dan een leeg vak, maar nooit een film die niks voor je is.
-    return tips.length ? tips : choose(streamingTips.filter((tip) => !dismissedIds.has(tip.tmdbId)), STREAMING_TIP_COUNT, false);
+    if (tips.length || needsExtra) return { needsExtra, availableTips: tips };
+    return { needsExtra, availableTips: pickTips(toCandidates(streamingTips.filter((tip) => !dismissedIds.has(tip.tmdbId)), false), STREAMING_TIP_COUNT) };
   })();
+
+  // Alleen ophalen als er tips in beeld komen; bij een film die je zelf opende is het niet nodig.
+  const loadExtra = needsExtra && !activeMovieProp;
+  useEffect(() => {
+    if (!loadExtra) return;
+    let isMounted = true;
+    // Vier lijsten in twee vragen: de films-API geeft er hooguit 25 per keer.
+    const [first, second, third, fourth] = extraSpareTips(week);
+    void Promise.all([fetchTipMovies([...first, ...second]), fetchTipMovies([...third, ...fourth])]).then((groups) => {
+      if (!isMounted) return;
+      setEditorialMovies((current) => ({ ...current, ...Object.fromEntries(groups.flat().map((movie) => [movie.id, movie])) }));
+      setExtraLoaded(true);
+    });
+    return () => { isMounted = false; };
+  }, [loadExtra, week]);
   const tipCount = availableTips.length;
   const currentTipConfig = tipCount ? availableTips[tipIndex % tipCount] : undefined;
   const activeTipMovie = currentTipConfig ? editorialMovies?.[currentTipConfig.tmdbId] : undefined;
@@ -222,7 +252,7 @@ export default function HeroSpotlight({
   }, [displayedMovie?.id]);
 
   if (!displayedMovie) {
-    return editorialMovies === null ? (
+    return editorialMovies === null || needsExtra ? (
       <div role="status" className="flex min-h-40 items-center rounded-[1.75rem] bg-white/10 px-5 text-sm text-sky-100 lg:min-h-64">
         Filmtips laden…
       </div>

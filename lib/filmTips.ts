@@ -8,6 +8,10 @@ export interface EditorialTip {
 
 // Zoveel tips op streaming, plus één film die nu in de bioscoop draait.
 export const STREAMING_TIP_COUNT = 4;
+// Een tip moet voelen als "die is voor mij": onder deze matchscore tippen we hem liever niet.
+export const MIN_TIP_SCORE = 70;
+// Behalve als er anders te weinig overblijft, bijvoorbeeld bij iemand die nog weinig cijfers gaf.
+export const MIN_TIP_COUNT = 2;
 // Zoveel daarvan zijn nieuwe films (vooraan), de rest zijn toppers van vroeger.
 export const RECENT_TIP_COUNT = 2;
 
@@ -112,6 +116,8 @@ const turn = <T>(list: readonly T[], week: number): T => list[week % list.length
 export const weekTips = (week: number): EditorialTip[] => turn(WEEKLY_TIPS, week);
 // Reserve voor wie bijna alles van deze week al zag: de films die het langst geleden (en nog het verst weg) zijn.
 export const spareTips = (week: number): EditorialTip[] => turn(WEEKLY_TIPS, week + WEEKLY_TIPS.length / 2);
+// Nog meer reserve: alle andere weken, met de lijsten van vorige en volgende week achteraan.
+export const extraSpareTips = (week: number): EditorialTip[][] => [2, 4, 1, 5].map((offset) => turn(WEEKLY_TIPS, week + offset));
 // De bioscoopfilms, met elke week een andere vooraan.
 export const cinemaTips = (week: number): EditorialTip[] => {
   const start = week % CINEMA_TIPS.length;
@@ -137,16 +143,30 @@ export const CHRISTMAS_TIPS: EditorialTip[] = [
   { tmdbId: 845781, headline: 'Actie op de Noordpool 🎄', reason: 'De Kerstman is ontvoerd, en Dwayne Johnson moet hem redden. Kerst met knallen.' },
 ];
 
-export interface TipCandidate { tip: EditorialTip; onMyServices: boolean; seen: boolean; recent?: boolean; spare?: boolean; score: number }
+// spare: 0 (of leeg) is een film van deze week, 1 de eerste reservelijst, 2 de volgende, enzovoort.
+export interface TipCandidate { tip: EditorialTip; onMyServices: boolean; seen: boolean; recent?: boolean; spare?: number; score: number }
+
+// Genoeg goede tips op jouw diensten? Dan hoeven de extra reservelijsten niet opgehaald te worden.
+export const isGoodTip = (candidate: TipCandidate) => !candidate.seen && candidate.onMyServices && candidate.score >= MIN_TIP_SCORE;
 
 // De beste tips die je nog niet zag: eerst wat op jouw diensten staat, dan de films van deze week
-// vóór de reserve, daarna de hoogste matchscore.
+// vóór de reserve, daarna de hoogste matchscore. Zijn er te weinig goede, dan liever minder tips dan zwakke;
+// alleen tot het minimum vullen we aan met de beste van de rest.
 // Vooraan staan een paar nieuwe films, anders winnen de oude klassiekers met hun hoge cijfers altijd.
-export function pickTips(candidates: readonly TipCandidate[], count: number): EditorialTip[] {
-  const sorted = candidates
+export function pickTips(candidates: readonly TipCandidate[], count: number, minimum = MIN_TIP_COUNT): EditorialTip[] {
+  const unseen = candidates
     .map((candidate, order) => ({ ...candidate, order }))
-    .filter((candidate) => !candidate.seen)
-    .sort((a, b) => Number(b.onMyServices) - Number(a.onMyServices) || Number(a.spare ?? false) - Number(b.spare ?? false) || b.score - a.score || a.order - b.order);
+    .filter((candidate) => !candidate.seen);
+  const sorted = unseen
+    .filter((candidate) => candidate.score >= MIN_TIP_SCORE)
+    .sort((a, b) => Number(b.onMyServices) - Number(a.onMyServices) || (a.spare ?? 0) - (b.spare ?? 0) || b.score - a.score || a.order - b.order);
   const recent = sorted.filter((candidate) => candidate.recent && candidate.onMyServices && !candidate.spare).slice(0, RECENT_TIP_COUNT);
-  return [...recent, ...sorted.filter((candidate) => !recent.includes(candidate))].slice(0, count).map(({ tip }) => tip);
+  const tips = [...recent, ...sorted.filter((candidate) => !recent.includes(candidate))].slice(0, count);
+  if (tips.length < minimum) {
+    const rest = unseen
+      .filter((candidate) => candidate.score < MIN_TIP_SCORE)
+      .sort((a, b) => Number(b.onMyServices) - Number(a.onMyServices) || b.score - a.score || a.order - b.order);
+    tips.push(...rest.slice(0, minimum - tips.length));
+  }
+  return tips.map(({ tip }) => tip);
 }

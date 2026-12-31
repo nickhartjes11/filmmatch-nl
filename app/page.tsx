@@ -22,6 +22,7 @@ import { chatKey, readChatTarget, type ChatTarget } from '../lib/chat/chat';
 import { useChats } from '../lib/chat/useChats';
 import HeroSpotlight from '../components/HeroSpotlight';
 import DismissedToast from '../components/DismissedToast';
+import DismissedMovies from '../components/DismissedMovies';
 import QuickLinks from '../components/QuickLinks';
 import AuthPage from '../components/AuthPage';
 import MovieGrid from '../components/MovieGrid';
@@ -1107,6 +1108,8 @@ function FilmMatchApp() {
 
   // Film als gezien opslaan met een cijfer (ook gebruikt door Jouw 5 van vandaag).
   const saveWatchedRating = async (movie: Movie, rating: number) => {
+    // Toch gekeken? Dan telt je cijfer, en niet meer "niks voor mij".
+    if (dislikedMovieIds.includes(movie.id)) void saveDislikedMovies(dislikedMovieIds.filter((id) => id !== movie.id));
     const supabase = createSupabaseBrowserClient();
     if (supabase && authUserId) {
       await supabase.from('movie_ratings').upsert({ user_id: authUserId, movie_id: movie.id, rating }, { onConflict: 'user_id,movie_id' });
@@ -1151,15 +1154,16 @@ function FilmMatchApp() {
 
   // De knop "Niks voor mij" bij een film: hij verdwijnt uit je tips, met de kans om dat terug te draaien.
   const [dismissedMovie, setDismissedMovie] = useState<{ movie: Movie; failed: boolean } | null>(null);
-  const setMovieDismissed = async (movie: Movie, dismissed: boolean) => {
+  const setMovieDismissed = async (movie: Movie, dismissed: boolean): Promise<boolean> => {
     const others = dislikedMovieIds.filter((id) => id !== movie.id);
     setDismissedMovie(dismissed ? { movie, failed: false } : null);
     if (dismissed && selectedSpotlightMovie?.id === movie.id) selectSpotlightMovie(null);
     const saved = await saveDislikedMovies(dismissed ? [...others, movie.id] : others, dismissed ? movie : undefined);
-    if (saved) return;
+    if (saved) return true;
     // Niet bewaard: zet de film terug, anders lijkt het alsof het gelukt is.
     setDislikedMovieIds((ids) => dismissed ? ids.filter((id) => id !== movie.id) : [...ids.filter((id) => id !== movie.id), movie.id]);
     setDismissedMovie({ movie, failed: true });
+    return false;
   };
 
   const undoDailyFiveReject = (movie: Movie) => {
@@ -1552,6 +1556,16 @@ function FilmMatchApp() {
               favoriteFilmTitles={[...new Set([...onboardingChoices, ...savedTasteMovies].filter((movie) => selectedFavorites.includes(movie.id)).map((movie) => movie.title))]}
               profileFriendCount={friendsList.length}
               watchedCredits={tasteMovieMetadata}
+              dismissedMovies={(
+                <DismissedMovies
+                  key={authUserId ?? ''}
+                  movieIds={dislikedMovies.map((movie) => movie.id)}
+                  excludedIds={[...library.watched, ...library.watchlist].map((movie) => movie.id)}
+                  knownMovies={movies}
+                  userId={authUserId}
+                  onRestore={(movie) => setMovieDismissed(movie, false)}
+                />
+              )}
             />
           ) : currentView === 'top50' ? (
             <Top50Page

@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import StreamingLogo from './StreamingLogo';
 import FilmAvatar, { FILM_AVATARS, findFilmAvatar } from './FilmAvatar';
 import { InstallAppCard } from './InstallApp';
@@ -70,6 +70,8 @@ interface ProfileViewProps {
   // Jouw 5 van vandaag, voor het tabblad Mijn smaak.
   dailyFive?: DailyFiveState | null;
   onOpenDailyFive?: () => void;
+  // Het lijstje "Weggeklikte films", onder Mijn smaak.
+  dismissedMovies?: ReactNode;
   watchedCredits?: Record<number, { director?: string | null; cast?: readonly string[]; genres?: readonly string[] }>;
 }
 
@@ -135,7 +137,7 @@ export default function ProfileView({
   authLoading, authError, authNotice, saveProfile, goBackToPreviousView,
   onOpenWatched, dislikedGenres, toggleDislikedGenre,
   genreOptions, onSelectMovieSpotlight,
-  libraryWatched, movieRatings, profileFriendCount, onOpenFriends, watchedCredits, tabRequest, dailyFive = null, onOpenDailyFive = () => {}, ratingsByMovieId,
+  libraryWatched, movieRatings, profileFriendCount, onOpenFriends, watchedCredits, tabRequest, dailyFive = null, onOpenDailyFive = () => {}, ratingsByMovieId, dismissedMovies,
 }: ProfileViewProps) {
   const [tab, setTab] = useState<ProfileTab>(tabRequest?.tab ?? 'taste');
   const [handledTabRequest, setHandledTabRequest] = useState(tabRequest);
@@ -252,6 +254,7 @@ export default function ProfileView({
                 </section>
               )}
             </div>
+            <div className="min-w-0 space-y-10">
             <section aria-labelledby="profile-best-genres" className="min-w-0 space-y-2">
               <h2 id="profile-best-genres" className={sectionTitle}>Jouw beste genres</h2>
               {topGenres.length ? (
@@ -277,6 +280,8 @@ export default function ProfileView({
                 </ul>
               ) : <p className="text-sm text-sky-100/80">Beoordeel minstens drie films binnen een genre om het hier terug te zien.</p>}
             </section>
+            {dismissedMovies}
+            </div>
           </div>
         ) : (
           <>

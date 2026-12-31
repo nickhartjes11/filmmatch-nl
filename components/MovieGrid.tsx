@@ -11,6 +11,7 @@ import type { DiscoveryMode, LibraryView, Movie } from './types';
 import { calculateMatchScore, getMatchColorBand, type MatchPreferences, type MovieTasteSignals } from '../lib/recommendations/matchScore';
 import { rankBySimilarity } from '../lib/recommendations/similarity';
 import Icon from './Icon';
+import { readHiddenRecommendations } from '../lib/filmmatch/hiddenRecommendations';
 import { ratingColors, sectionTitle, softButton } from './ui';
 import { formatRating } from '../lib/friends/useFriendData';
 import { diversifyRanking } from '../lib/recommendations/diversity';
@@ -557,20 +558,9 @@ export default function MovieGrid({
   // Laatst van de watchlist verwijderde film, zodat je dat ongedaan kunt maken.
   const [removedFromWatchlist, setRemovedFromWatchlist] = useState<Movie | null>(null);
   useEffect(() => setRemovedFromWatchlist(null), [libraryView]);
-  const storageKey = recommendationUserId ? 'filmmatch:hidden-recommendations:' + recommendationUserId : '';
   // Films die je vroeger met het kruisje verborg, stonden alleen op dit apparaat. Die blijven hier verborgen;
   // nieuwe keuzes ("Niks voor mij") staan bij je account.
-  const [hidden, setHidden] = useState<{ key: string; ids: number[] }>({ key: '', ids: [] });
-  useEffect(() => {
-    let ids: number[] = [];
-    if (storageKey) {
-      try {
-        const stored: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
-        if (Array.isArray(stored)) ids = stored.filter((id) => Number.isSafeInteger(id) && id > 0);
-      } catch { /* The list can still be used for this visit. */ }
-    }
-    setHidden({ key: storageKey, ids });
-  }, [storageKey]);
+  const oldHiddenIds = useMemo(() => readHiddenRecommendations(recommendationUserId), [recommendationUserId]);
   const defaultGenre = preferredGenres.find((genre) => isFeatureFilm({ genres: [genre, 'Drama'] })) || 'Drama';
   // Wat er in de rij "Ontdek meer" staat: topfilms, korte films of een genre.
   const [discoverChoice, setDiscoverChoice] = useState<string>(TOP_CHOICE);
@@ -717,16 +707,16 @@ export default function MovieGrid({
   const fillOrder = [...firstRequests, ...similarRailRequests, ...themeRailRequests, discoverRailRequest];
   const railByKey = new Map<string, RecommendationRail>();
   const loadingPlan: Array<{ request: DynamicMovieRailRequest; page: number }> = [];
-  if (showRecommendations && hidden.key === storageKey) {
+  if (showRecommendations) {
     // Films met een ❤️ of ✕ ken je al: die tellen mee voor je smaak, maar zijn geen tip meer.
     const excluded = new Set([
       ...watchedIds,
-      ...hidden.ids,
+      ...oldHiddenIds,
       ...matchPreferences.favoriteMovies.map((movie) => movie.id),
       ...(matchPreferences.dislikedMovies ?? []).map((movie) => movie.id),
     ]);
     const used = new Set(excluded);
-    const hiddenIds = new Set([...hidden.ids, ...(matchPreferences.dislikedMovies ?? []).map((movie) => movie.id)]);
+    const hiddenIds = new Set([...oldHiddenIds, ...(matchPreferences.dislikedMovies ?? []).map((movie) => movie.id)]);
     const christmasOrder = new Map(CHRISTMAS_MOVIE_IDS.map((id, index) => [id, index]));
     const platformNames = new Set(selectedPlatforms);
     for (const request of fillOrder) {
